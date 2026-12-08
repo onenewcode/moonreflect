@@ -193,6 +193,11 @@ pub impl Eq for TypeRef with fn equal(self, other) {
 }
 
 ///|
+pub impl Hash for TypeRef with fn hash_combine(self, hasher) {
+  Hash::hash_combine(self.canonical, hasher)
+}
+
+///|
 fn arity(tag : BuiltinTag) -> Int32 {
   match tag {
     Array | Option => 1

@@ -126,6 +126,23 @@ pub fn TypeRef::depth(Self) -> Int32
 pub fn TypeRef::named(TypeKey, Array[Self]) -> Result[Self, ReflectError]
 pub fn TypeRef::type_key(Self) -> TypeKey?
 pub impl Eq for TypeRef
+pub impl Hash for TypeRef
+
+type Value
+pub fn Value::as_bool(Self) -> Result[Bool, ReflectError]
+pub fn Value::as_double(Self) -> Result[Double, ReflectError]
+pub fn Value::as_int(Self) -> Result[Int32, ReflectError]
+pub fn Value::as_int64(Self) -> Result[Int64, ReflectError]
+pub fn Value::as_string(Self) -> Result[String, ReflectError]
+pub fn Value::as_unit(Self) -> Result[Unit, ReflectError]
+pub fn Value::bool(Bool) -> Self
+pub fn Value::double(Double) -> Self
+pub fn Value::int(Int32) -> Self
+pub fn Value::int64(Int64) -> Self
+pub fn Value::kind(Self) -> TypeKind
+pub fn Value::string(String) -> Result[Self, ReflectError]
+pub fn Value::type_ref(Self) -> TypeRef
+pub fn Value::unit() -> Self
 
 // Type aliases
 

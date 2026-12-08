@@ -220,3 +220,22 @@ test "canonical equality independent of sharing and construction history" {
   assert_true(a == b)
   assert_true(a != named(key("Root"), [shared, builtin(String, []), shared]))
 }
+
+///|
+test "canonical hashing matches equality across sharing histories" {
+  let leaf = named(key("Leaf"), [builtin(Int, [])])
+  let a = named(key("Root"), [leaf, leaf])
+  let b = named(key("Root"), [
+    named(key("Leaf"), [builtin(Int, [])]),
+    named(key("Leaf"), [builtin(Int, [])]),
+  ])
+  assert_true(a == b)
+  assert_eq(Hash::hash(a), Hash::hash(b))
+  let index : Map[TypeRef, Int32] = Map([])
+  index.set(a, 7)
+  assert_eq(index.get(b), Some(7))
+  index.set(b, 9)
+  assert_eq(index.length(), 1)
+  assert_eq(index.get(a), Some(9))
+  assert_eq(index.get(named(key("Other"), [leaf, leaf])), None)
+}
