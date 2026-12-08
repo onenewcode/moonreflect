@@ -25,3 +25,7 @@
 审核核对 QA 证据：wasm-gc/js/native debug/release 各 16/16，合计 96 个测试实例；check/build/fmt/info 退出码 0；6 个隔离负例各退出 1，E4028 abstract type 诊断符合预期。审核人未重复矩阵，读取命令和摘要核对退出码 0。实现/测试/脚本/契约摘要匹配；QA 在执行后更新的 fixture README 文档另记 report.documentation_after_run，未变更被测代码。精简证据见 spec/fixtures/m1-identity/handoff.md，完整可重建证据在 _build/evidence/identity/。
 
 本批已实现需求的身份部分；M1 其余门和 M2–M5 不因此通过。
+
+## 描述符契约审核
+
+独立 contract_review 结论：APPROVE，允许开始描述符子集。补明确 builtin declaration_arity scalar=0、Array/Option=1、Result=2；错误优先级为集合长度→ref形状→arity→逐成员重复；不适用形状的查询优先 KindMismatch，非正ID按不存在处理。零公开case与源schema非空区分，FieldId按case局部，Builtin工厂不放宽builder提交限制。要求组合非法输入优先级、unit与空named不等、容器arity等测试。只读规范复核退出0，实现测试当时NOT RUN。

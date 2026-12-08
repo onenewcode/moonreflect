@@ -15,3 +15,7 @@
 工具链使用 `/home/onenewcode/.moon/bin` 中实际 CLI，shell 显式添加 PATH。当前版本 moon 0.1.20261207 (454d7df)，moonc v1.0.0-rc2+ca74ebe6d；与研究基线不同，不继承旧探针结论。标准库来自同一安装，无第三方 runtime 依赖。QA 脚本须检查版本并拒绝静默升级。
 
 M1 后续门尚未完成：描述符/registry/Value/Adapter 编译边界、外部独立模块生成可见性原型、生成命名映射、walker 停止语义、完整 fixture 清单和资源压力证据。身份分批通过不能称为 M1 全部冻结。
+
+## 下一批：描述符
+
+M1-META（RF-META-01/RF-ID-01/RF-VIS-01/RF-ERR-01）：输入为契约的“描述符接口细化”（独立审查后实施），runtime 唯一写 core/metadata.mbt、core/metadata_wbtest.mbt、core/pkg.generated.mbti；禁止改 identity 实现与其他 agent 目录。QA 唯一写 conformance/metadata_test.mbt、spec/fixtures/m2-metadata/、scripts/verify_metadata.py；协调者负责规范、README、docs/delivery/。依赖 a4e3380 的身份 API。失败案例：非法ID/name/arity/ref kind，重复ID/name，payload形状，空公开enum，局部FieldId跨case合法，输入/出口数组隔离、集合预算。执行逐后端 check/debug+release tests/release build、fmt、info和opaque负例；交接命令/exit/数量/摘要。独立 contract_review 先审契约，再审代码。该批尚不完成M1/M2整里程碑。

@@ -136,3 +136,18 @@ M6 写入、调用各自需要独立 ADR 和需求细化，未完成前不导出
 完整 M1 的其余默认预算、Value/Adapter/walker 和生成可见性边界仍需原型证据与独立审核，未宣称已经实现。
 
 身份子集资源补充（2026-12-08，独立 contract_review agent 已审核通过，任务 M1-REVIEW）：TypeRef 工厂的单次规范化还 MUST 限制最终结构去重 DAG 为最多 10000 节点、100000 条参数边（包含根）。为限制重复共享输入的归并成本，在任何归并/复制前先检查本次工作预算：`1 + args.length + Σ(arg.canonical_node_count + arg.canonical_edge_count)` MUST 不超过 1000000。求和使用剩余额度扣减，不能整数溢出；这里的 DAG 是结构化实现模型，不依赖对象地址，重复参数按每次输入出现累计工作。恰好达到允许，超过返回 LimitExceeded，失败不产出身份。内部追加新规范节点/边前检查最终图预算，不能先无界构建再检查。以上工厂预算独立于 M2 注册表全图预算；Eq 使用结构化规范表示比较，不展开共享参数为指数树。
+
+### M1/M2 描述符接口细化
+
+实施状态：独立 contract_review 审核通过（2026-12-08），仅描述符子集。对应 RF-META-01 / RF-ID-01 / RF-VIS-01 / RF-ERR-01。
+
+- `core` 新增 opaque `FieldDesc`、`CaseDesc`、`TypeDesc`、`CasePayload`。工厂均防御性复制数组，查询集合返回复制；子元素为不可变 opaque 对象。结构 Eq 包含完整身份、有序成员与 payload 形式。
+- `FieldDesc::new(id, name, type_ref)` 验证正 id 和非空名称；描述符公开名称允许 Unicode，生成器名称限制独立生效。声明顺序由数组位置表示，不另收可能矛盾的 order 数字。
+- `CasePayload` 用 `unit()`、`tuple(items)`、`named(fields)` 构造；tuple 至少一项，named 允许空，unit 与空 named/tuple 明确区分，空 tuple 返回 InvalidDescriptor。named 验证当前 case 内 FieldId 与名称分别唯一。`CaseDesc::new(id,name,payload)` 验证正 id 与非空名称。
+- `TypeDesc::structure(ref,declaration_arity,fields)` 与 `enumeration(ref,declaration_arity,cases)` 仅接收 Named，验证非负 arity 等于 ref 实参数量，分别验证当前 struct 字段或 enum 分支的 ID/名称唯一。公开 enum 投影可含零个 case（源 enum 的所有 case 都隐藏），源 schema 的 cases 仍须非空；不得添加虚假公开分支。
+- `TypeDesc::builtin(ref)` 仅接收 Builtin，从 tag 产生 scalar/array/option/result 的固定 kind，不接收应用提供的成员。内建 declaration_arity 为 scalar=0、Array/Option=1、Result=2。该公开工厂仅建立核心定义的描述符；M2 builder 仍 MUST 拒绝提交任何 Builtin。
+- `TypeKind` 和 `PayloadKind` 为可匹配 enum。各描述符提供身份、arity、kind、成员查询；fields/cases/items 对不适用形状返回 KindMismatch，不把错误形状静默解释成空集合。成员按 ID 查询缺失用 UnknownField/UnknownCase，隐藏成员不可区分。此处只查询元数据，Value 查询仍在后续实现。
+- 任一描述符单成员集合最大 10000；工厂在复制/逐成员处理前检查长度，超出 LimitExceeded。enum 每 case 独立验证成员作用域。最终注册表累计节点/边预算仍由 M2 验证，不因单描述符验证而免除。相同集合中重复 ID 或名称返回 DuplicateMember；身份形状错误返回 InvalidDescriptor，arity 错误返回 InvalidArity。
+- `lookup_field` 仅用于 struct 或 named CasePayload；TypeDesc enum 的字段查询返回 KindMismatch。`lookup_case` 仅用于 enum。此细化不冻结未来 Value 查询签名，也不宣称 registry 已存在。
+
+描述符错误优先级：含集合的工厂首先检查集合长度（超长统一 LimitExceeded），再检查 ref 形状（InvalidDescriptor）、declaration_arity（InvalidArity），最后按声明顺序检查成员唯一性（DuplicateMember）。FieldDesc/CaseDesc 工厂先验证 id 再 name（均 InvalidDescriptor）。lookup_field/lookup_case 对负数或零 ID 同其他不存在 ID 返回 UnknownField/UnknownCase；不适用形状仍先返回 KindMismatch。
