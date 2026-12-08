@@ -1,6 +1,7 @@
 .DS_Store
 _build/
 .moon/
+.mooncakes/
 __pycache__/
 *.py[cod]
 .venv/
