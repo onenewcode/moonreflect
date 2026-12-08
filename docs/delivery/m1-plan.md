@@ -43,3 +43,7 @@ M1-META（RF-META-01/RF-ID-01/RF-VIS-01/RF-ERR-01）：输入为契约的“描�
 契约输入：cea4410 注册表细化；实现依赖 fd7c52c。需求 RF-META-01/RF-REG-01/RF-SAFE-01/RF-AGENT-01。inspector agent 唯一写 `conformance/inspector_test.mbt`，禁止改 runtime、规范与其他测试；同一通用算法从 registry 的公开 API 遍历完整 args、字段和各 payload 引用，用结构化 visited 集合终止递归，加入新类型不得更改算法。输出非序列化结构检查计数，覆盖自递归、互递归、泛型 enum、三种 payload 和注册顺序。
 
 QA agent 唯一写 `spec/fixtures/m2-registry/` 及 `docs/delivery/registry-handoff.md`，负责矩阵重跑和证据；允许将封装负例加强为读取实际私有字段并仅接受 abstract-type 诊断。独立 review agent 仅读实现、消费者与最终证据。协调者唯一写 README、任务单、审查记录并集成提交/推送。验证：`python3 scripts/verify_registry.py`（锁定 CLI，fmt/info、三后端 check/debug+release test/release build、27 次隔离负例）；交接列真实测试数、退出码、源摘要、证据位置和未完成门。不得复用 inspector 加入前的 57 测试报告证明新增消费者。
+
+## M1-VAL-SCALAR
+
+输入契约：spec/contract.md 的 Value 标量编译边界（独立审阅后实施），依赖55f9117。需求 RF-VAL-01/RF-ERR-01/RF-SAFE-01/RF-BE-01/RF-AGENT-01。协调者唯一写规范/任务单/README/审查记录。runtime agent 唯一写 core/value.mbt、core/value_wbtest.mbt、经moon info生成core/pkg.generated.mbti；不得改身份/描述符/registry。QA agent 唯一写 conformance/value_test.mbt、spec/fixtures/m3-value/、scripts/verify_value.py；不得修改实现或旧预期。review agent 只读，先审契约再审实现/证据。公共API及错误/预算见契约。验证入口继承已有锁定CLI验收器，包含旧负例及新Value负例；fmt/info、三后端check、debug/release tests、release build，逐项记录退出码/数量/hash。交接写spec/fixtures/m3-value/handoff.md，尚未实现的snapshot/Adapter/walker必须保持NOT RUN。

@@ -55,3 +55,9 @@ QA 脚本参数化后明确执行两份负例 manifest，metadata 报告记录 M
 审核核对最终 `_build/evidence/registry/report.json`：2026-12-08T12:51:45.093194Z 至 12:51:52.864735Z，SHA256 `33cdcb33c8a5e6cdece77721f0457ec74109aee85d01f8322f35a1190756f608`。46项检查全部 PASS，wasm-gc/js/native debug/release各58/58，共348测试实例；27次编译负例预期exit1。fmt/info/check/release build均exit0，所有源摘要匹配，包含 inspector。精简交接见 `spec/fixtures/m2-registry/handoff.md`。
 
 该批准仅覆盖身份/描述符/registry/metadata inspector 子集；Value、Adapter、walker、生成器、外部模块生成可见性和完整M1/M2/M5门尚未通过。
+
+## Value 标量契约准入审核
+
+独立 review subagent：APPROVE，2026-12-08。只读契约、任务单、锁定标准库与diff检查均exit0；实现与矩阵当时NOT RUN。批准opaque Value六标量受控工厂、标签错误TypeMismatch、未来非标量KindMismatch、空查询路径与1048576文本预算。孤立UTF16 surrogate计宽3并保留原字符串，不使用会abort的字符长度/编码入口。core不依赖registry，后续snapshot仍须前置严格预算和最终完整验证。
+
+实施必须覆盖2/3/4字节及混合精确边界、孤立high/low surrogate及high后接普通字符、合法pair、所有标量身份与错误标签、Int64大于2^53、NaN/正负Infinity/负零、实际私有表示负例、三后端debug/release及API基线。此批准只允许标量编译边界实现，不冻结完整Value/Adapter/walker。

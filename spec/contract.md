@@ -166,3 +166,13 @@ M6 写入、调用各自需要独立 ADR 和需求细化，未完成前不导出
 - 冻结过程不保证同时存在多个不同非法条件时的错误先后（Frozen 除外）；任何失败均保持 Open，诊断不带源值或隐藏名称，元数据错误路径为空。单一失败原因的类别及上述 add_batch 优先级属于契约。默认图预算须通过精确边界及压力测试后才记为本批已验证；不得用“CLI可编译”代替预算证据。
 
 索引支持细化：`core.TypeRef` 新增 Hash trait，输入为已有结构化 canonical DAG。哈希仅供 Map 加速，冲突必须继续用完整 Eq 检查；数值不属于稳定身份或持久化协议，不承诺跨进程/后端一致。注册表使用结构键索引而非 Debug 字符串；canonical表示与公开args仍保持封装。
+
+### Value 标量编译边界（M1-VAL-SCALAR）
+
+状态：候选，须独立审核后实施。关联 RF-VAL-01/RF-ERR-01/RF-SAFE-01/RF-BE-01。此批只建立 core 中 Value 的标量表示与查询，不代表 snapshot、Adapter、集合快照或 M3 已完成；其余 Value 构造与受控编码另批细化。
+
+- `core.Value` 为 opaque，不保存源对象或回调，不导出原始 payload 构造器。`Value::unit()`、`bool(Bool)`、`int(Int)`、`int64(Int64)`、`double(Double)` 返回 Value；`Value::string(String)` 返回 Result[Value,ReflectError]。这些是受控的内建标量工厂，不接受调用者提供的 TypeRef，因而不能伪造 Named 或容器节点。
+- `type_ref()` 返回相应零参数 Builtin 身份，`kind()` 返回 Scalar。`as_unit/as_bool/as_int/as_int64/as_double/as_string` 返回 Result；正确标签返回原 MoonBit 值，错误标量标签返回 TypeMismatch，未来对非标量调用返回 KindMismatch。本批查询错误路径为空。无公共 Eq 或字符串序列化承诺；Double 保持 NaN、正负 Infinity、负零语义，Int64 不能经 Double 中转。
+- String 是语言不可变值，可直接保存；不能把可变 bytes 或 ArrayView 作为字符串表示泄漏。构造固定最大 UTF-8 字节数1048576，恰好达到允许，超出返回 LimitExceeded。在复制或分配任何编码缓冲前逐字符检查剩余额度，禁止先完整编码再检查。按Unicode码点宽度1/2/3/4计数；MoonBit String 中孤立UTF-16 surrogate按替换字符宽度3计预算，读取保留原语言字符串。本项不引入文本序列化协议。
+- 标量本身只有一个节点、深度0；这些工厂不是 snapshot 入口。后续 snapshot 必须在编码前实施调用者更严格的总节点、深度、集合和文本限额，并在返回前按 registry 验证，不能因为 Value 已构造就跳过预算。core 继续不依赖 registry。
+- 必需证据：独立公共消费者的六标量及错误标签、大于2^53的Int64、NaN/Infinity/负零、Unicode和精确UTF-8边界、opaque负例；三后端debug/release运行及接口基线。不得用本批通过证明可变对象隔离或 typed Adapter 安全。
