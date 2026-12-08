@@ -1,6 +1,6 @@
 # moonreflect：MoonBit 反射框架
 
-本仓库正在按 M1 → M5 分批实现 MoonBit 反射框架。当前已有 `core` 的结构化 TypeKey/TypeRef 与错误类型身份子集；完整 M1 接口、registry、值快照和生成器尚未完成，也尚未发布反射库。设计规范与实际验收状态必须分开阅读。
+本仓库正在按 M1 → M5 分批实现 MoonBit 反射框架。当前已有 `core` 的结构化 TypeKey/TypeRef、错误类型与不可变描述符子集；完整 M1 接口、registry、值快照和生成器尚未完成，也尚未发布反射库。设计规范与实际验收状态必须分开阅读。
 
 首版建议采用：**显式 schema 身份与类型描述符 + 保留类型参数的适配器 + 只读值快照 + 开发期代码生成**。通过同一套元数据遍历结构体、枚举与容器，为校验器、调试工具、表单和序列化适配提供基础。原对象写入、动态调用和运行时对象句柄属于后续扩展。
 
@@ -18,8 +18,8 @@
 
 后续开发 agent 的启动约定见 [AGENTS.md](AGENTS.md)。当前分工、接口边界与未完成门见 [M1 任务单](docs/delivery/m1-plan.md)，实际版本见[工具链记录](docs/delivery/toolchain.md)，独立审核见[审查记录](docs/delivery/m1-review.md)。
 
-身份子集的验收入口为 `python3 scripts/verify_identity.py`，逐个执行 wasm-gc/js/native 的 check、debug/release test、release build 和隔离编译负例，日志写入 `_build/evidence/identity/`。它不代表完整框架符合性验收。
+身份子集的验收入口为 `python3 scripts/verify_identity.py`；身份加描述符子集使用 `python3 scripts/verify_metadata.py`。它们逐个执行 wasm-gc/js/native 的 check、debug/release test、release build 和隔离编译负例，日志分别写入 `_build/evidence/identity/`、`_build/evidence/metadata/`。它们不代表完整框架符合性验收。
 
 规范优先级为：`spec/contract.md` 的 MUST/MUST NOT → 已接受 ADR → 架构说明 → 任务计划与示例。研究文档描述语言事实与证据，不自动构成框架承诺。冲突必须先修订规范，再同步实现和验收。
 
-`core/pkg.generated.mbti` 是当前身份子集实际公共 API；架构文档中其余 API 与目录仍是待实现的设计。`spec/fixtures/m1-identity/` 和 `conformance/` 覆盖当前身份子集，不能将其通过推论为后续里程碑通过。
+`core/pkg.generated.mbti` 是当前身份与描述符子集实际公共 API；架构文档中其余 API 与目录仍是待实现的设计。`spec/fixtures/m1-identity/`、`spec/fixtures/m2-metadata/` 和 `conformance/` 覆盖当前子集，不能将其通过推论为后续里程碑通过。

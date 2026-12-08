@@ -19,3 +19,10 @@ M1 后续门尚未完成：描述符/registry/Value/Adapter 编译边界、外�
 ## 下一批：描述符
 
 M1-META（RF-META-01/RF-ID-01/RF-VIS-01/RF-ERR-01）：输入为契约的“描述符接口细化”（独立审查后实施），runtime 唯一写 core/metadata.mbt、core/metadata_wbtest.mbt、core/pkg.generated.mbti；禁止改 identity 实现与其他 agent 目录。QA 唯一写 conformance/metadata_test.mbt、spec/fixtures/m2-metadata/、scripts/verify_metadata.py；协调者负责规范、README、docs/delivery/。依赖 a4e3380 的身份 API。失败案例：非法ID/name/arity/ref kind，重复ID/name，payload形状，空公开enum，局部FieldId跨case合法，输入/出口数组隔离、集合预算。执行逐后端 check/debug+release tests/release build、fmt、info和opaque负例；交接命令/exit/数量/摘要。独立 contract_review 先审契约，再审代码。该批尚不完成M1/M2整里程碑。
+
+## 剩余集成顺序
+
+1. 描述符批次通过后实现 registry 原子注册、引用解析与冻结（M2），再建立通用 metadata inspector。
+2. 在公开接口实现前继续完成 M1 的 Adapter/Value 受控构造与 walker 契约和编译原型，以及生成封装的独立外部模块原型；M1 的完整退出门不得以已完成身份/描述符代替。
+3. M3 先手写 adapter 证明深层隔离与预算，独立 QA 验证公共查询；再让 generator agent 负责 M4 schema/parser/render/transaction。
+4. M5 根据逐需求证据审核全部必须场景并更新 README/支持矩阵，不自动发布。M6 继续保持关闭。

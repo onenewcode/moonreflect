@@ -23,6 +23,23 @@ pub(all) enum BuiltinTag {
   Result
 }
 
+#derive(Eq)
+type CaseDesc
+pub fn CaseDesc::id(Self) -> Int32
+pub fn CaseDesc::name(Self) -> String
+pub fn CaseDesc::new(Int32, String, CasePayload) -> Result[Self, ReflectError]
+pub fn CaseDesc::payload(Self) -> CasePayload
+
+#derive(Eq)
+type CasePayload
+pub fn CasePayload::fields(Self) -> Result[Array[FieldDesc], ReflectError]
+pub fn CasePayload::items(Self) -> Result[Array[TypeRef], ReflectError]
+pub fn CasePayload::kind(Self) -> PayloadKind
+pub fn CasePayload::lookup_field(Self, Int32) -> Result[FieldDesc, ReflectError]
+pub fn CasePayload::named(Array[FieldDesc]) -> Result[Self, ReflectError]
+pub fn CasePayload::tuple(Array[TypeRef]) -> Result[Self, ReflectError]
+pub fn CasePayload::unit() -> Self
+
 #derive(Eq, @debug.Debug)
 pub(all) enum ErrorCode {
   InvalidTypeKey
@@ -44,6 +61,13 @@ pub(all) enum ErrorCode {
   InvalidSchema
 }
 
+#derive(Eq)
+type FieldDesc
+pub fn FieldDesc::id(Self) -> Int32
+pub fn FieldDesc::name(Self) -> String
+pub fn FieldDesc::new(Int32, String, TypeRef) -> Result[Self, ReflectError]
+pub fn FieldDesc::type_ref(Self) -> TypeRef
+
 #derive(Eq, @debug.Debug)
 pub(all) enum PathSegment {
   Field(Int32)
@@ -52,10 +76,30 @@ pub(all) enum PathSegment {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) enum PayloadKind {
+  Unit
+  Tuple
+  Named
+}
+
+#derive(Eq, @debug.Debug)
 type ReflectError
 pub fn ReflectError::code(Self) -> ErrorCode
 pub fn ReflectError::new(ErrorCode, Array[PathSegment]) -> Self
 pub fn ReflectError::path(Self) -> Array[PathSegment]
+
+#derive(Eq)
+type TypeDesc
+pub fn TypeDesc::builtin(TypeRef) -> Result[Self, ReflectError]
+pub fn TypeDesc::cases(Self) -> Result[Array[CaseDesc], ReflectError]
+pub fn TypeDesc::declaration_arity(Self) -> Int32
+pub fn TypeDesc::enumeration(TypeRef, Int32, Array[CaseDesc]) -> Result[Self, ReflectError]
+pub fn TypeDesc::fields(Self) -> Result[Array[FieldDesc], ReflectError]
+pub fn TypeDesc::kind(Self) -> TypeKind
+pub fn TypeDesc::lookup_case(Self, Int32) -> Result[CaseDesc, ReflectError]
+pub fn TypeDesc::lookup_field(Self, Int32) -> Result[FieldDesc, ReflectError]
+pub fn TypeDesc::structure(TypeRef, Int32, Array[FieldDesc]) -> Result[Self, ReflectError]
+pub fn TypeDesc::type_ref(Self) -> TypeRef
 
 #derive(Eq, Hash, @debug.Debug)
 type TypeKey
@@ -63,6 +107,16 @@ pub fn TypeKey::name(Self) -> String
 pub fn TypeKey::namespace_name(Self) -> String
 pub fn TypeKey::new(String, String, Int32) -> Result[Self, ReflectError]
 pub fn TypeKey::schema_version(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TypeKind {
+  Scalar
+  Struct
+  Enum
+  Array
+  Option
+  Result
+}
 
 type TypeRef
 pub fn TypeRef::args(Self) -> Array[Self]

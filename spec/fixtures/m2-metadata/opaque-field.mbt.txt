@@ -1,0 +1,3 @@
+pub fn forbidden(value : @core.FieldDesc) -> Unit {
+  ignore(value.id_value)
+}

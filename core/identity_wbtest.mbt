@@ -62,13 +62,13 @@ test "builtins generic identity and array isolation" {
   let text = builtin(String, [])
   assert_eq(int.builtin_tag(), Some(Int))
   assert_eq(int.type_key(), None)
-  for tag in [Unit, Bool, Int, Int64, Double, String] {
+  for tag in [BuiltinTag::Unit, Bool, Int, Int64, Double, String] {
     assert_true(TypeRef::builtin(tag, []) is Ok(_))
     assert_true(
       TypeRef::builtin(tag, [int]) is Err(error) && error.code() == InvalidArity,
     )
   }
-  for tag in [Array, Option] {
+  for tag in [BuiltinTag::Array, Option] {
     assert_true(
       TypeRef::builtin(tag, []) is Err(error) && error.code() == InvalidArity,
     )

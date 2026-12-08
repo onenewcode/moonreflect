@@ -29,3 +29,11 @@
 ## 描述符契约审核
 
 独立 contract_review 结论：APPROVE，允许开始描述符子集。补明确 builtin declaration_arity scalar=0、Array/Option=1、Result=2；错误优先级为集合长度→ref形状→arity→逐成员重复；不适用形状的查询优先 KindMismatch，非正ID按不存在处理。零公开case与源schema非空区分，FieldId按case局部，Builtin工厂不放宽builder提交限制。要求组合非法输入优先级、unit与空named不等、容器arity等测试。只读规范复核退出0，实现测试当时NOT RUN。
+
+## 描述符实现最终复审
+
+独立 contract_review 结论：APPROVE，无阻断。metadata 工厂/查询、case 局部作用域、复制、结构 Eq 与错误优先级符合已审核契约，四个新对象的 mbti 表示均为 opaque。旧 identity_wbtest 只增加两处 BuiltinTag 构造器限定以解决新公开枚举名称歧义，未减少断言或更改行为。
+
+QA 脚本参数化后明确执行两份负例 manifest，metadata 报告记录 META/VIS/SAFE 等需求。审核人读取最新 _build/evidence/metadata/report.json，源码摘要与文件匹配；三后端 debug/release 各29/29，合计174测试实例；fmt/info/check/release build 均exit0；6种封装负例×3后端=18次预期exit1，均匹配 abstract type 诊断。独立审核执行只读源码、接口、日志和hash核对，退出0，未重复QA矩阵。精简证据在 spec/fixtures/m2-metadata/handoff.md。
+
+该批准只涵盖身份+描述符子集；registry、完整M1骨架/外部生成可见性、M3–M5保持未完成。

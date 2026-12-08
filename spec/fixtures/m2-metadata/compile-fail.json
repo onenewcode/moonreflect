@@ -1,0 +1,22 @@
+[
+  {
+    "id": "opaque-field",
+    "source": "spec/fixtures/m2-metadata/opaque-field.mbt.txt",
+    "diagnostic": "is a abstract type and not a struct|has no field id_value"
+  },
+  {
+    "id": "opaque-case",
+    "source": "spec/fixtures/m2-metadata/opaque-case.mbt.txt",
+    "diagnostic": "is a abstract type and not a struct|has no field payload_value"
+  },
+  {
+    "id": "opaque-payload",
+    "source": "spec/fixtures/m2-metadata/opaque-payload.mbt.txt",
+    "diagnostic": "is a abstract type and not a struct|has no field repr"
+  },
+  {
+    "id": "opaque-type",
+    "source": "spec/fixtures/m2-metadata/opaque-type.mbt.txt",
+    "diagnostic": "is a abstract type and not a struct|has no field ref_value"
+  }
+]

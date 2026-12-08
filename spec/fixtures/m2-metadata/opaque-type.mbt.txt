@@ -1,0 +1,3 @@
+pub fn forbidden(value : @core.TypeDesc) -> Unit {
+  ignore(value.ref_value)
+}

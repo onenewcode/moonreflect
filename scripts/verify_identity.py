@@ -26,9 +26,13 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def main() -> int:
+def main(*, scope: str = "M1 identity/error subset only; not full M1 or MVP acceptance",
+         fixture_directories: tuple[str, ...] = ("spec/fixtures/m1-identity",),
+         requirement_ids: tuple[str, ...] = ("RF-ID-01", "RF-ERR-01", "RF-BE-01", "RF-AGENT-01"),
+         evidence_name: str = "identity",
+         extra_source_paths: tuple[str, ...] = ()) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--evidence-dir", type=Path, default=ROOT / "_build/evidence/identity")
+    parser.add_argument("--evidence-dir", type=Path, default=ROOT / "_build/evidence" / evidence_name)
     args = parser.parse_args()
     evidence = args.evidence_dir.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
@@ -37,7 +41,7 @@ def main() -> int:
     env["PATH"] = str(toolchain_bin) + os.pathsep + env.get("PATH", "")
     results: list[dict] = []
     report = {
-        "scope": "M1 identity/error subset only; not full M1 or MVP acceptance",
+        "scope": scope,
         "started_utc": datetime.now(timezone.utc).isoformat(),
         "contract_revision": sha256(ROOT / "spec/contract.md"),
         "source_revision": subprocess.run(
@@ -53,13 +57,13 @@ def main() -> int:
         "results": results,
         "not_run": [
             "M1 complete public skeleton and generator visibility prototype",
-            "M2 descriptor/registry conformance",
+            "M2 complete descriptor/registry conformance",
             "M3 detached Value/typed adapter/walker conformance",
             "M4 schema validation/generation/drift/transaction conformance",
             "M5 complete backend/release acceptance",
         ],
     }
-    for folder in ("core", "conformance", "scripts", "spec/fixtures/m1-identity"):
+    for folder in ("core", "conformance", "scripts", "spec/fixtures/m1-identity", *extra_source_paths):
         for path in sorted((ROOT / folder).rglob("*")):
             if path.is_file() and "__pycache__" not in path.parts:
                 report["source_sha256"][str(path.relative_to(ROOT))] = sha256(path)
@@ -95,7 +99,7 @@ def main() -> int:
             ok = ok and total > 0 and all(t == p and f == 0 for t, p, f in counts)
         results.append({
             "scenario_id": label,
-            "requirement_ids": ["RF-ID-01", "RF-ERR-01", "RF-BE-01", "RF-AGENT-01"],
+            "requirement_ids": list(requirement_ids),
             "command": command,
             "working_directory": "." if cwd == ROOT else "<isolated-fixture>",
             "backend": backend,
@@ -149,19 +153,20 @@ def main() -> int:
         )
         for mode, command, tests in checks:
             success = run(f"{backend}-{mode}", command, require_tests=tests, backend=backend)[0] and success
-        manifest = ROOT / "spec/fixtures/m1-identity/compile-fail.json"
-        for fixture in json.loads(manifest.read_text(encoding="utf-8")):
-            with tempfile.TemporaryDirectory(prefix="moonreflect-identity-negative-") as temp:
-                module = Path(temp)
-                shutil.copyfile(ROOT / "moon.mod", module / "moon.mod")
-                shutil.copytree(ROOT / "core", module / "core")
-                consumer = module / "consumer"
-                consumer.mkdir()
-                (consumer / "moon.pkg").write_text('import { "moonreflect/moonreflect/core" }\n', encoding="utf-8")
-                shutil.copyfile(ROOT / fixture["source"], consumer / "negative.mbt")
-                success = run(f"{backend}-{fixture['id']}",
-                              ["moon", "check", "consumer", "--target", backend], cwd=module,
-                              expected_failure=fixture["diagnostic"], backend=backend)[0] and success
+        for fixture_directory in fixture_directories:
+            manifest = ROOT / fixture_directory / "compile-fail.json"
+            for fixture in json.loads(manifest.read_text(encoding="utf-8")):
+                with tempfile.TemporaryDirectory(prefix="moonreflect-identity-negative-") as temp:
+                    module = Path(temp)
+                    shutil.copyfile(ROOT / "moon.mod", module / "moon.mod")
+                    shutil.copytree(ROOT / "core", module / "core")
+                    consumer = module / "consumer"
+                    consumer.mkdir()
+                    (consumer / "moon.pkg").write_text('import { "moonreflect/moonreflect/core" }\n', encoding="utf-8")
+                    shutil.copyfile(ROOT / fixture["source"], consumer / "negative.mbt")
+                    success = run(f"{backend}-{Path(fixture_directory).name}-{fixture['id']}",
+                                  ["moon", "check", "consumer", "--target", backend], cwd=module,
+                                  expected_failure=fixture["diagnostic"], backend=backend)[0] and success
     report["finished_utc"] = datetime.now(timezone.utc).isoformat()
     report["status"] = "PASS" if success else "FAIL"
     report["executed_tests"] = sum(item["executed_tests"] for item in results)
