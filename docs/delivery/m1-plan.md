@@ -37,3 +37,9 @@ M1-META（RF-META-01/RF-ID-01/RF-VIS-01/RF-ERR-01）：输入为契约的“描�
 - contract_review 独立只读：先审规范diff，再审实现/公共消费者/脚本/证据，不修改被审文件。
 
 输入/输出API及计数见契约；依赖2c4ae23身份/描述符。必测：batch原子与幂等/冲突、Builtin拒绝、freeze失败补全重试、Frozen别名、正反递归图、args也是公开边、同key骨架/arity、Builtin合成/未知容器、集合隔离、节点/边默认精确边界和严格小预算、注册顺序的规范化输出。运行fmt/info、三后端check/debug+release test/release build、所有既有负例与registry封装负例；交接记录真实退出码、测试数、hash、限制与独立审核。该批不宣称M1完整或完整M2前置门已满足。
+
+## M2-INSPECT / 注册表最终交接
+
+契约输入：cea4410 注册表细化；实现依赖 fd7c52c。需求 RF-META-01/RF-REG-01/RF-SAFE-01/RF-AGENT-01。inspector agent 唯一写 `conformance/inspector_test.mbt`，禁止改 runtime、规范与其他测试；同一通用算法从 registry 的公开 API 遍历完整 args、字段和各 payload 引用，用结构化 visited 集合终止递归，加入新类型不得更改算法。输出非序列化结构检查计数，覆盖自递归、互递归、泛型 enum、三种 payload 和注册顺序。
+
+QA agent 唯一写 `spec/fixtures/m2-registry/` 及 `docs/delivery/registry-handoff.md`，负责矩阵重跑和证据；允许将封装负例加强为读取实际私有字段并仅接受 abstract-type 诊断。独立 review agent 仅读实现、消费者与最终证据。协调者唯一写 README、任务单、审查记录并集成提交/推送。验证：`python3 scripts/verify_registry.py`（锁定 CLI，fmt/info、三后端 check/debug+release test/release build、27 次隔离负例）；交接列真实测试数、退出码、源摘要、证据位置和未完成门。不得复用 inspector 加入前的 57 测试报告证明新增消费者。

@@ -3,18 +3,18 @@
     "id": "opaque-builder",
     "source": "spec/fixtures/m2-registry/opaque-builder.mbt.txt",
     "imports": ["moonreflect/moonreflect/registry"],
-    "diagnostic": "is a abstract type and not a struct|has no field frozen|has no field .*frozen"
+    "diagnostic": "Error: \\[4028\\][\\s\\S]*is a abstract type and not a struct"
   },
   {
     "id": "opaque-registry",
     "source": "spec/fixtures/m2-registry/opaque-registry.mbt.txt",
     "imports": ["moonreflect/moonreflect/registry"],
-    "diagnostic": "is a abstract type and not a struct|has no field entries|has no field .*entries"
+    "diagnostic": "Error: \\[4028\\][\\s\\S]*is a abstract type and not a struct"
   },
   {
     "id": "opaque-limits",
     "source": "spec/fixtures/m2-registry/opaque-limits.mbt.txt",
     "imports": ["moonreflect/moonreflect/registry"],
-    "diagnostic": "is a abstract type and not a struct|has no field max_nodes|has no field .*max_nodes"
+    "diagnostic": "Error: \\[4028\\][\\s\\S]*is a abstract type and not a struct"
   }
 ]

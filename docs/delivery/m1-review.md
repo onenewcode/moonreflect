@@ -43,3 +43,15 @@ QA 脚本参数化后明确执行两份负例 manifest，metadata 报告记录 M
 独立 `review` subagent 结论：APPROVE，仅本 registry 批次编译边界，不是完整 M1/M2 验收。审查读取当前规范、任务单差异、core 身份/描述符完整实现与 mbti、既有 QA 框架和验收需求，只读命令 exit 0。实施测试 NOT RUN（批准时尚无 registry 实现）。
 
 按审查意见明确 add_batch 按输入逐项执行 Named→同 ref 冲突→同 key arity→骨架→预算。Hash 必须基于 canonical DAG，结构 Eq 继续处理碰撞；排序用完整 ref 对 memo 或等效方式避免共享 DAG 指数展开。要求实现证据包括组合错误优先级、根数加六个常驻 scalar、重复边、unit/空 named 骨架冲突、共享 DAG 排序/Hash、默认 10000 节点和 100000 边精确边界与超限原子性。代码完成后须再次独立审查。
+
+## 注册表与通用 metadata inspector 最终复审
+
+日期：2026-12-08。独立 `review` subagent 只读审核 fd7c52c 相对 cea4410 的 registry 批次，以及 M2-INSPECT 新消费者。结论：APPROVE，无阻断性 P1/P2。审核者未编写被审实现或测试，未运行 MoonBit；源码、API、日志、hash 核对与 diff 检查均 exit 0。
+
+确认批次临时索引和边计数保证原子提交；freeze 临时图失败保持 Open，成功后共享 builder 别名 Frozen；六个核心 scalar、所有 Named 根与可达 Builtin 均计预算。同 key arity/kind/有序骨架及 Unit/空 named 区别符合契约。Hash 使用 canonical DAG，Map 继续结构 Eq，排序 memo 避免共享 DAG 指数展开。Registry/Builder/GraphLimits 为 opaque，数组出口防御性复制。默认10000节点、100000边精确边界、超限原子性与共享 DAG 均有测试。
+
+新增 inspector 仅消费公开 API，用完整 TypeRef visited + worklist 遍历 args、struct 字段、enum tuple/named 引用；节点去重，边保留重数。有限冻结图使队列有界。自递归图计数 (8,3,2,0,0)，新增泛型 enum、容器和互递归后同算法计数 (11,10,5,4,2)，正反注册顺序一致。保留关键字 member 在编译检查发现后改为 field；未减少断言。registry 编译负例加强为读取实际私有字段 frozen/index/nodes，并只接受4028 abstract-type诊断；先前宽松匹配隐患已解决。
+
+审核核对最终 `_build/evidence/registry/report.json`：2026-12-08T12:51:45.093194Z 至 12:51:52.864735Z，SHA256 `33cdcb33c8a5e6cdece77721f0457ec74109aee85d01f8322f35a1190756f608`。46项检查全部 PASS，wasm-gc/js/native debug/release各58/58，共348测试实例；27次编译负例预期exit1。fmt/info/check/release build均exit0，所有源摘要匹配，包含 inspector。精简交接见 `spec/fixtures/m2-registry/handoff.md`。
+
+该批准仅覆盖身份/描述符/registry/metadata inspector 子集；Value、Adapter、walker、生成器、外部模块生成可见性和完整M1/M2/M5门尚未通过。
