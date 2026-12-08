@@ -37,3 +37,9 @@
 QA 脚本参数化后明确执行两份负例 manifest，metadata 报告记录 META/VIS/SAFE 等需求。审核人读取最新 _build/evidence/metadata/report.json，源码摘要与文件匹配；三后端 debug/release 各29/29，合计174测试实例；fmt/info/check/release build 均exit0；6种封装负例×3后端=18次预期exit1，均匹配 abstract type 诊断。独立审核执行只读源码、接口、日志和hash核对，退出0，未重复QA矩阵。精简证据在 spec/fixtures/m2-metadata/handoff.md。
 
 该批准只涵盖身份+描述符子集；registry、完整M1骨架/外部生成可见性、M3–M5保持未完成。
+
+## 注册表契约审核
+
+独立 `review` subagent 结论：APPROVE，仅本 registry 批次编译边界，不是完整 M1/M2 验收。审查读取当前规范、任务单差异、core 身份/描述符完整实现与 mbti、既有 QA 框架和验收需求，只读命令 exit 0。实施测试 NOT RUN（批准时尚无 registry 实现）。
+
+按审查意见明确 add_batch 按输入逐项执行 Named→同 ref 冲突→同 key arity→骨架→预算。Hash 必须基于 canonical DAG，结构 Eq 继续处理碰撞；排序用完整 ref 对 memo 或等效方式避免共享 DAG 指数展开。要求实现证据包括组合错误优先级、根数加六个常驻 scalar、重复边、unit/空 named 骨架冲突、共享 DAG 排序/Hash、默认 10000 节点和 100000 边精确边界与超限原子性。代码完成后须再次独立审查。

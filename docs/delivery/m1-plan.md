@@ -26,3 +26,14 @@ M1-META（RF-META-01/RF-ID-01/RF-VIS-01/RF-ERR-01）：输入为契约的“描�
 2. 在公开接口实现前继续完成 M1 的 Adapter/Value 受控构造与 walker 契约和编译原型，以及生成封装的独立外部模块原型；M1 的完整退出门不得以已完成身份/描述符代替。
 3. M3 先手写 adapter 证明深层隔离与预算，独立 QA 验证公共查询；再让 generator agent 负责 M4 schema/parser/render/transaction。
 4. M5 根据逐需求证据审核全部必须场景并更新 README/支持矩阵，不自动发布。M6 继续保持关闭。
+
+## M1-REG / M2 注册表批次
+
+契约：本文件新增时的 spec/contract.md“注册表编译边界与 M2 实施细化”，独审后实施。需求 RF-REG-01/RF-META-01/RF-ID-01/RF-VIS-01/RF-ERR-01/RF-SAFE-01/RF-BE-01。
+
+- 协调者唯一写 spec/contract.md、docs/delivery/、README.md 和根清单；保持公共契约单一集成。
+- runtime agent 唯一写 registry/（包括 moon.pkg、实现、白盒测试、mbti），依赖已提交 core API，额外授权仅在 core/identity.mbt 增加经契约审核的 Hash impl、在 core/identity_wbtest.mbt 增加 Eq/Hash一致性测试并用 moon info 更新 core/pkg.generated.mbti；不得更改既有工厂行为或QA文件。其他 core API 变化先提案。
+- QA agent 唯一写 conformance/registry_test.mbt、conformance/moon.pkg、conformance/pkg.generated.mbti、spec/fixtures/m2-registry/、scripts/verify_registry.py；可授权最小修改 scripts/verify_identity.py 以包含 registry 源码/隔离负例依赖，保持既有默认行为。禁止修改实现、规范和旧预期。
+- contract_review 独立只读：先审规范diff，再审实现/公共消费者/脚本/证据，不修改被审文件。
+
+输入/输出API及计数见契约；依赖2c4ae23身份/描述符。必测：batch原子与幂等/冲突、Builtin拒绝、freeze失败补全重试、Frozen别名、正反递归图、args也是公开边、同key骨架/arity、Builtin合成/未知容器、集合隔离、节点/边默认精确边界和严格小预算、注册顺序的规范化输出。运行fmt/info、三后端check/debug+release test/release build、所有既有负例与registry封装负例；交接记录真实退出码、测试数、hash、限制与独立审核。该批不宣称M1完整或完整M2前置门已满足。

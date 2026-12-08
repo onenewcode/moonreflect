@@ -151,3 +151,18 @@ M6 写入、调用各自需要独立 ADR 和需求细化，未完成前不导出
 - `lookup_field` 仅用于 struct 或 named CasePayload；TypeDesc enum 的字段查询返回 KindMismatch。`lookup_case` 仅用于 enum。此细化不冻结未来 Value 查询签名，也不宣称 registry 已存在。
 
 描述符错误优先级：含集合的工厂首先检查集合长度（超长统一 LimitExceeded），再检查 ref 形状（InvalidDescriptor）、declaration_arity（InvalidArity），最后按声明顺序检查成员唯一性（DuplicateMember）。FieldDesc/CaseDesc 工厂先验证 id 再 name（均 InvalidDescriptor）。lookup_field/lookup_case 对负数或零 ID 同其他不存在 ID 返回 UnknownField/UnknownCase；不适用形状仍先返回 KindMismatch。
+
+### 注册表编译边界与 M2 实施细化
+
+状态：独立 review agent 审核通过（2026-12-08；见 docs/delivery/m1-review.md），允许实施本批，尚非完整 M2 验收。关联 RF-REG-01 / RF-META-01 / RF-ID-01 / RF-VIS-01 / RF-ERR-01。本批为 registry 可运行边界，不替代 M1 中 Value/Adapter/walker/生成可见性未完成项；完整 M2 签收仍须完成所有前置门。
+
+- 独立 `registry` 包仅依赖 `core`。opaque `RegistryBuilder::new()` 使用默认图预算；`with_limits(GraphLimits)` 接受更严格预算。opaque `GraphLimits::new(max_nodes,max_edges)` 返回 Result，两个参数均须非负且不超过默认值，否则 LimitExceeded。默认节点 10000、边 100000；TypeRef 深度固定64。`RegistryBuilder::add_batch(Array[TypeDesc]) -> Result[Unit,ReflectError]`、`freeze() -> Result[Registry,ReflectError]`。冻结 Registry 只有 lookup 和复制的 descriptors 查询，不包含任意宿主对象。
+- 任一 add_batch 输入集合最多10000项，首先检查 Frozen，再检查输入长度，再按输入顺序逐项执行 Named 检查（否则 InvalidDescriptor）→同完整 ref 冲突（DescriptorConflict）→同 key 声明 arity（InvalidArity）→骨架（DescriptorConflict）→预算检查；完成当前项后才处理下一项，不是全批按检查类别分阶段扫描。相同描述符重复幂等；批次失败不改变 builder，含批次内部先后冲突。全部唯一 Named 根数不得超过 max_nodes；已提交 Named 根的直接边合计不得超过 max_edges（定义同下文），幂等项不重复计数。限额在暂存新项之前检查，超过 LimitExceeded；扫描 enum payload 时逐集合检查剩余额度，不得先收集全部边再检查。更低预算不会改变单次输入10000上限；输入数组不保留可变别名。由于 add 只接收已验证不可变描述符，不重复猜测源语言布局。
+- 冻结首先检查 Frozen。临时图包含六个核心 scalar（Unit/Bool/Int/Int64/Double/String）和全部已提交 Named 根；Builtin 容器仅沿公开边按需合成。所有实际描述符计节点，包括始终存在的六个 scalar。空 builder 可 freeze；若 max_nodes<6 则 LimitExceeded，失败仍 Open。Named arity 必须匹配引用实参数量；同 key 已有其他实例却 arity 不符时返回 InvalidArity，否则缺失完整 Named 实例返回 UnresolvedType，禁止自动实例化 Named。
+- 引用边精确定义为每个描述符自身 TypeRef 的直接 args，以及每个公开 struct 字段、enum tuple 项或 named 字段的 TypeRef；重复边按出现次数计数。args 中的嵌套引用在对应目标描述符被访问时继续计边，visited 按完整 TypeRef 去重。CaseId 和 unit/空 named payload 不计边。检查预算在追加节点/边或处理下一级引用之前进行；不能先展开整图再检查。所有已提交实例均为根，没有额外 roots 参数。
+- 同 key 跨实例的 arity、kind、公开成员骨架在 add_batch 原子提交前检查，并在 freeze 复核；arity 不一致为 InvalidArity，其余骨架不一致为 DescriptorConflict。骨架包含有序字段/分支 ID 与名称、payload 形式、tuple 长度、有序 named 字段；不比较替换后的字段 TypeRef。检查不得把 Unit 与空 named 合并。
+- 冻结失败不改变 builder，可通过后续 add_batch 补全缺失引用后再 freeze；没有 remove/replace 接口，已提交冲突骨架或无法满足预算时应创建新 builder。冻结成功后 builder 的所有别名都进入 Frozen，后续 add（包括空批次）或 freeze 返回 RegistryFrozen。
+- `Registry::descriptors()` 按结构排序，返回复制数组。固定次序为 Builtin 在 Named 前；Builtin tag 顺序 Unit、Bool、Int、Int64、Double、String、Array、Option、Result；Named 按 namespace、name 的 ASCII 字典序及 schema_version 数值序；同标签/key 的 args 递归字典序，前缀短者先。排序与相等均不得使用有歧义拼接或哈希代替结构比较，也不得指数展开共享 TypeRef。lookup 缺失完整 ref 返回 UnknownType。
+- 冻结过程不保证同时存在多个不同非法条件时的错误先后（Frozen 除外）；任何失败均保持 Open，诊断不带源值或隐藏名称，元数据错误路径为空。单一失败原因的类别及上述 add_batch 优先级属于契约。默认图预算须通过精确边界及压力测试后才记为本批已验证；不得用“CLI可编译”代替预算证据。
+
+索引支持细化：`core.TypeRef` 新增 Hash trait，输入为已有结构化 canonical DAG。哈希仅供 Map 加速，冲突必须继续用完整 Eq 检查；数值不属于稳定身份或持久化协议，不承诺跨进程/后端一致。注册表使用结构键索引而非 Debug 字符串；canonical表示与公开args仍保持封装。
