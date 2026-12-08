@@ -30,7 +30,8 @@ def main(*, scope: str = "M1 identity/error subset only; not full M1 or MVP acce
          fixture_directories: tuple[str, ...] = ("spec/fixtures/m1-identity",),
          requirement_ids: tuple[str, ...] = ("RF-ID-01", "RF-ERR-01", "RF-BE-01", "RF-AGENT-01"),
          evidence_name: str = "identity",
-         extra_source_paths: tuple[str, ...] = ()) -> int:
+         extra_source_paths: tuple[str, ...] = (),
+         isolated_packages: tuple[str, ...] = ("core",)) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence-dir", type=Path, default=ROOT / "_build/evidence" / evidence_name)
     args = parser.parse_args()
@@ -159,10 +160,15 @@ def main(*, scope: str = "M1 identity/error subset only; not full M1 or MVP acce
                 with tempfile.TemporaryDirectory(prefix="moonreflect-identity-negative-") as temp:
                     module = Path(temp)
                     shutil.copyfile(ROOT / "moon.mod", module / "moon.mod")
-                    shutil.copytree(ROOT / "core", module / "core")
+                    for package in isolated_packages:
+                        shutil.copytree(ROOT / package, module / package)
                     consumer = module / "consumer"
                     consumer.mkdir()
-                    (consumer / "moon.pkg").write_text('import { "moonreflect/moonreflect/core" }\n', encoding="utf-8")
+                    imports = fixture.get("imports", ["moonreflect/moonreflect/core"])
+                    (consumer / "moon.pkg").write_text(
+                        "import {\n" + "".join(f'  {json.dumps(name)},\n' for name in imports) + "}\n",
+                        encoding="utf-8",
+                    )
                     shutil.copyfile(ROOT / fixture["source"], consumer / "negative.mbt")
                     success = run(f"{backend}-{Path(fixture_directory).name}-{fixture['id']}",
                                   ["moon", "check", "consumer", "--target", backend], cwd=module,

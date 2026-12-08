@@ -1,0 +1,20 @@
+[
+  {
+    "id": "opaque-builder",
+    "source": "spec/fixtures/m2-registry/opaque-builder.mbt.txt",
+    "imports": ["moonreflect/moonreflect/registry"],
+    "diagnostic": "is a abstract type and not a struct|has no field frozen|has no field .*frozen"
+  },
+  {
+    "id": "opaque-registry",
+    "source": "spec/fixtures/m2-registry/opaque-registry.mbt.txt",
+    "imports": ["moonreflect/moonreflect/registry"],
+    "diagnostic": "is a abstract type and not a struct|has no field entries|has no field .*entries"
+  },
+  {
+    "id": "opaque-limits",
+    "source": "spec/fixtures/m2-registry/opaque-limits.mbt.txt",
+    "imports": ["moonreflect/moonreflect/registry"],
+    "diagnostic": "is a abstract type and not a struct|has no field max_nodes|has no field .*max_nodes"
+  }
+]

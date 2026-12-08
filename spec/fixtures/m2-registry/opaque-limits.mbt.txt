@@ -1,0 +1,3 @@
+pub fn forbidden(value : @registry.GraphLimits) -> Unit {
+  ignore(value.max_nodes)
+}

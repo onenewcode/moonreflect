@@ -1,3 +1,4 @@
 import {
   "moonreflect/moonreflect/core",
+  "moonreflect/moonreflect/registry",
 } for "test"

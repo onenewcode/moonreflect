@@ -126,6 +126,7 @@ pub fn TypeRef::depth(Self) -> Int32
 pub fn TypeRef::named(TypeKey, Array[Self]) -> Result[Self, ReflectError]
 pub fn TypeRef::type_key(Self) -> TypeKey?
 pub impl Eq for TypeRef
+pub impl Hash for TypeRef
 
 // Type aliases
 
