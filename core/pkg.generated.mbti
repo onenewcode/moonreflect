@@ -1,0 +1,78 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonreflect/moonreflect/core"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, Hash, @debug.Debug)
+pub(all) enum BuiltinTag {
+  Unit
+  Bool
+  Int
+  Int64
+  Double
+  String
+  Array
+  Option
+  Result
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ErrorCode {
+  InvalidTypeKey
+  InvalidArity
+  InvalidDescriptor
+  DuplicateMember
+  DescriptorConflict
+  UnresolvedType
+  RegistryFrozen
+  UnknownType
+  KindMismatch
+  TypeMismatch
+  UnknownField
+  UnknownCase
+  IndexOutOfBounds
+  ProjectionUnavailable
+  LimitExceeded
+  UnsupportedType
+  InvalidSchema
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PathSegment {
+  Field(Int32)
+  Case(Int32)
+  Index(Int32)
+}
+
+#derive(Eq, @debug.Debug)
+type ReflectError
+pub fn ReflectError::code(Self) -> ErrorCode
+pub fn ReflectError::new(ErrorCode, Array[PathSegment]) -> Self
+pub fn ReflectError::path(Self) -> Array[PathSegment]
+
+#derive(Eq, Hash, @debug.Debug)
+type TypeKey
+pub fn TypeKey::name(Self) -> String
+pub fn TypeKey::namespace_name(Self) -> String
+pub fn TypeKey::new(String, String, Int32) -> Result[Self, ReflectError]
+pub fn TypeKey::schema_version(Self) -> Int32
+
+type TypeRef
+pub fn TypeRef::args(Self) -> Array[Self]
+pub fn TypeRef::builtin(BuiltinTag, Array[Self]) -> Result[Self, ReflectError]
+pub fn TypeRef::builtin_tag(Self) -> BuiltinTag?
+pub fn TypeRef::depth(Self) -> Int32
+pub fn TypeRef::named(TypeKey, Array[Self]) -> Result[Self, ReflectError]
+pub fn TypeRef::type_key(Self) -> TypeKey?
+pub impl Eq for TypeRef
+
+// Type aliases
+
+// Traits

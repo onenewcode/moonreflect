@@ -17,3 +17,11 @@
 独立 contract_review 审核结论：APPROVE。初版代码被发现 P1：重复宽共享参数在归并时可产生大量中间复制；深度与单层参数数不足以限制该工作。补充最终 DAG 节点 10000、边 100000，以及归并前工作预算 1000000。每次重复参数都累计缓存的节点/边数，使用剩余额度扣减；最终去重节点/边在追加前检查，含根。
 
 审批发生在实现该补充之前。要求缓存边计数，不能为预算预检再扫描巨大子图；必须补边界测试及宽共享输入拒绝。实现审核尚待独立执行，历史第一轮矩阵通过不覆盖该修改。
+
+## 实现最终复审
+
+独立 contract_review 结论：APPROVE（仅身份/错误子集，无阻断）。已读 core 实现、白盒测试、公共消费者、compile-fail、脚本及 QA 机器报告。原 P1 已解决：缓存边数与剩余工作预算在 canonicalize/args.copy 之前检查；去重节点/边含根均在追加前受限。结构规范化与构造历史相等性测试有效，opaque 接口、输入/出口数组隔离符合契约。
+
+审核核对 QA 证据：wasm-gc/js/native debug/release 各 16/16，合计 96 个测试实例；check/build/fmt/info 退出码 0；6 个隔离负例各退出 1，E4028 abstract type 诊断符合预期。审核人未重复矩阵，读取命令和摘要核对退出码 0。实现/测试/脚本/契约摘要匹配；QA 在执行后更新的 fixture README 文档另记 report.documentation_after_run，未变更被测代码。精简证据见 spec/fixtures/m1-identity/handoff.md，完整可重建证据在 _build/evidence/identity/。
+
+本批已实现需求的身份部分；M1 其余门和 M2–M5 不因此通过。
