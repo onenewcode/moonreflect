@@ -61,3 +61,11 @@ QA 脚本参数化后明确执行两份负例 manifest，metadata 报告记录 M
 独立 review subagent：APPROVE，2026-12-08。只读契约、任务单、锁定标准库与diff检查均exit0；实现与矩阵当时NOT RUN。批准opaque Value六标量受控工厂、标签错误TypeMismatch、未来非标量KindMismatch、空查询路径与1048576文本预算。孤立UTF16 surrogate计宽3并保留原字符串，不使用会abort的字符长度/编码入口。core不依赖registry，后续snapshot仍须前置严格预算和最终完整验证。
 
 实施必须覆盖2/3/4字节及混合精确边界、孤立high/low surrogate及high后接普通字符、合法pair、所有标量身份与错误标签、Int64大于2^53、NaN/正负Infinity/负零、实际私有表示负例、三后端debug/release及API基线。此批准只允许标量编译边界实现，不冻结完整Value/Adapter/walker。
+
+## Value 标量实现最终复审
+
+独立 review subagent：APPROVE，无P1/P2，允许集成。以8c62338为已批准输入契约。Value及ScalarPayload opaque，工厂固定身份，无源对象/回调/可变别名。六查询所有30种错误标签均TypeMismatch且空路径。String显式iter剩余额度计宽，无编码缓冲分配；1/2/3/4字节、混合、孤立high/low surrogate、high接ASCII、合法pair精确边界均覆盖。Int64相邻大数及极值直接往返，Double特殊值用谓词和倒数验证。mbti仅导出批准API，无原始payload/Eq；实际payload负例在三后端均4028 abstract-type。
+
+最终机器报告 `_build/evidence/value-scalar/report.json` SHA256 `c53f3b3e168a573f7b6d01206d693d87ca217b1869e2d880e129d35332aabab0`，49项命令记录全部PASS。wasm-gc/js/native debug/release各67/67，共402个测试实例；30次隔离负例预期exit1；fmt/info/check/release build均exit0。审核核对全部报告源码hash与文件匹配，handoff在执行后新增；详见 `spec/fixtures/m3-value/handoff.md`。审核只读源码/API/报告/hash/日志及diff，exit0，未重复moon矩阵。
+
+批准仅限标量编译边界与已有回归，不证明snapshot/Adapter/可变对象递归隔离/walker或完整M1–M5。首轮runtime因payload enum缺priv而编译失败，已修复，不减少测试。

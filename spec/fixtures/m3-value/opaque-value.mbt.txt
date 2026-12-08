@@ -1,0 +1,3 @@
+pub fn forbidden(value : @core.Value) -> Unit {
+  ignore(value.payload)
+}

@@ -1,6 +1,6 @@
 # moonreflect：MoonBit 反射框架
 
-本仓库正在按 M1 → M5 分批实现 MoonBit 反射框架。当前已有 `core` 的结构化 TypeKey/TypeRef、错误类型与不可变描述符，以及 `registry` 的原子注册、预算约束和冻结查询；完整 M1 接口、值快照和生成器尚未完成，也尚未发布反射库。设计规范与实际验收状态必须分开阅读。
+本仓库正在按 M1 → M5 分批实现 MoonBit 反射框架。当前已有 `core` 的结构化 TypeKey/TypeRef、错误类型、不可变描述符和 opaque Value 六标量，以及 `registry` 的原子注册、预算约束和冻结查询；完整 M1 接口、从业务对象生成快照的 typed Adapter、复合 Value 和生成器尚未完成，也尚未发布反射库。设计规范与实际验收状态必须分开阅读。
 
 首版建议采用：**显式 schema 身份与类型描述符 + 保留类型参数的适配器 + 只读值快照 + 开发期代码生成**。通过同一套元数据遍历结构体、枚举与容器，为校验器、调试工具、表单和序列化适配提供基础。原对象写入、动态调用和运行时对象句柄属于后续扩展。
 
@@ -21,5 +21,7 @@
 身份子集的验收入口为 `python3 scripts/verify_identity.py`；身份加描述符子集使用 `python3 scripts/verify_metadata.py`；包含注册表和通用 metadata inspector 的当前子集使用 `python3 scripts/verify_registry.py`。它们逐个执行 wasm-gc/js/native 的 check、debug/release test、release build 和隔离编译负例，日志分别写入 `_build/evidence/identity/`、`_build/evidence/metadata/`、`_build/evidence/registry/`。它们不代表完整框架符合性验收。注册表精简证据见 [handoff](spec/fixtures/m2-registry/handoff.md)。
 
 规范优先级为：`spec/contract.md` 的 MUST/MUST NOT → 已接受 ADR → 架构说明 → 任务计划与示例。研究文档描述语言事实与证据，不自动构成框架承诺。冲突必须先修订规范，再同步实现和验收。
+
+Value 标量边界的验收入口为 `python3 scripts/verify_value.py`，包含现有身份/描述符/注册表测试及封装负例；证据写入 `_build/evidence/value-scalar/`，精简结果见 [Value handoff](spec/fixtures/m3-value/handoff.md)。本批保存 Unit/Bool/Int/Int64/Double/String，保留数值语义并限制字符串 UTF-8 预算；不代表可变业务对象的快照隔离已通过验收。
 
 `core/pkg.generated.mbti` 与 `registry/pkg.generated.mbti` 是当前实际公共 API；架构文档中其余 API 与目录仍是待实现的设计。MoonBit 模块使用根 `moon.mod`，各职责包使用 `moon.pkg`：`core/` 不依赖 registry，`registry/` 仅依赖 core，`conformance/` 是独立公共 API 消费者；白盒测试使用 `*_wbtest.mbt`，消费者测试使用 `*_test.mbt`，封装编译负例在主模块外隔离运行。`spec/fixtures/m1-identity/`、`spec/fixtures/m2-metadata/`、`spec/fixtures/m2-registry/` 和 `conformance/` 覆盖当前子集，不能将其通过推论为后续里程碑通过。
