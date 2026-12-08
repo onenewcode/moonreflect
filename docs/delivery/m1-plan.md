@@ -1,0 +1,17 @@
+# M1 分批任务与所有权
+
+契约输入：draft-0.1；身份接口细化见 `spec/contract.md` 的 M1 实现记录。
+当前目标为按 M1 → M5 实现 MVP，M6 为未启用的独立扩展；分批提交不代表整个里程碑完成。
+
+| 任务 | 需求 | 写入负责人/范围 | 依赖 | 验证与交接 |
+| --- | --- | --- | --- | --- |
+| M1-CONTRACT | RF-ID-01、RF-ERR-01、RF-AGENT-01 | 协调者：spec/contract.md、docs/delivery/、README.md、moon.mod、.gitignore | draft-0.1 | 独立 contract_review 审查后才同步实现；记录接口细化、工具链与未完成门 |
+| M1-IDENTITY | RF-ID-01、RF-ERR-01、RF-SAFE-01 | runtime agent：core/ | M1-CONTRACT 审查 | 三后端 check/test debug+release/build release、fmt、info；TypeKey 非法输入、Builtin arity、结构相等、args 复制、深度边界 |
+| M1-QA | RF-ID-01、RF-BE-01、RF-AGENT-01 | QA agent：scripts/、conformance/、spec/fixtures/ | M1-IDENTITY API | 独立公共消费者；证据脚本保留退出码和测试数；负例隔离；其余里程碑场景标 NOT RUN |
+| M1-REVIEW | RF-AGENT-01 及以上需求 | contract_review：只读 | 契约与实现 diff | 独立审查问题、行号、验证记录；不能替实现者改预期 |
+
+禁止跨所有权改文件、自动更新 golden、代他人提交。公共接口变动先交协调者与独立 reviewer；各 agent 不自行提交，协调者审核后按部分集成提交。
+
+工具链使用 `/home/onenewcode/.moon/bin` 中实际 CLI，shell 显式添加 PATH。当前版本 moon 0.1.20261207 (454d7df)，moonc v1.0.0-rc2+ca74ebe6d；与研究基线不同，不继承旧探针结论。标准库来自同一安装，无第三方 runtime 依赖。QA 脚本须检查版本并拒绝静默升级。
+
+M1 后续门尚未完成：描述符/registry/Value/Adapter 编译边界、外部独立模块生成可见性原型、生成命名映射、walker 停止语义、完整 fixture 清单和资源压力证据。身份分批通过不能称为 M1 全部冻结。

@@ -122,3 +122,15 @@
 每个任务 MUST 指明对应需求 ID、输入契约、可编辑文件、禁止改动文件、验证命令和交接证据。涉及公共 API、错误语义、schema 或版本的变更 MUST 先更新规范／ADR，经独立审阅后再同步实现和 fixture。不得用更新 golden 的方式自动接受新行为。
 
 M6 写入、调用各自需要独立 ADR 和需求细化，未完成前不导出假实现、不返回占位成功，也不计入 MVP 已具备能力。
+
+## 10. M1 分批实现记录
+
+首批身份 API 细化（2026-12-08，独立 contract_review agent 已审核通过，任务 M1-REVIEW）：不改变第 2 节身份语义，尚不冻结整个 M1。
+
+- `core` 包提供 opaque `TypeKey` 与 `TypeRef`，仅通过返回 `Result` 的工厂构造；BuiltinTag、ErrorCode、PathSegment 为可匹配 enum，ReflectError 封装错误码与防御性复制的路径。错误不承载源值或隐藏成员名称。
+- TypeKey 的三个只读查询返回 namespace、name、schema_version。TypeRef 提供 Builtin/Named 工厂、tag/key 查询及复制的 args；结构相等通过 Eq，不能用于恢复宿主对象。
+- TypeRef 工厂固定表达式最大深度 64：根深度为 0，叶深度为 0；子参数增加一。合法子引用本身为不可变已验证值；在复制输入 args 之前检查单层参数数量和子引用深度，超出返回 LimitExceeded。Named 的声明 arity 由 M2 注册表验证，首批工厂不推断声明。
+- Named 的单层参数集合上限为 10000，防止接收无界 args；Builtin 参数数按第 2 节。后续图预算还须累计全部边，不能因单层检查而免除。
+- 对外数组均为新数组；其元素只包含不可变 opaque 身份或不可变路径片段。允许调用方修改查询返回数组，不能影响原值。
+
+完整 M1 的其余默认预算、Value/Adapter/walker 和生成可见性边界仍需原型证据与独立审核，未宣称已经实现。
