@@ -1,0 +1,124 @@
+# moonreflect 规范契约
+
+版本：`draft-0.1`。状态：供 M1 实现验证的候选契约，尚未宣称完成冻结或符合性验收。更新日期：2026-12-08。
+
+本文是实现、生成器和验收的单一规范来源。**MUST** 表示必需，**MUST NOT** 表示禁止，**SHOULD** 表示默认遵循、偏离时必须记录理由。API 名为逻辑名，具体 MoonBit 语法由 M1 编译原型确定；逻辑行为不得随语法选择改变。
+
+## 1. 需求与阶段
+
+| ID | 规范主题 | 最早交付 | MVP 必需 |
+| --- | --- | --- | --- |
+| RF-META-01 | 描述符与有限可递归类型图 | M2 | 是 |
+| RF-ID-01 | schema 身份与具体泛型实例 | M1/M2 | 是 |
+| RF-REG-01 | 原子注册、冲突检查与冻结 | M2 | 是 |
+| RF-VAL-01 | typed adapter 与只读快照 | M3 | 是 |
+| RF-VIS-01 | 显式公开投影 | M2/M3 | 是 |
+| RF-GEN-01 | schema 生成与可重复构建 | M4 | 是 |
+| RF-ERR-01 | 可匹配错误与路径 | M1 起 | 是 |
+| RF-BE-01 | 逐后端符合性 | M5 | 是 |
+| RF-SAFE-01 | 无任意 cast、布局依赖和隐藏反射 | M1 起 | 是 |
+| RF-AGENT-01 | 契约变更、所有权与交接 | M0 起 | 是 |
+| RF-MUT-01 | 原对象写入／重建的独立能力 | M6 | 否 |
+| RF-CALL-01 | 动态调用的独立能力 | M6 | 否 |
+
+阶段定义和责任人类别见[开发计划](../docs/architecture/04-agent-delivery-plan.md)。M2 是 metadata 子集，M5 才是含值反射和生成器的 MVP。M6 不阻塞 MVP 发布。
+
+## 2. RF-ID-01：身份
+
+- `TypeKey = { namespace, name, schema_version }` 标识一个逻辑 schema 声明，`schema_version` MUST 为正整数。namespace MUST 为显式字符串，不能从绝对路径或编译产物推断。
+- `TypeRef = Builtin(tag, args) | Named(TypeKey, args)` 标识具体类型。`args` 是有序 `TypeRef` 列表，MUST 结构化比较，不得通过带分隔符的字符串拼接比较。
+- `Builtin` 的命名空间 MUST 与 `Named` 分离。MVP 内建标签为 `Unit`、`Bool`、`Int`、`Int64`、`Double`、`String`、`Array`、`Option`、`Result`；前三种容器以外标签的参数数为零，`Array`／`Option` 为一，`Result` 为二。
+- 首版身份 token 使用 ASCII：namespace 是点分非空段，各段匹配 `[a-z][a-z0-9_]*`；name 匹配 `[A-Z][A-Za-z0-9_]*`。显示文本可以为 Unicode，不能改变身份。生成器另行验证 MoonBit 标识符和关键字限制。
+- `Named` 的参数个数 MUST 等于声明 arity；冻结注册表中的每个描述符 MUST 代表一个闭合实例。MVP 不提供未绑定类型变量的运行时操作。
+- `TypeDesc.declaration_arity` MUST 显式保存声明参数个数。同一 TypeKey 不同实例的 declaration_arity、kind 与公开成员骨架 MUST 相同。骨架包含成员／分支 ID、名称、顺序、payload 形状与位置参数数目；具体字段 TypeRef 允许随参数替换变化。runtime MUST 检查这些一致性，生成器还 MUST 按声明正确替换参数。
+- `TypeKey`、描述符相同、显示名称相同、内容摘要相同，均 MUST NOT 被用于将未知对象转为某个 MoonBit `T`。它们是 schema 身份，不是编译器 `TypeId` 或 cast 证明。
+- TypeRef 的泛型 args 本身也是公开身份和类型图引用边。例如显式注册 `Box[Secret]` 已经主动暴露 Secret 的 schema 身份，并要求其描述符可解析；隐藏一个字段不会擦除同时出现在公开 root／args／其他公开字段中的身份。
+- `Box[Int]` 与 `Box[String]`、不同 namespace、不同 schema_version MUST 不相等。源代码 `type alias` 不会自动产生新身份；要创建不同投影必须显式提供不同 key。
+- 身份 MUST 不包含对象地址、链接顺序、后端、进程随机数或编译器私有布局信息。
+- TypeKey／TypeRef 的公开表示 MUST 不暴露可变身份或参数集合；描述符进入 builder 前 MUST 封装或复制为受控值。调用方在 add_batch 之后修改其原始输入集合，不能改变已接收的声明。构造与验证必须有深度预算，不能接受循环可变 args 绕过有限 TypeRef 模型。
+
+## 3. RF-META-01 / RF-VIS-01：描述符
+
+- `TypeDesc` MUST 包含完整 `TypeRef`、kind 以及该实例公开的成员。MVP kind 为 scalar、struct、enum、array、option、result；只有 Named struct／enum 可由用户 schema 声明。
+- `FieldDesc` MUST 包含正整数 `FieldId`、非空公开名称、字段 `TypeRef`、声明顺序。FieldId 在单个 struct 内或单个 enum case 的具名 payload 内唯一，不要求跨 case 唯一；路径通过 CaseId 消歧。`CaseDesc` 类似，CaseId 在单个 enum 内唯一，另带分支 payload 描述。分支可为空、位置参数或具名字段；单分支内位置与具名形式 MUST NOT 混用。
+- 名称和 ID MUST 各自唯一；有序成员列表 MUST 保留声明顺序。enum 分支使用显式稳定 `CaseId`，MUST NOT 采用编译器 discriminant 或猜测布局。
+- 仅显式 opt-in 成员 MUST 出现在元数据和快照中。私有源字段能否从适配器访问由 MoonBit 包边界决定，MUST NOT 通过 FFI 绕过；有访问权限也不等于自动允许反射公开。
+- 字段／分支未 opt-in 与根本不存在时，对公开查询 MUST 使用同类 UnknownField／UnknownCase 错误，不泄漏隐藏成员的存在性。源 enum 落在未公开分支时，snapshot MUST 返回 `ProjectionUnavailable`，路径停在最近的公开父节点，不携带隐藏名称或 ID。
+- 用于元数据引用的递归 MUST 是 `TypeRef` 边，不能通过无限内嵌描述符表示。有限互递归图和同一实例的自引用 MUST 可注册。
+- M2 的 scalar／container 描述符 MUST 由核心提供，应用不得覆盖内建含义。FFI 资源、函数和其他未支持类型 MUST 在接入或生成阶段明确报错，不能自动降格为可读取的任意对象。
+- 描述符和返回的集合 MUST 不允许调用者修改冻结注册表；实现可以返回不可变视图或防御性复制。
+
+## 4. RF-REG-01：注册与冻结
+
+逻辑操作为 `RegistryBuilder.add_batch(descriptors)`、`freeze()`、`Registry.lookup(type_ref)`。注册表不保存异构业务对象或任意反射值。`add_batch` 仅接收 Named 描述符；全部已提交实例均为 runtime 注册根，freeze 没有额外 roots 参数。生成器的 schema roots 用于决定输出哪些 Named 实例，与 runtime builder 的接口分开。
+
+1. `add_batch` MUST 先验证整个批次的局部合法性和键冲突，再一次性提交；失败时 builder 与调用前一致。
+2. 相同完整 `TypeRef`、相同规范化描述符的重复提交 MUST 幂等。相同 ref、不同 kind、字段、顺序、类型、arity 或公开投影 MUST 返回 `DescriptorConflict`，不能最后写入获胜。
+3. builder 可暂存未解析引用以支持循环；`freeze` MUST 验证全部已提交实例及其引用存在、参数 arity 和同 key 声明骨架一致，并检查预算。未解析 Named 引用必须报错，不能自动生成业务描述符。内建标量始终由核心提供；可达 Builtin 容器的描述符由核心在临时冻结状态中按规则合成并纳入最终 registry，调用方不得注册或覆盖 Builtin。无关且未实例化的 Builtin 容器查询返回 UnknownType。
+4. `freeze` 成功返回冻结 `Registry` 并使 builder 进入 Frozen；此后 add 或再次 freeze MUST 返回 `RegistryFrozen`。失败时 builder MUST 保持 Open 且可修复，不得产出部分可查询 registry。
+5. `lookup` MUST 返回描述符或 `UnknownType`；冻结后无新增或更新 API。注册顺序 MUST 不影响可观察的规范化输出。
+6. 循环类型图的验证 MUST 使用已访问集合；不断生成新泛型实例的无限展开 MUST 因明确预算或不支持的实例报错，不得挂死。
+
+冻结图默认限额建议：描述符节点 10000、引用边 100000、单个 TypeRef 表达式深度 64；M1 压力原型确认后固定。内建描述符也计入节点和边预算。限制应在递归和提交前检查；失败状态遵循第 4 条。
+
+规范化描述符比较 MUST 按结构进行，包括有序成员和完整 TypeRef，不能只比较哈希。可选摘要仅用于缓存和诊断。
+
+## 5. RF-VAL-01：值与适配器
+
+`Adapter[T]` 逻辑上包含对应的 `TypeRef`、描述符依赖，以及接受 `T` 和受控上下文的类型安全读取函数。M3 只要求 `snapshot`；`decode`、构造业务对象、修改和调用不属于其承诺。
+
+- `snapshot(adapter, source, registry, limits)` MUST 返回 `Result[Value, ReflectError]`。typed 入口 MUST 保留 `T`，不得提供 `snapshot[T](unknown_object)` 之类任意 cast 入口。
+- `Value` MUST 是封装的只读快照。每个节点 MUST 有 TypeRef，内部 payload 必须与该 TypeRef／描述符一致。
+- payload 为标量、结构体字段值、已选 enum 分支及 payload、Array 元素、Option 的 None／Some、Result 的 Ok／Err。Unit 不是缺失字段，None 不是读取失败。
+- 结构体快照 MUST 恰好包含描述符列出的公开字段；enum MUST 为一个已声明分支且 payload 完整。MVP 不允许“部分成功的结构体”或把缺失字段替换成 Unit。
+- 源对象数组和嵌套数据 MUST 被递归取样，不得把源可变集合原样交给消费者。公开 API MUST 不暴露 Value 内部的可变集合或构造不一致节点的原始构造器。
+- `get_field`、`get_case`、`get_index` 和 `walk` MUST 在不匹配 kind、字段／分支不存在和索引越界时返回明确错误。`get_field` 在 enum 的具名 payload 上是否使用同一函数，由 M1 确定签名；错误语义必须一致。
+- 源数据取样完成后的修改 MUST 不影响快照；读取快照 MUST 无法改变源对象。共享子对象可复制多次，MVP 不保留 alias 或 object identity。
+- snapshot 不承诺对取样期间源对象的并发／回调修改提供事务一致性；调用方 MUST 保证取样期间源数据不被修改。内置／生成适配器 MUST 无业务修改副作用，自定义适配器应遵守同一要求。
+- 内置／生成适配器 MUST 在递归前检查深度，在分配／追加前检查节点和集合预算。框架 MUST 在向消费者返回结果前验证结构一致性。
+- 默认限额建议：最大深度 64、节点总数 100000、单集合元素 10000、单字符串 UTF-8 字节数 1048576；M1 原型允许依据证据修订，但 MUST 在冻结前固定语义和默认值。调用者提供更严格限额时 MUST 生效。
+- 深度定义为根为 0，子 Value 为父节点加一；enum 的 CaseId 和 payload 形状不额外计一个 Value 节点，payload 中每个 Value 是直接子节点，None／unit case 没有子节点。节点总数包含根和每个实际快照节点，复制共享子对象重复计数。String 长度按 UTF-8 字节计。达到限额仍允许，超过限额报错；CollectionLimit 限制单节点的重复子项数（数组元素、字段或位置参数），NodeLimit 限制全次取样累计。
+- 无可靠对象身份 API 时，循环值 MUST 通过预算终止并返回 `LimitExceeded`；MUST NOT 承诺准确识别循环或保留图结构。用户自定义适配器中的无限循环／恶意分配不属于可自动约束范围。
+- Double MUST 维持 MoonBit 的数值语义；NaN／Infinity 的快照读取不可被默认为规范 JSON 序列化。Int64 MUST 不经 JS Number 的有损中转；所有后端均测试大于 2^53 的值。
+
+## 6. RF-ERR-01：失败语义
+
+可预期错误 MUST 为可模式匹配的数据，不以 `panic`、`abort` 或仅文本消息表达。至少覆盖：
+
+| 错误码 | 触发 |
+| --- | --- |
+| InvalidTypeKey / InvalidArity | 非法身份或类型参数数目 |
+| InvalidDescriptor / DuplicateMember | 不合法描述符、重复成员 ID／名称 |
+| DescriptorConflict / UnresolvedType | 注册冲突或冻结时引用缺失 |
+| RegistryFrozen / UnknownType | 非法注册状态或查询缺失 |
+| KindMismatch / TypeMismatch | 结构或类型不匹配 |
+| UnknownField / UnknownCase / IndexOutOfBounds | 成员访问失败 |
+| ProjectionUnavailable | 当前源值没有被允许的公开投影，例如隐藏枚举分支 |
+| LimitExceeded | 深度、节点、集合、文本或类型图预算超限 |
+| UnsupportedType / InvalidSchema | 不支持的源类型或生成输入 |
+
+值错误 MUST 包含结构化路径，路径片段至少为 Field(FieldId)、Case(CaseId)、Index(Int)。schema 错误 MUST 包含输入文件相对路径和 schema 内路径；未知的源行号不得伪造。消息可改进，错误码和路径语义属于契约。诊断 MUST 不默认附带完整源值、秘密字段或绝对用户路径。
+
+## 7. RF-GEN-01：代码生成
+
+- M4 MUST 提供显式 JSON schema 输入和确定性生成器；输入细则见 [schema 格式](schema-format.md)。首版默认生成 schema 自有的 MoonBit 类型、描述符、typed adapter 和显式注册函数；既有类型由手写适配接入。生成类型默认原生封装：内部字段／repr 为 private，对外提供公开类型、显式工厂、adapter 和注册入口，不自动公开 getter／setter。M1 MUST 通过独立外部模块 import 的原型冻结具体可见性语法；不得为了让测试编译直接改成公开全部字段。
+- MUST NOT 承诺编译器原生自定义 derive、解析 `.mi` 私有格式，或仅靠 `.mbti` 恢复私有结构、属性与 getter。
+- schema 必须严格校验版本、未知字段、重复 JSON key、重复成员、泛型 arity、循环依赖和生成标识符冲突。合法递归不能因有环而被一律拒绝；无限实例展开须有上限。
+- 生成输入 MUST 显式列出反射公开字段。生成器不得隐式枚举本地文件系统或扫描外部依赖以增加暴露面。
+- 相同 schema 语义、生成器版本及配置 MUST 产生逐字节相同文件。schema 对象键顺序和输入文件遍历顺序不得改变输出；成员数组顺序有语义，必须保留。
+- MUST 提供 `--check` 的无修改漂移检查，以及仅处理本工具所有文件的原子写入机制。失败不得留下半份文件，不得删除未纳入生成清单的业务代码。
+- 生成文件 SHOULD 提交版本库，普通消费 `moon build` 不应隐式执行网络下载或 Python。完整再生成需要 Python 3.11+，该构建依赖在发布说明列明。
+- fixture MUST 包含正例、反例、期望生成文件和期望诊断；M4 前不得将计划文件当作已存在命令执行。
+
+## 8. RF-BE-01 / RF-SAFE-01：后端与边界
+
+- MVP 发布 MUST 分别给出 `wasm-gc`、`js`、`native` 的完整支持证据或明确减少支持范围的 ADR；不能用 `--target all` 的单行结果取代矩阵。
+- 核心运行时 MUST 不依赖 FFI、原始指针、运行时布局、动态求值、编译器内部 AST 或任意 unchecked cast。新增此类依赖必须作为新架构提案，不能伪装为内部优化。
+- 生成器可以依赖宿主工具；运行时依赖与开发期依赖 MUST 分开记录。
+- 跨后端结果 MUST 比较类型身份、成员顺序、错误码／路径和规范快照展示；性能、栈信息与内部布局不要求相同。
+
+## 9. RF-AGENT-01：变更与验收
+
+每个任务 MUST 指明对应需求 ID、输入契约、可编辑文件、禁止改动文件、验证命令和交接证据。涉及公共 API、错误语义、schema 或版本的变更 MUST 先更新规范／ADR，经独立审阅后再同步实现和 fixture。不得用更新 golden 的方式自动接受新行为。
+
+M6 写入、调用各自需要独立 ADR 和需求细化，未完成前不导出假实现、不返回占位成功，也不计入 MVP 已具备能力。
