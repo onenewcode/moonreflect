@@ -69,3 +69,7 @@ QA 脚本参数化后明确执行两份负例 manifest，metadata 报告记录 M
 最终机器报告 `_build/evidence/value-scalar/report.json` SHA256 `c53f3b3e168a573f7b6d01206d693d87ca217b1869e2d880e129d35332aabab0`，49项命令记录全部PASS。wasm-gc/js/native debug/release各67/67，共402个测试实例；30次隔离负例预期exit1；fmt/info/check/release build均exit0。审核核对全部报告源码hash与文件匹配，handoff在执行后新增；详见 `spec/fixtures/m3-value/handoff.md`。审核只读源码/API/报告/hash/日志及diff，exit0，未重复moon矩阵。
 
 批准仅限标量编译边界与已有回归，不证明snapshot/Adapter/可变对象递归隔离/walker或完整M1–M5。首轮runtime因payload enum缺priv而编译失败，已修复，不减少测试。
+
+## 复合 Value 构造与查询契约准入
+
+独立 review subagent：APPROVE，2026-12-08，允许实现M1-VAL-COMPOSITE。首轮审阅提出并修订了enum payload错误路径、逐child TypeRef/深度/节点优先级和case查询签名。最终顺序固定为集合长度→kind→CaseId→payload形状/字段序列→逐child TypeRef→depth→剩余节点；enum已选分支形状/字段错误路径为Case(id)，struct/容器为空。case_id/get_case签名明确。共享子树逻辑预算、复制前拒绝、查询集合防御性复制以及后续snapshot二次registry验证边界均清楚。独立审阅只读契约与任务单，exit0；实现未开始、MoonBit NOT RUN。详见spec/contract.md“复合Value受控构造与查询”。

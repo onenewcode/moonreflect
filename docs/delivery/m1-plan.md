@@ -47,3 +47,7 @@ QA agent 唯一写 `spec/fixtures/m2-registry/` 及 `docs/delivery/registry-hand
 ## M1-VAL-SCALAR
 
 输入契约：spec/contract.md 的 Value 标量编译边界（独立审阅后实施），依赖55f9117。需求 RF-VAL-01/RF-ERR-01/RF-SAFE-01/RF-BE-01/RF-AGENT-01。协调者唯一写规范/任务单/README/审查记录。runtime agent 唯一写 core/value.mbt、core/value_wbtest.mbt、经moon info生成core/pkg.generated.mbti；不得改身份/描述符/registry。QA agent 唯一写 conformance/value_test.mbt、spec/fixtures/m3-value/、scripts/verify_value.py；不得修改实现或旧预期。review agent 只读，先审契约再审实现/证据。公共API及错误/预算见契约。验证入口继承已有锁定CLI验收器，包含旧负例及新Value负例；fmt/info、三后端check、debug/release tests、release build，逐项记录退出码/数量/hash。交接写spec/fixtures/m3-value/handoff.md，尚未实现的snapshot/Adapter/walker必须保持NOT RUN。
+
+## M1-VAL-COMPOSITE
+
+契约输入：spec末尾“复合Value受控构造与查询”，独审后实施；依赖bfdcbc9。需求RF-VAL/VIS/ERR/SAFE/BE/AGENT各01。runtime（inspector agent）唯一写core/value.mbt、core/value_composite.mbt、core/value_composite_wbtest.mbt、moon info生成core/pkg.generated.mbti；不得改身份/描述符/registry/旧白盒断言。QA唯一写conformance/value_composite_test.mbt、spec/fixtures/m3-value-composite/、scripts/verify_value_composite.py；不得改实现和旧测试预期。协调者写规范、任务单、README及审查记录。review只读先审契约再审代码/公共消费者/最终证据。验证复用锁定CLI验收器并包含全部既有负例：fmt/info、wasm-gc/js/native check/debug+release test/release build；必须覆盖契约全部构造/查询、错误优先级/路径、二维输入出口隔离及默认精确边界。记录真实数量/退出码/hash，交接spec/fixtures/m3-value-composite/handoff.md。snapshot前置预算/registry最终验证和typed Adapter另批实现，不计本批完成。
