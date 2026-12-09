@@ -59,6 +59,8 @@ def parse_benchmarks(output: str) -> list[dict]:
 
 
 def timed(command: list[str], env: dict[str, str], runs: int = 5) -> dict:
+    if runs <= 0:
+        return {"status": "FAIL", "runs": 0, "error": "no timing runs requested"}
     samples: list[float] = []
     last_output = ""
     for _ in range(runs):
@@ -77,10 +79,13 @@ def timed(command: list[str], env: dict[str, str], runs: int = 5) -> dict:
             return {
                 "status": "FAIL",
                 "exit_code": completed.returncode,
+                "runs": len(samples),
+                "samples_s": samples,
                 "output": last_output,
             }
     return {
         "status": "PASS",
+        "exit_code": 0,
         "runs": runs,
         "min_s": min(samples),
         "median_s": statistics.median(samples),
@@ -95,25 +100,24 @@ def main() -> int:
     toolchain = env.get("MOONREFLECT_TOOLCHAIN_BIN", "")
     if toolchain:
         env["PATH"] = toolchain + os.pathsep + env.get("PATH", "")
+    source = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, capture_output=True
+    )
+    success = source.returncode == 0 and bool(source.stdout.strip())
     report = {
         "scope": (
             "M3/M4 performance baseline only; no release thresholds or "
             "cross-language comparison"
         ),
         "started_utc": datetime.now(timezone.utc).isoformat(),
-        "source_revision": subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=ROOT,
-            text=True,
-            capture_output=True,
-        ).stdout.strip(),
+        "source_revision": source.stdout.strip(),
         "contract_revision": sha256(ROOT / "spec/contract.md"),
         "platform": platform.platform(),
         "python": sys.version,
         "toolchain": {},
         "moon_bench": [],
         "python_timing": {},
-        "status": "PASS",
+        "status": "PASS" if success else "FAIL",
     }
     for name, command in (
         ("moon", ["moon", "version"]),
@@ -130,6 +134,7 @@ def main() -> int:
             stderr=subprocess.STDOUT,
         )
         report["toolchain"][name] = completed.stdout.strip()
+        success = completed.returncode == 0 and success
 
     def save() -> None:
         (EVIDENCE / "report.json").write_text(
@@ -164,6 +169,7 @@ def main() -> int:
         ok = (
             completed.returncode == 0
             and total > 0
+            and len(benchmarks) == total
             and all(t == p and f == 0 for t, p, f in counts)
         )
         report["moon_bench"].append(
@@ -176,7 +182,8 @@ def main() -> int:
                 "log": f"{backend}.log",
             }
         )
-        report["status"] = "PASS" if ok else "FAIL"
+        success = ok and success
+        report["status"] = "PASS" if success else "FAIL"
         save()
         print(
             f"bench-{backend}: {'PASS' if ok else 'FAIL'} "
@@ -207,8 +214,14 @@ def main() -> int:
             env,
         )
     for name, timing in report["python_timing"].items():
-        ok = timing.get("status") == "PASS"
-        report["status"] = "PASS" if ok else "FAIL"
+        ok = (
+            timing.get("status") == "PASS"
+            and timing.get("exit_code") == 0
+            and timing.get("runs", 0) > 0
+            and len(timing.get("samples_s", [])) == timing.get("runs")
+        )
+        success = ok and success
+        report["status"] = "PASS" if success else "FAIL"
         print(f"python-{name}: {'PASS' if ok else 'FAIL'}")
     report["finished_utc"] = datetime.now(timezone.utc).isoformat()
     save()
