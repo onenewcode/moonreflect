@@ -40,6 +40,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="the caller verified this run is from a clean clone",
     )
+    parser.add_argument(
+        "--independent-review-approved",
+        action="store_true",
+        help="an independent reviewer approved the implementation",
+    )
     args = parser.parse_args(argv)
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
@@ -229,7 +234,10 @@ def main(argv: list[str] | None = None) -> int:
         ("RF-GEN-01", "PASS" if generator.get("status") == "PASS" else "NOT RUN"),
         ("RF-SAFE-01", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
         ("RF-BE-01", "PASS" if snapshot.get("status") == "PASS" and generator.get("status") == "PASS" else "NOT RUN"),
-        ("RF-AGENT-01 independent review", "NOT RUN"),
+        (
+            "RF-AGENT-01 independent review",
+            "PASS" if args.independent_review_approved else "NOT RUN",
+        ),
         ("Non-serialization walker consumer", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
         ("External consumer module", external_status),
         (

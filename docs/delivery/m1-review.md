@@ -146,3 +146,34 @@ QA 补齐后重跑验收：命令 `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonre
 日期：2026-12-09。修复提交为 `2fce192`。协调者只读复核 clean-clone 报告 `_build/evidence/clean-clone/report.json`：source/clone HEAD 均为 `2fce192`，clone 前后均干净，release exit 0；snapshot 612 tests / 82 scenarios、schema 11 scenarios、generator 24 tests / 32 scenarios、每后端 6 个 benchmark、外部 consumer 模块均 PASS。报告 SHA256 `9513e07a22c7a5e13812af8f038fed907862b6e8623ddec6f19b900750647164`。
 
 该复核只证明首轮 REJECT 的机器证据已重跑且修复场景通过；独立实现复审尚未重新执行。独立审查与 API/schema/generator 审阅仍为 NOT RUN，M5 保持 NOT READY。
+
+## M3/M4/M5 独立实现复审（修复后）
+
+日期：2026-12-09。HEAD：`63cb42185558cad189fc3e716982938d5d587372`。
+
+只读声明：独立复审 agent 未修改任何文件，未执行 checkout/reset/commit；主工作区未跟踪的 `access/snapshot_*_wbtest.mbt` 与 `access/zz_probe_wbtest.mbt` 未纳入结论；验证均在临时 clean clone 中执行。
+
+实际命令与 exit code：
+
+- `git rev-parse HEAD`：exit 0，HEAD 为 `63cb421`。
+- `git status --porcelain=v1 -uall`：exit 0，仅见上述 3 个未跟踪文件。
+- `python3 -m unittest discover -s tools/moonreflect-gen/tests -p 'test_*.py'`：exit 0，26/26 通过。
+- `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_release.py --clean-clone-verified`：exit 0；当时因 fresh clone 尚无 bench/external 报告，blockers 为 4 项。
+- `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_clean_clone.py`：exit 0；clean-clone PASS，source/clone HEAD 均为 `63cb421`，`clone_clean_before/after=true`，release exit 0；snapshot 612 tests/82 scenarios，schema 11 scenarios，generator 24 tests/32 scenarios，bench 每后端 6 项，external module PASS。
+- `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_external_module.py`：exit 0。
+- `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_bench.py`：exit 0。
+- 随后再次执行 `verify_release.py --clean-clone-verified`：exit 0；`release_status=NOT READY`，blockers 仅剩 `RF-AGENT-01 independent review` 与 `API/schema/generator review`。
+- `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_release.py --strict-release`：exit 1，符合 NOT READY 时 strict 门应失败。
+- `verify_release.py --clean-clone-verified --strict-release`（新鲜 bench/external 之后）：NOT RUN；复审者被要求中止扩展检查。
+
+复审结论：**APPROVE WITH FOLLOW-UPS**。
+
+首轮 P1 已清除：M5 文档/证据错配已修复；生成器只清理旧 manifest 拥有文件，未拥有业务 `.generated.mbt` 保留；`SnapshotSession::check_children`、生成数组 adapter 迭代前检查与 conformance fixture 证明集合预算拒绝时迭代计数为 0。
+
+首轮 P2 已清除：声明名/类型参数拒绝 `Self` 等关键字；生成 struct adapter 字段递归改用 `ctx.descend`；clean-clone flag、source/contract 新鲜度、FAIL→blockers、`clone_clean_after`、external 生成失败与 contract revision 均已纳入证据门。
+
+P3 follow-ups：正式发布签收前应刷新最终 HEAD 的 clean-clone 证据哈希与 candidate revision；`m4-plan.md` 的“未完成”表述可在签收时同步；本记录不构成单独的 API/schema/generator 跨角色审阅签收。
+
+是否清除首轮 REJECT：**是**。首轮 P1/P2 均已真实、充分修复，首轮 REJECT 可清除。
+
+M5 阻断：独立实现审查阻断**可清除**；API/schema/generator 审阅阻断**不可由本记录清除**，仍需单独签收。M5 继续保持 NOT READY。

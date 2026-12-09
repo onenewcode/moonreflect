@@ -80,7 +80,8 @@ Python 开发工具：schema validate 中位数约 37.9 ms；minimal schema 生�
 
 阻断发布状态的事项：
 
-- `RF-AGENT-01` 独立实现审查 NOT RUN。
 - API/schema/generator 变更审阅 NOT RUN。
+
+独立实现复审已由独立 review agent 在 `63cb421` 上执行，结论 `APPROVE WITH FOLLOW-UPS`，首轮 REJECT 的 P1/P2 均已清除，详见 [审查记录](m1-review.md)。该结论清除“独立实现审查”阻断，但不替代 API/schema/generator 跨角色审阅。
 
 M6 写入/调用未启用，属于 MVP 可选扩展，不阻断首版只读能力；不得把本状态误读为 M6 已实现。
