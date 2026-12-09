@@ -6,15 +6,14 @@
 
 | 项目 | 当前值 |
 | --- | --- |
-| 源代码提交 | `2fce1924233f9ada2def6f66ff33b0995ee06133` |
+| 源代码提交 | `4237785ecee663f139076086a4d45c84749fd73a` |
 | 契约 SHA256 | `9c7bdd6d98ce07f6606c973fef42cf5f735500caae475792189bd8923752174c` |
 | 工具链 | `moon 0.1.20261207` / `moonc v1.0.0-rc2+ca74ebe6d` |
 | 平台 | `macOS-27.2.1-arm64-arm-64bit-Mach-O` |
 | 干净克隆报告 | `_build/evidence/clean-clone/report.json` |
-| 干净克隆报告 SHA256 | `9513e07a22c7a5e13812af8f038fed907862b6e8623ddec6f19b900750647164` |
-| 克隆内 release 报告 SHA256 | `495df389ac17cfef83cb706f963b56b65050627b99ede9a986e08b667f8f6ea9` |
-| 克隆内 bench 报告 SHA256 | `fa31c5932829c37e83c09954c7272fbbdb6dcaab5f85db7908b271b206ccdfd7` |
-| 克隆内外部模块报告 SHA256 | `f720b3ba6e48c84ee6cd660548051fd32f7c3f9bcfdd6efbae31bc0d3d8a445c` |
+| 干净克隆报告 SHA256 | `171ae229b9bc5b5690066560f75a4de0db863168ebd2d658e0760dad56a9c6ef` |
+| 克隆内 bench 报告 SHA256 | `b03f59f12d9a743b0ba4c41e05897f2aebf34bee27e743e97945d332be8e20b9` |
+| 克隆内外部模块报告 SHA256 | `9692cc374a158e9af466b13d38d423b565b746c9e2c04a7a7f986c9321b74c76` |
 | 主工作区 bench 明细 SHA256 | `3089bb23a2a769e1f41873993e62dca569e2f632c72b216b6333d672b0b020a8` |
 
 ## 执行
@@ -81,6 +80,8 @@ Python 开发工具：schema validate 中位数约 37.9 ms；minimal schema 生�
 阻断发布状态的事项：
 
 - API/schema/generator 变更审阅 NOT RUN。
+
+该门首轮由独立 agent 审阅并于 `944ece9` 给出 REJECT；实现方在 `4237785` 修复源路径诊断、输出文件 symlink、发布门 review evidence、Python 3.11+ 说明与过期文档，随后 clean-clone PASS。新的独立复审 agent 未产出可签收结论并被关闭，因此不得把该门写成 PASS。
 
 独立实现复审已由独立 review agent 在 `63cb421` 上执行，结论 `APPROVE WITH FOLLOW-UPS`，首轮 REJECT 的 P1/P2 均已清除，详见 [审查记录](m1-review.md)。该结论清除“独立实现审查”阻断，但不替代 API/schema/generator 跨角色审阅。
 

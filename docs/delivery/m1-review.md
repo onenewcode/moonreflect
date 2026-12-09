@@ -191,3 +191,9 @@ M5 阻断：独立实现审查阻断**可清除**；API/schema/generator 审阅�
 通过项：公共 API 保持 opaque/private-field，无任意 cast/FFI/布局入口；schema 严格性与源图/公开图区分通过；generator 所有权、确定性、事务回滚、descend/check_children 与外部 consumer 模块通过。
 
 处置：已补输入源路径诊断、拒绝输出文件 symlink、更新工具说明与 Python 3.11+ 依赖说明，并要求 release 门附带重复可验的 review evidence 路径与摘要；修复后需重新审阅签收回执。本记录不构成 API/schema/generator 审阅通过。
+
+## API/schema/generator 修复后验证（复审未签收）
+
+日期：2026-12-09。修复提交 `4237785` 的 clean-clone 证据：source/clone HEAD 一致且克隆前后干净；snapshot 612 tests/82 scenarios、schema 11 scenarios、generator 24 tests/32 scenarios、每后端 6 个 benchmark、外部 consumer 模块均 PASS。`_build/evidence/clean-clone/report.json` SHA256 `171ae229b9bc5b5690066560f75a4de0db863168ebd2d658e0760dad56a9c6ef`。
+
+新的独立复审 agent 被启动后未产出可签收结论并被关闭。按“未运行不得写 PASS”的约定，API/schema/generator review 仍为 NOT RUN，M5 保持 NOT READY；不得把机器测试 PASS 当作独立审阅通过。
