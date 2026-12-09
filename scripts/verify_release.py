@@ -206,6 +206,17 @@ def main(argv: list[str] | None = None) -> int:
         ("Limits and unsupported scope documented", "PASS"),
         ("M6 write/call extensions", "N/A"),
     ]
+    clean_clone_path = ROOT / "_build/evidence/clean-clone/report.json"
+    if clean_clone_path.exists():
+        try:
+            clean_clone = json.loads(clean_clone_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            clean_clone = {}
+        if clean_clone.get("status") == "PASS":
+            checklist = [
+                (item, "PASS" if item == "Clean-directory reproduction" else status)
+                for item, status in checklist
+            ]
     report["checklist"] = [
         {"item": item, "status": status} for item, status in checklist
     ]
