@@ -58,6 +58,7 @@ def main() -> int:
             text=True,
             capture_output=True,
         ).stdout.strip(),
+        "contract_revision": sha256(ROOT / "spec/contract.md"),
         "results": [],
         "status": "FAIL",
     }
@@ -115,6 +116,7 @@ def main() -> int:
         shutil.copyfile(ROOT / "moon.mod", runtime / "moon.mod")
         for package in ("core", "registry", "access"):
             shutil.copytree(ROOT / package, runtime / package)
+        success = True
         for fixture, package in (
             ("minimal", "generated_minimal"),
             ("enum", "generated_enum"),
@@ -157,6 +159,7 @@ def main() -> int:
                 }
             )
             save()
+            success = success and completed.returncode == 0
         consumer = workspace / "consumer"
         consumer.mkdir()
         (consumer / "moon.mod").write_text(
@@ -175,7 +178,7 @@ def main() -> int:
             "workspace-init",
             ["moon", "work", "init", "runtime", "consumer"],
             cwd=workspace,
-        )
+        ) and success
         success = run(
             "workspace-sync",
             ["moon", "work", "sync"],

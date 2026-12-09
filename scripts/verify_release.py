@@ -35,6 +35,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="return non-zero while the release status is not READY",
     )
+    parser.add_argument(
+        "--clean-clone-verified",
+        action="store_true",
+        help="the caller verified this run is from a clean clone",
+    )
     args = parser.parse_args(argv)
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
@@ -195,7 +200,11 @@ def main(argv: list[str] | None = None) -> int:
             bench = json.loads(bench_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             bench = {}
-        if bench.get("status") == "PASS":
+        if (
+            bench.get("status") == "PASS"
+            and bench.get("source_revision") == report["source_revision"]
+            and bench.get("contract_revision") == report["contract_revision"]
+        ):
             bench_status = "PASS"
     external_path = ROOT / "_build/evidence/external-module/report.json"
     external_status = "NOT RUN"
@@ -204,7 +213,11 @@ def main(argv: list[str] | None = None) -> int:
             external = json.loads(external_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             external = {}
-        if external.get("status") == "PASS":
+        if (
+            external.get("status") == "PASS"
+            and external.get("source_revision") == report["source_revision"]
+            and external.get("contract_revision") == report["contract_revision"]
+        ):
             external_status = "PASS"
     checklist = [
         ("M1 public API baseline", "PASS" if snapshot.get("api_baseline_status") == "PASS" else "NOT RUN"),
@@ -219,10 +232,25 @@ def main(argv: list[str] | None = None) -> int:
         ("RF-AGENT-01 independent review", "NOT RUN"),
         ("Non-serialization walker consumer", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
         ("External consumer module", external_status),
-        ("Clean-directory reproduction", "NOT RUN"),
+        (
+            "Clean-directory reproduction",
+            "PASS" if args.clean_clone_verified else "NOT RUN",
+        ),
         ("API/schema/generator review", "NOT RUN"),
         ("Performance/resource baseline", bench_status),
-        ("Limits and unsupported scope documented", "PASS"),
+        (
+            "Limits and unsupported scope documented",
+            "PASS"
+            if all(
+                (ROOT / path).exists()
+                for path in (
+                    "README.md",
+                    "spec/contract.md",
+                    "docs/delivery/m5-status.md",
+                )
+            )
+            else "NOT RUN",
+        ),
         ("M6 write/call extensions", "N/A"),
     ]
     clean_clone_path = ROOT / "_build/evidence/clean-clone/report.json"
@@ -242,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     report["blockers"] = [
         item
         for item, status in checklist
-        if status == "NOT RUN"
+        if status in ("NOT RUN", "FAIL")
     ]
     report["release_status"] = "READY" if not report["blockers"] else "NOT READY"
     report["status"] = "PASS" if success else "FAIL"

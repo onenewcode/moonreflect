@@ -124,3 +124,19 @@ QA 补齐后重跑验收：命令 `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonre
 协调者只读复核最终报告：`MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_snapshot.py` exit 0；82 条命令全部 PASS；三后端 debug/release 各 101/101，共 606 个测试实例；21 条隔离负例 × 3 后端 = 63 次实测拒绝；`toolchain_status` 与 `api_baseline_status` 均为 PASS；报告 SHA256 `46697abc31dcbd5277883a625652458100588340d8d4e36945e5a136b2f363cd`。
 
 该记录是协调者对实现与证据的复核，不是独立实现 review。独立 `review` agent 尚未执行；在完成前，本批不得表述为“实现复审通过”。已覆盖 struct/enum unit/tuple/named、Array/Option/Result、泛型实例、合法递归、源与返回集合隔离、共享源数组、调用者/固定限额、循环预算、`ProjectionUnavailable`/`UnsupportedType`、registry 逐节点拒绝、walker 提前停止与独立预算；生成器、写入/调用及完整 M1/M2/M3/M4/M5 仍为 NOT RUN。
+
+## M3/M4/M5 独立实现审查（首轮 REJECT）
+
+日期：2026-12-09。独立 `review` subagent 只读审查当前提交 `5df55b8`，未修改文件、未执行 checkout/reset/commit；主工作区并发未跟踪 access 测试未纳入结论，实现矩阵在临时 clean clone 中执行。结论：**REJECT**，存在 P1/P2 阻断。
+
+首轮发现：
+
+- P1：M5 文档与工作区/clean-clone 报告哈希不一致，不能把陈旧或 FAIL 报告写成 PASS。
+- P1：生成器 `write_output` 会删除未列入 manifest 的额外 `*.generated.mbt` 业务文件，违反“不删除清单外业务代码”。
+- P1：集合/节点预算在适配器完成子项编码后才检查；自定义/生成 adapter 可能在集合限额失败前完成大量工作。
+- P2：声明名/类型参数未拒绝 `Self` 等 MoonBit 关键字，生成包编译失败。
+- P2：生成 struct adapter 对字段使用 `ctx.field(id)` 而非 `descend`，深度检查晚于递归。
+- P2：clean-clone 的 release 在 clean-clone 报告写入前运行，导致 blocker 计数被低估；release 还可能复用不匹配 source/contract 的 bench/external 证据。
+- P3：m4-schema README 过期、`clone_clean_after` 未纳入成功条件、外部模块生成失败未统一并入 success、部分 checklist 硬编码 PASS。
+
+处置：已按发现修复生成器所有权清理、关键字拒绝、struct adapter `descend`、`SnapshotSession::check_children` 与生成/消费者前置集合检查、clean-clone 标志与证据新鲜度校验；修复后必须重新运行 clean-clone 并再次独立复审。本记录不代表复审通过。

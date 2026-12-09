@@ -57,6 +57,10 @@ class CodegenTests(unittest.TestCase):
             "builder.add_batch([",
             first["reflect.generated.mbt"],
         )
+        self.assertIn(
+            "ctx.descend(@core.PathSegment::Field(1))",
+            first["reflect.generated.mbt"],
+        )
         manifest = json.loads(first["moonreflect-manifest.json"])
         self.assertEqual(manifest["generator"], "moonreflect-gen")
         self.assertEqual(
@@ -317,6 +321,48 @@ class CodegenTests(unittest.TestCase):
             Generator(load_schema_set([version_one, version_two]))
         self.assertEqual(context.exception.code, "DescriptorConflict")
 
+    def test_declaration_and_parameter_keywords_rejected(self):
+        declaration = self.write_schema(
+            {
+                "format_version": 1,
+                "namespace": "example.keyword",
+                "declarations": [
+                    {
+                        "name": "Self",
+                        "schema_version": 1,
+                        "parameters": [],
+                        "kind": "struct",
+                        "fields": [],
+                    }
+                ],
+                "roots": [],
+            },
+            "declaration-keyword.json",
+        )
+        with self.assertRaises(SchemaError) as context:
+            load_schema_set([declaration])
+        self.assertEqual(context.exception.code, "InvalidSchema")
+        parameter = self.write_schema(
+            {
+                "format_version": 1,
+                "namespace": "example.keyword",
+                "declarations": [
+                    {
+                        "name": "Box",
+                        "schema_version": 1,
+                        "parameters": ["Self"],
+                        "kind": "struct",
+                        "fields": [],
+                    }
+                ],
+                "roots": [],
+            },
+            "parameter-keyword.json",
+        )
+        with self.assertRaises(SchemaError) as context:
+            load_schema_set([parameter])
+        self.assertEqual(context.exception.code, "InvalidSchema")
+
     def test_write_and_check_drift(self):
         schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])
         files = Generator(schema).files()
@@ -327,8 +373,25 @@ class CodegenTests(unittest.TestCase):
         self.assertEqual(check_output(output, files), ["types.generated.mbt"])
         write_output(output, files)
         (output / "extra.generated.mbt").write_text("extra\n", encoding="utf-8")
-        self.assertEqual(check_output(output, files), ["extra.generated.mbt"])
+        self.assertEqual(check_output(output, files), [])
         (output / "extra.generated.mbt").unlink()
+        (output / "moonreflect-manifest.json").write_text(
+            json.dumps(
+                {
+                    "files": [
+                        "moon.pkg",
+                        "reflect.generated.mbt",
+                        "types.generated.mbt",
+                        "legacy.generated.mbt",
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        drift = check_output(output, files)
+        self.assertIn("legacy.generated.mbt", drift)
+        self.assertIn("moonreflect-manifest.json", drift)
+        write_output(output, files)
         (output / "moon.pkg").unlink()
         self.assertEqual(check_output(output, files), ["moon.pkg"])
 
@@ -338,6 +401,7 @@ class CodegenTests(unittest.TestCase):
         output = self.directory / "generated"
         output.mkdir()
         (output / "notes.txt").write_text("keep", encoding="utf-8")
+        (output / "business.generated.mbt").write_text("business", encoding="utf-8")
         nested = output / "nested"
         nested.mkdir()
         (nested / "keep.txt").write_text("keep", encoding="utf-8")
@@ -348,6 +412,10 @@ class CodegenTests(unittest.TestCase):
         )
         write_output(output, files)
         self.assertEqual((output / "notes.txt").read_text(encoding="utf-8"), "keep")
+        self.assertEqual(
+            (output / "business.generated.mbt").read_text(encoding="utf-8"),
+            "business",
+        )
         self.assertEqual(
             (nested / "keep.txt").read_text(encoding="utf-8"),
             "keep",

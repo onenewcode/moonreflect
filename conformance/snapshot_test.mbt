@@ -192,6 +192,10 @@ fn encode_user(
     Ok(value) => value
     Err(error) => return Err(error)
   }
+  match ctx.field(3).check_children(user.tags.length()) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
   let tags : Array[@core.Value] = []
   for i, tag in user.tags {
     let encoded = match ctx.field(3).index(i).string(tag) {
@@ -243,8 +247,16 @@ fn encode_user(
       }
     }
   }
+  match ctx.field(6).check_children(user.matrix.length()) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
   let rows : Array[@core.Value] = []
   for i, row in user.matrix {
+    match ctx.field(6).index(i).check_children(row.length()) {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
     let cells : Array[@core.Value] = []
     for j, cell in row {
       let encoded = match ctx.field(6).index(i).index(j).int(cell) {
@@ -296,6 +308,10 @@ fn encode_tree(
       let array_ctx = match ctx.case(2).descend(@core.PathSegment::Index(0)) {
         Ok(value) => value
         Err(error) => return Err(error)
+      }
+      match array_ctx.check_children(children.length()) {
+        Err(error) => return Err(error)
+        Ok(_) => ()
       }
       let items : Array[@core.Value] = []
       for i, child in children {
@@ -378,6 +394,10 @@ fn encode_string_array(
   ctx : @access.SnapshotSession,
   type_ref : @core.TypeRef,
 ) -> Result[@core.Value, @core.ReflectError] {
+  match ctx.check_children(values.length()) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
   let items : Array[@core.Value] = []
   for i, text in values {
     let child = match ctx.index(i).string(text) {
@@ -791,6 +811,41 @@ test "RF-VAL-01 shared subtrees are counted at every occurrence" {
     @access.snapshot(adapter, (), schema.registry, exact),
   )
   assert_eq(snapshot.node_count(), 3)
+}
+
+///|
+test "RF-VAL-01 collection budget rejects before adapter iteration" {
+  let schema = snapshot_schema()
+  let calls = [0]
+  let adapter = @access.Adapter::new(
+    schema.tags_ref,
+    fn(values : Array[String], ctx : @access.SnapshotSession) {
+      match ctx.check_children(values.length()) {
+        Err(error) => return Err(error)
+        Ok(_) => ()
+      }
+      let items : Array[@core.Value] = []
+      for i, text in values {
+        calls[0] = calls[0] + 1
+        let child = match ctx.index(i).string(text) {
+          Ok(value) => value
+          Err(error) => return Err(error)
+        }
+        items.push(child)
+      }
+      ctx.array(schema.tags_ref, items)
+    },
+  )
+  let limits = expect_ok(@access.SnapshotLimits::new(64, 100000, 10000, 1048576))
+  let large = Array::make(10001, "x")
+  match @access.snapshot(adapter, large, schema.registry, limits) {
+    Err(error) => {
+      assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
+      assert_eq(error.path(), [])
+    }
+    Ok(_) => abort("collection budget must reject before iteration")
+  }
+  assert_eq(calls[0], 0)
 }
 
 ///|

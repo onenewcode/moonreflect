@@ -87,6 +87,14 @@ pub fn SnapshotSession::depth(self : SnapshotSession) -> Int32 {
 }
 
 ///|
+pub fn SnapshotSession::check_children(
+  self : SnapshotSession,
+  count : Int32,
+) -> Result[Unit, @core.ReflectError] {
+  self.context.check_children(count, self.path)
+}
+
+///|
 pub fn SnapshotSession::child(
   self : SnapshotSession,
   segment : @core.PathSegment,

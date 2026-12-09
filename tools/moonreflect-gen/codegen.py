@@ -423,6 +423,10 @@ class Generator:
         elif tag == "Array":
             item = ref.args[0]
             body = (
+                "  match ctx.check_children(value.length()) {\n"
+                "    Err(error) => return Err(error)\n"
+                "    Ok(_) => ()\n"
+                "  }\n"
                 "  let items : Array[@core.Value] = []\n"
                 "  for i, item in value {\n"
                 "    let child_ctx = match ctx.descend(@core.PathSegment::Index(i)) {\n"
@@ -510,9 +514,14 @@ class Generator:
                 continue
             lines.extend(
                 [
+                    f"  let field_ctx_{field.id} = match "
+                    f"ctx.descend(@core.PathSegment::Field({field.id})) {{",
+                    "    Ok(value) => value",
+                    "    Err(error) => return Err(error)",
+                    "  }",
                     f"  let field_{field.id} = match "
                     f"{_encode_fn(field.type)}(value.{field.name}, "
-                    f"ctx.field({field.id})) {{",
+                    f"field_ctx_{field.id}) {{",
                     "    Ok(value) => value",
                     "    Err(error) => return Err(error)",
                     "  }",
@@ -745,8 +754,6 @@ def write_output(out_dir: Path, files: dict[str, str]) -> None:
                     continue
                 if entry.name in old_manifest_files:
                     continue
-                if entry.name.endswith(".generated.mbt"):
-                    continue
                 destination = staging / entry.name
                 if entry.is_symlink():
                     destination.symlink_to(os.readlink(entry))
@@ -803,9 +810,6 @@ def check_output(out_dir: Path, files: dict[str, str]) -> list[str]:
                 for name in manifest.get("files", []):
                     if name not in files:
                         drift.add(str(name))
-        for path in out_dir.glob("*.generated.mbt"):
-            if path.name not in files:
-                drift.add(path.name)
     return sorted(drift)
 
 

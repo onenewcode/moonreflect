@@ -269,6 +269,8 @@ def _ref_label(ref: TypeRef) -> str:
 def _validate_declaration_name(value: str, path: str) -> str:
     if not DECLARATION_NAME_RE.fullmatch(value):
         raise _error("InvalidTypeKey", path, f"invalid declaration name {value!r}")
+    if value in MOONBIT_KEYWORDS:
+        raise _error("InvalidSchema", path, f"declaration name {value!r} is a MoonBit keyword")
     return value
 
 

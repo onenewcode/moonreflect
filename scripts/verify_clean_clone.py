@@ -143,7 +143,11 @@ def main() -> int:
                 "error": "external module report missing",
             }
         completed = subprocess.run(
-            [sys.executable, "scripts/verify_release.py"],
+            [
+                sys.executable,
+                "scripts/verify_release.py",
+                "--clean-clone-verified",
+            ],
             cwd=clone,
             env=env,
             text=True,
@@ -173,10 +177,20 @@ def main() -> int:
             }
             for item in clone_report.get("suites", [])
         ]
+        clone_clean_after = (
+            subprocess.run(
+                ["git", "status", "--porcelain"],
+                cwd=clone,
+                text=True,
+                capture_output=True,
+            ).stdout.strip()
+            == ""
+        )
         success = (
             completed.returncode == 0
             and clone_head == source_revision
             and clone_status == ""
+            and clone_clean_after
             and bench_ok
             and external_ok
             and clone_report.get("status") == "PASS"
@@ -184,13 +198,7 @@ def main() -> int:
         )
         report.update(
             {
-                "clone_clean_after": subprocess.run(
-                    ["git", "status", "--porcelain"],
-                    cwd=clone,
-                    text=True,
-                    capture_output=True,
-                ).stdout.strip()
-                == "",
+                "clone_clean_after": clone_clean_after,
                 "release_exit_code": completed.returncode,
                 "release_status": clone_report.get("release_status"),
                 "suites": suites,
