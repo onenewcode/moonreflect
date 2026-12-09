@@ -1,6 +1,6 @@
 # moonreflect：MoonBit 反射框架
 
-本仓库正在按 M1 → M5 分批实现 MoonBit 反射框架。当前已有 `core` 的结构化 TypeKey/TypeRef、错误类型、不可变描述符和 opaque Value 六标量，以及 `registry` 的原子注册、预算约束和冻结查询；完整 M1 接口、从业务对象生成快照的 typed Adapter、复合 Value 和生成器尚未完成，也尚未发布反射库。设计规范与实际验收状态必须分开阅读。
+本仓库正在按 M1 → M5 分批实现 MoonBit 反射框架。当前已有 `core` 的结构化 TypeKey/TypeRef、错误类型、不可变描述符和 opaque Value（标量 + 结构体/枚举/Array/Option/Result 的受控构造与查询），`registry` 的原子注册、预算约束和冻结查询，以及 `access` 的 typed `Adapter[T]`、会话预算快照、冻结 registry 逐节点验证和通用 Value walker；完整 M1 接口、生成器和完整 M3/M5 验收尚未完成，也尚未发布反射库。设计规范与实际验收状态必须分开阅读。
 
 首版建议采用：**显式 schema 身份与类型描述符 + 保留类型参数的适配器 + 只读值快照 + 开发期代码生成**。通过同一套元数据遍历结构体、枚举与容器，为校验器、调试工具、表单和序列化适配提供基础。原对象写入、动态调用和运行时对象句柄属于后续扩展。
 
@@ -24,4 +24,10 @@
 
 Value 标量边界的验收入口为 `python3 scripts/verify_value.py`，包含现有身份/描述符/注册表测试及封装负例；证据写入 `_build/evidence/value-scalar/`，精简结果见 [Value handoff](spec/fixtures/m3-value/handoff.md)。本批保存 Unit/Bool/Int/Int64/Double/String，保留数值语义并限制字符串 UTF-8 预算；不代表可变业务对象的快照隔离已通过验收。
 
-`core/pkg.generated.mbti` 与 `registry/pkg.generated.mbti` 是当前实际公共 API；架构文档中其余 API 与目录仍是待实现的设计。MoonBit 模块使用根 `moon.mod`，各职责包使用 `moon.pkg`：`core/` 不依赖 registry，`registry/` 仅依赖 core，`conformance/` 是独立公共 API 消费者；白盒测试使用 `*_wbtest.mbt`，消费者测试使用 `*_test.mbt`，封装编译负例在主模块外隔离运行。`spec/fixtures/m1-identity/`、`spec/fixtures/m2-metadata/`、`spec/fixtures/m2-registry/` 和 `conformance/` 覆盖当前子集，不能将其通过推论为后续里程碑通过。
+复合 Value 受控构造与查询的验收入口为 `python3 scripts/verify_value_composite.py`，在标量批次之上增加结构体、三种 enum payload、Array/Option/Result 的受控工厂、全部查询、错误优先级与结构化路径、输入/返回集合的深层隔离和固定兜底限额，并新增复合 Value 专用封装负例；证据写入 `_build/evidence/value-composite/`，精简结果见 [复合 Value handoff](spec/fixtures/m3-value-composite/handoff.md)。本批只建立不可变目标表示，不代表 snapshot、typed Adapter、会话预算或 walker 已实现。
+
+typed Adapter 与只读快照的验收入口为 `python3 scripts/verify_snapshot.py`，覆盖 struct/enum unit/tuple/named、Array/Option/Result、泛型实例、合法递归、源数组与二维嵌套数组隔离、共享源数组、调用者限额、固定兜底限额、循环源预算终止、`ProjectionUnavailable`/`UnsupportedType`、冻结 registry 逐节点验证、walker enter/leave/提前停止/独立预算，以及 snapshot 专用封装与跨类型编译负例；证据写入 `_build/evidence/snapshot/`，精简结果见 [snapshot handoff](spec/fixtures/m3-snapshot/handoff.md)。实现已按 `spec/contract.md` 的 M3-SNAPSHOT 候选章节完成，独立实现复审仍待安排；不代表完整 M1/M2/M3/M4/M5 或 MVP 已通过。
+
+M4 的严格 schema 解析入口为 `python3 scripts/verify_schema.py`；代码生成与生成包消费者入口为 `python3 scripts/verify_generator.py`。当前生成 struct/泛型 struct、enum/泛型 enum、递归类型的源类型、工厂、TypeRef/TypeDesc、adapter 和注册入口，支持 `--out`、`--check` 漂移比较与 `moon fmt` 规范化；生成包在 wasm-gc/js/native 的 debug/release 下通过独立消费者测试。证据分别写入 `_build/evidence/schema/` 与 `_build/evidence/generator/`。多文件事务回滚、独立发布模块、历史产物清理与独立 review 仍未完成，详见 [M4 交付记录](docs/delivery/m4-plan.md)。
+
+`core/pkg.generated.mbti`、`registry/pkg.generated.mbti` 与 `access/pkg.generated.mbti` 是当前实际公共 API；架构文档中其余 API 与目录仍是待实现的设计。MoonBit 模块使用根 `moon.mod`，各职责包使用 `moon.pkg`：`core/` 不依赖 registry，`registry/` 仅依赖 core，`access/` 依赖 core 与 registry，`conformance/` 是独立公共 API 消费者；白盒测试使用 `*_wbtest.mbt`，消费者测试使用 `*_test.mbt`，封装编译负例在主模块外隔离运行。`spec/fixtures/m1-identity/`、`spec/fixtures/m2-metadata/`、`spec/fixtures/m2-registry/`、`spec/fixtures/m3-value/`、`spec/fixtures/m3-value-composite/`、`spec/fixtures/m3-snapshot/`、`spec/fixtures/m4-schema/` 和 `conformance/` 覆盖当前子集，不能将其通过推论为后续里程碑通过。

@@ -1,0 +1,4 @@
+import {
+  "moonreflect/moonreflect/core",
+  "moonreflect/moonreflect/registry",
+}
