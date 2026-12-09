@@ -140,3 +140,9 @@ QA 补齐后重跑验收：命令 `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonre
 - P3：m4-schema README 过期、`clone_clean_after` 未纳入成功条件、外部模块生成失败未统一并入 success、部分 checklist 硬编码 PASS。
 
 处置：已按发现修复生成器所有权清理、关键字拒绝、struct adapter `descend`、`SnapshotSession::check_children` 与生成/消费者前置集合检查、clean-clone 标志与证据新鲜度校验；修复后必须重新运行 clean-clone 并再次独立复审。本记录不代表复审通过。
+
+## M3/M4/M5 独立实现复审（待重新执行）
+
+日期：2026-12-09。修复提交为 `2fce192`。协调者只读复核 clean-clone 报告 `_build/evidence/clean-clone/report.json`：source/clone HEAD 均为 `2fce192`，clone 前后均干净，release exit 0；snapshot 612 tests / 82 scenarios、schema 11 scenarios、generator 24 tests / 32 scenarios、每后端 6 个 benchmark、外部 consumer 模块均 PASS。报告 SHA256 `9513e07a22c7a5e13812af8f038fed907862b6e8623ddec6f19b900750647164`。
+
+该复核只证明首轮 REJECT 的机器证据已重跑且修复场景通过；独立实现复审尚未重新执行。独立审查与 API/schema/generator 审阅仍为 NOT RUN，M5 保持 NOT READY。

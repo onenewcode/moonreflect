@@ -24,7 +24,7 @@
 - 区分源类型图与公开 descriptor/registry 图：隐藏 struct 字段、隐藏 enum 分支及仅被隐藏边引用的 Named 类型保留在生成源类型中，但不进入公开 descriptor、adapter 或 registry。
 - 生成 `pub struct` / 泛型 struct、私有 enum repr + 公开 wrapper、泛型 enum repr、显式工厂、TypeRef/TypeDesc、标量/容器/递归 adapter、`adapter_*()` 与 `register(builder)`。
 - 生成文件为 `moon.pkg`、`types.generated.mbt`、`reflect.generated.mbt`、`moonreflect-manifest.json`；manifest 记录 generator 版本、format_version、schema digest 与文件清单。
-- `--out` 在临时包中运行锁定 `moon fmt`，再通过 staging 目录 + backup swap 写入；保留输出目录中的非生成文件，清理旧 manifest 列出的文件和额外 `*.generated.mbt`，swap 失败时恢复旧目录，拒绝 symlink 输出目录。`--check` 比较完整预期文件集合，检测内容漂移、缺失文件和额外生成文件，不写文件。
+- `--out` 在临时包中运行锁定 `moon fmt`，再通过 staging 目录 + backup swap 写入；保留输出目录中的非生成文件，只清理旧 manifest 拥有的文件，未列入 manifest 的业务 `.generated.mbt` 保留，swap 失败时恢复旧目录，拒绝 symlink 输出目录。`--check` 比较完整预期文件集合，检测内容漂移、缺失文件和旧 manifest 拥有但已不再生成的文件，不写文件。
 - 独立 workspace 中的 `example/consumer@0.1.0` 模块声明对 `moonreflect/moonreflect@0.1.0` 的依赖，import 四套生成包并在三后端 debug/release 运行公共消费者测试。
 
 验证：
@@ -34,11 +34,11 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
   python3 scripts/verify_generator.py
 ```
 
-结果：32 个场景全部 PASS；25 个 Python 单元测试（含精确预算边界与标识符矩阵）；4 套生成包（struct/泛型 struct、enum、泛型 enum、递归 struct）；生成包 `moon fmt --check` PASS；独立 consumer 在 wasm-gc/js/native 的 debug/release 各 4/4 测试通过，共 24 个运行实例；`--check` 内容/缺文件/额外生成文件漂移均实测退出 1；两次生成逐字节一致；真实 CLI 重生成保留用户文件并清理 stale 生成文件。最终 clean-clone 报告 `_build/evidence/clean-clone/report.json`，SHA256 `1bd97bbfa910f67289b23b588ad0dda83ad9491e8ce5c96680e7f8f4cb7a2980`。
+结果：32 个场景全部 PASS；26 个 Python 单元测试（含精确预算边界、标识符矩阵与所有权清理）；4 套生成包（struct/泛型 struct、enum、泛型 enum、递归 struct）；生成包 `moon fmt --check` PASS；独立 consumer 在 wasm-gc/js/native 的 debug/release 各 4/4 测试通过，共 24 个运行实例；`--check` 内容/缺文件/旧 manifest 拥有文件漂移均实测退出 1，未拥有业务文件保留；两次生成逐字节一致；真实 CLI 重生成保留用户文件并清理 manifest-owned stale 文件。最终 clean-clone 报告 `_build/evidence/clean-clone/report.json`，SHA256 `9513e07a22c7a5e13812af8f038fed907862b6e8623ddec6f19b900750647164`。
 
-解析器单独入口：`python3 scripts/verify_schema.py`，11 个场景 PASS，报告 `_build/evidence/schema/report.json`，SHA256 `e0b84db24550ff095a8f3d9df57d362afa49cb6fa588e2efe2ecbac9b2bd2160`。
+解析器单独入口：`python3 scripts/verify_schema.py`，11 个场景 PASS；最终 clean-clone 报告覆盖 schema suite。
 
-独立外部模块入口：`python3 scripts/verify_external_module.py`，报告 `_build/evidence/external-module/report.json`，SHA256 `4bfc9e3a48b6e4283d48dd0df5a1135abff3a096c3c933ddfd3812de97b11cf8`。最终 clean-clone 报告 `_build/evidence/clean-clone/report.json` 覆盖 release、bench 与外部模块，SHA256 `1bd97bbfa910f67289b23b588ad0dda83ad9491e8ce5c96680e7f8f4cb7a2980`。
+独立外部模块入口：`python3 scripts/verify_external_module.py`，报告 `_build/evidence/external-module/report.json`，SHA256 `f720b3ba6e48c84ee6cd660548051fd32f7c3f9bcfdd6efbae31bc0d3d8a445c`。最终 clean-clone 报告 `_build/evidence/clean-clone/report.json` 覆盖 release、bench 与外部模块，SHA256 `9513e07a22c7a5e13812af8f038fed907862b6e8623ddec6f19b900750647164`。
 
 ## 未完成
 

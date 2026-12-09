@@ -6,15 +6,15 @@
 
 | 项目 | 当前值 |
 | --- | --- |
-| 源代码提交 | `5c2256b6919dec80334bc0549c6d2f71e47a3f21` |
+| 源代码提交 | `2fce1924233f9ada2def6f66ff33b0995ee06133` |
 | 契约 SHA256 | `9c7bdd6d98ce07f6606c973fef42cf5f735500caae475792189bd8923752174c` |
 | 工具链 | `moon 0.1.20261207` / `moonc v1.0.0-rc2+ca74ebe6d` |
 | 平台 | `macOS-27.2.1-arm64-arm-64bit-Mach-O` |
 | 干净克隆报告 | `_build/evidence/clean-clone/report.json` |
-| 干净克隆报告 SHA256 | `1bd97bbfa910f67289b23b588ad0dda83ad9491e8ce5c96680e7f8f4cb7a2980` |
-| 克隆内 release 报告 SHA256 | `8a7fd06bb1a75d8f886e34c57dc0c17e7bda8c6aa6b78ed9a4a295a94755cb9c` |
-| 克隆内 bench 报告 SHA256 | `3c30a00346ced181da7d05bd2b2f4ae6ab02f7b2b16a7c32d71aa22d5af510c1` |
-| 克隆内外部模块报告 SHA256 | `4bfc9e3a48b6e4283d48dd0df5a1135abff3a096c3c933ddfd3812de97b11cf8` |
+| 干净克隆报告 SHA256 | `9513e07a22c7a5e13812af8f038fed907862b6e8623ddec6f19b900750647164` |
+| 克隆内 release 报告 SHA256 | `495df389ac17cfef83cb706f963b56b65050627b99ede9a986e08b667f8f6ea9` |
+| 克隆内 bench 报告 SHA256 | `fa31c5932829c37e83c09954c7272fbbdb6dcaab5f85db7908b271b206ccdfd7` |
+| 克隆内外部模块报告 SHA256 | `f720b3ba6e48c84ee6cd660548051fd32f7c3f9bcfdd6efbae31bc0d3d8a445c` |
 | 主工作区 bench 明细 SHA256 | `3089bb23a2a769e1f41873993e62dca569e2f632c72b216b6333d672b0b020a8` |
 
 ## 执行
@@ -38,14 +38,14 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
 
 | 套件 | 状态 | 运行测试 | 场景 |
 | --- | --- | --- | --- |
-| snapshot | PASS | 606 | 82 |
+| snapshot | PASS | 612 | 82 |
 | schema | PASS | — | 11 |
 | generator | PASS | 24 | 32 |
 | bench（每后端） | PASS | 6 | — |
 
 干净克隆的 `clone_clean_before` / `clone_clean_after` 均为 true，克隆 HEAD 与源 HEAD 相同，release exit code 0。
 
-Python 生成器单元测试当前为 25 个，覆盖解析、边界、事务、Unicode/跨版本标识符冲突。
+Python 生成器单元测试当前为 26 个，覆盖解析、边界、事务、Unicode/跨版本标识符冲突与生成器所有权清理。
 
 外部 consumer 证据来自独立 MoonBit 模块 `example/consumer@0.1.0`，通过 workspace 声明 `moonreflect/moonreflect@0.1.0` 依赖并 import 四套生成包；wasm-gc/js/native 的 debug/release 各 4/4 测试通过，release build 通过。
 

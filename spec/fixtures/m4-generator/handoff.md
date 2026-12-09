@@ -9,11 +9,11 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
   python3 scripts/verify_generator.py
 ```
 
-整体 exit 0。工具链匹配 `moon 0.1.20261207 (454d7df 2026-12-07)` 与 `moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)`，`toolchain_status` PASS。最终 clean-clone 报告 `_build/evidence/clean-clone/report.json`，SHA256 `1bd97bbfa910f67289b23b588ad0dda83ad9491e8ce5c96680e7f8f4cb7a2980`。
+整体 exit 0。工具链匹配 `moon 0.1.20261207 (454d7df 2026-12-07)` 与 `moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)`，`toolchain_status` PASS。最终 clean-clone 报告 `_build/evidence/clean-clone/report.json`，SHA256 `9513e07a22c7a5e13812af8f038fed907862b6e8623ddec6f19b900750647164`。
 
 | 项目 | 结果 |
 | --- | --- |
-| Python 单元测试 | 25/25 PASS |
+| Python 单元测试 | 26/26 PASS |
 | 生成包 | minimal、enum、generic-enum、recursive 共 4 套 |
 | `moon fmt --check` | 4 套生成包 PASS |
 | 生成包 check | wasm-gc/js/native 各 PASS |
@@ -32,12 +32,12 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
 
 | 文件 | SHA256 |
 | --- | --- |
-| `tools/moonreflect-gen/schema_model.py` | `b58f52ac05432501c6387a94c44845a8a9774b98a65eb461850780860a752171` |
+| `tools/moonreflect-gen/schema_model.py` | `810adf0d3e30d02f93c670b8905ad2c513168496ac81bfaa95900631ac39ebbe` |
 | `tools/moonreflect-gen/codegen.py` | `0947e1ea5e1e7cfa7ae9a79229d92c27a75a86cf0e0b48d1658b1c9ac14193ec` |
-| `tools/moonreflect-gen/tests/test_codegen.py` | `93349fd250f36864fb497bf03b8899b91339845f9550d74d488bddd12b88a8e4` |
+| `tools/moonreflect-gen/tests/test_codegen.py` | `926347f2aed25000f1d6618c8e81e66d9407a6e8ca1f92fdc951d0ad38b90aac` |
 | `tools/moonreflect-gen/tests/test_schema_model.py` | `d0de7a0644520e6694334312d92030a511e90f0d49469f52d0faec845a489662` |
 | `tools/moonreflect-gen/main.py` | `38a174501f1ff352f3830e4f0ea506039524a70da830792109019961f3b25e97` |
-| `scripts/verify_generator.py` | `31865bcdcccd2da4172b93ab504aac777ed8edb7f8ad837e7e61edd00a46e4f3` |
+| `scripts/verify_generator.py` | `cd7a75a00be565be4276beb9a61513c31036f6825ed2834de56233f3f6b92dd5` |
 
 自引用说明：本文件在报告生成后写入了最终报告哈希，因此报告 `source_sha256` 中的 `spec/fixtures/m4-generator/handoff.md` 对应上一版本；其余源摘要与当前工具/fixture 一致。
 
