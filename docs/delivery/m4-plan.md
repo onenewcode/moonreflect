@@ -20,6 +20,7 @@
 
 - 拒绝重复 JSON key、`NaN`/`Infinity`、未知 key、bool 冒充整数、非法 namespace/name/id/version、重复声明/成员、空 tuple、unit 额外 key、MoonBit 关键字字段名。
 - 拒绝未解析 Named、arity 不匹配、未绑定 param、无 root；有限递归 `Node -> Option[Node]` 可闭合；`Grow[T] -> Grow[Array[T]]` 在深度预算处返回 `LimitExceeded`。
+- 精确边界测试覆盖输入 8 MiB 上限、10000/10001 声明、10000/10001 闭合实例、类型表达式深度 63/64；达到上限允许，超过返回 `LimitExceeded`。
 - 区分源类型图与公开 descriptor/registry 图：隐藏 struct 字段、隐藏 enum 分支及仅被隐藏边引用的 Named 类型保留在生成源类型中，但不进入公开 descriptor、adapter 或 registry。
 - 生成 `pub struct` / 泛型 struct、私有 enum repr + 公开 wrapper、泛型 enum repr、显式工厂、TypeRef/TypeDesc、标量/容器/递归 adapter、`adapter_*()` 与 `register(builder)`。
 - 生成文件为 `moon.pkg`、`types.generated.mbt`、`reflect.generated.mbt`、`moonreflect-manifest.json`；manifest 记录 generator 版本、format_version、schema digest 与文件清单。
@@ -33,7 +34,7 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
   python3 scripts/verify_generator.py
 ```
 
-结果：32 个场景全部 PASS；24 个 Python 单元测试；4 套生成包（struct/泛型 struct、enum、泛型 enum、递归 struct）；生成包 `moon fmt --check` PASS；独立 consumer 在 wasm-gc/js/native 的 debug/release 各 4/4 测试通过，共 24 个运行实例；`--check` 内容/缺文件/额外生成文件漂移均实测退出 1；两次生成逐字节一致；真实 CLI 重生成保留用户文件并清理 stale 生成文件。报告 `_build/evidence/generator/report.json`，SHA256 `42165d9f2e689590012132ea772b77342dff317646ea0ee9a470de08ea28ccac`。
+结果：32 个场景全部 PASS；24 个 Python 单元测试（含精确预算边界）；4 套生成包（struct/泛型 struct、enum、泛型 enum、递归 struct）；生成包 `moon fmt --check` PASS；独立 consumer 在 wasm-gc/js/native 的 debug/release 各 4/4 测试通过，共 24 个运行实例；`--check` 内容/缺文件/额外生成文件漂移均实测退出 1；两次生成逐字节一致；真实 CLI 重生成保留用户文件并清理 stale 生成文件。报告 `_build/evidence/generator/report.json`，SHA256 `42165d9f2e689590012132ea772b77342dff317646ea0ee9a470de08ea28ccac`。
 
 解析器单独入口：`python3 scripts/verify_schema.py`，11 个场景 PASS，报告 `_build/evidence/schema/report.json`，SHA256 `e0b84db24550ff095a8f3d9df57d362afa49cb6fa588e2efe2ecbac9b2bd2160`。
 
@@ -43,6 +44,5 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
 
 - 进程崩溃/断电一致性；当前是进程级 staging + backup swap，异常可回滚，但不承诺崩溃一致性。
 - 完整历史清理策略的跨版本迁移、符号链接/路径越界矩阵与更多故障注入。
-- 输入 8 MiB、10000 声明、10000 实例、深度 64 的精确边界压力测试；当前验证无限展开提前失败。
 - 生成标识符映射的完整关键字/保留名矩阵、Unicode/转义、跨 namespace/版本兼容策略。
 - 独立实现 review、完整 M4/M5 与发布验收。
