@@ -48,6 +48,92 @@ fn utf8_bytes(value : String) -> Int32 {
 }
 
 ///|
+/// Positions use array indices rather than parent/child object references, so
+/// the shared session cannot retain reference cycles on the native backend.
+priv struct SnapshotPosition {
+  parent : Int32
+  children : Map[(Int32, Int32), Int32]
+  path : Array[@core.PathSegment]
+  is_value : Bool
+  mut reserved : Bool
+  mut covered : Int32
+}
+
+///|
+fn snapshot_position(
+  parent : Int32,
+  path : Array[@core.PathSegment],
+  is_value : Bool,
+) -> SnapshotPosition {
+  { parent, children: Map([]), path, is_value, reserved: false, covered: 0, }
+}
+
+///|
+fn position_child(
+  positions : Array[SnapshotPosition],
+  index : Int32,
+  segment : @core.PathSegment,
+) -> Int32 {
+  let (tag, id, is_value) = match segment {
+    @core.PathSegment::Field(id) => (0, id, true)
+    @core.PathSegment::Case(id) => (1, id, false)
+    @core.PathSegment::Index(index) => (2, index, true)
+  }
+  let position = positions[index]
+  match position.children.get((tag, id)) {
+    Some(child) => child
+    None => {
+      let child = positions.length()
+      positions.push(
+        snapshot_position(index, path_with(position.path, segment), is_value),
+      )
+      position.children.set((tag, id), child)
+      child
+    }
+  }
+}
+
+///|
+fn position_add_coverage(
+  positions : Array[SnapshotPosition],
+  index : Int32,
+  count : Int32,
+) -> Unit {
+  let mut cursor = index
+  while cursor >= 0 {
+    let position = positions[cursor]
+    position.covered = position.covered + count
+    cursor = position.parent
+  }
+}
+
+///|
+fn position_reserve(
+  positions : Array[SnapshotPosition],
+  index : Int32,
+  context : SnapshotContext,
+) -> Result[Unit, @core.ReflectError] {
+  let position = positions[index]
+  if position.reserved {
+    return Ok(())
+  }
+  if position.parent >= 0 {
+    match position_reserve(positions, position.parent, context) {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
+  }
+  if position.is_value {
+    match context.take_node(position.path) {
+      Err(error) => return Err(error)
+      Ok(_) => position_add_coverage(positions, index, 1)
+    }
+  }
+  position.reserved = true
+  Ok(())
+}
+
+///|
 /// Path-aware adapter session. `SnapshotContext` (limits.mbt) owns the budget
 /// primitives; this wrapper adds the relative path and the controlled
 /// constructors used by adapters.
@@ -55,6 +141,8 @@ pub struct SnapshotSession {
   priv context : SnapshotContext
   priv path : Array[@core.PathSegment]
   priv depth : Int32
+  priv positions : Array[SnapshotPosition]
+  priv position : Int32
 }
 
 ///|
@@ -62,7 +150,13 @@ fn snapshot_session(
   limits : SnapshotLimits,
   path : Array[@core.PathSegment],
 ) -> SnapshotSession {
-  { context: SnapshotContext::new(limits), path: path.copy(), depth: 0, }
+  {
+    context: SnapshotContext::new(limits),
+    path: path.copy(),
+    depth: 0,
+    positions: [snapshot_position(-1, path.copy(), true)],
+    position: 0,
+  }
 }
 
 ///|
@@ -70,8 +164,10 @@ fn snapshot_session_at(
   context : SnapshotContext,
   path : Array[@core.PathSegment],
   depth : Int32,
+  positions : Array[SnapshotPosition],
+  position : Int32,
 ) -> SnapshotSession {
-  { context, path: path.copy(), depth, }
+  { context, path: path.copy(), depth, positions, position, }
 }
 
 ///|
@@ -99,7 +195,13 @@ pub fn SnapshotSession::child(
   self : SnapshotSession,
   segment : @core.PathSegment,
 ) -> SnapshotSession {
-  snapshot_session_at(self.context, path_with(self.path, segment), self.depth)
+  snapshot_session_at(
+    self.context,
+    path_with(self.path, segment),
+    self.depth,
+    self.positions,
+    position_child(self.positions, self.position, segment),
+  )
 }
 
 ///|
@@ -113,7 +215,17 @@ pub fn SnapshotSession::descend(
   if self.depth + 1 > self.context.max_depth() {
     return Err(access_error(@core.LimitExceeded, path))
   }
-  Ok(snapshot_session_at(self.context, path, self.depth + 1))
+  let child = snapshot_session_at(
+    self.context,
+    path,
+    self.depth + 1,
+    self.positions,
+    position_child(self.positions, self.position, segment),
+  )
+  match check_node_root(child) {
+    Err(error) => Err(error)
+    Ok(_) => Ok(child)
+  }
 }
 
 ///|
@@ -142,11 +254,29 @@ pub fn SnapshotSession::index(
 
 ///|
 fn check_node_root(
-  context : SnapshotContext,
-  path : Array[@core.PathSegment],
+  session : SnapshotSession,
 ) -> Result[Unit, @core.ReflectError] {
-  if context.max_nodes() < 1 {
-    return Err(access_error(@core.LimitExceeded, path))
+  position_reserve(session.positions, session.position, session.context)
+}
+
+///|
+/// Charge an existing immutable subtree only for positions that have not
+/// already been reserved while encoding. Each different path pays its full
+/// logical subtree count, even when the same Value appears more than once.
+fn SnapshotSession::account_value(
+  self : SnapshotSession,
+  value : @core.Value,
+) -> Result[Unit, @core.ReflectError] {
+  match check_node_root(self) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
+  let missing = value.node_count() - self.positions[self.position].covered
+  if missing > 0 {
+    match self.context.take_nodes(missing, self.path) {
+      Err(error) => return Err(error)
+      Ok(_) => position_add_coverage(self.positions, self.position, missing)
+    }
   }
   Ok(())
 }
@@ -181,7 +311,7 @@ fn check_collection(
 pub fn SnapshotSession::unit(
   self : SnapshotSession,
 ) -> Result[@core.Value, @core.ReflectError] {
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => Err(error)
     Ok(_) => Ok(@core.Value::unit())
   }
@@ -192,7 +322,7 @@ pub fn SnapshotSession::bool(
   self : SnapshotSession,
   value : Bool,
 ) -> Result[@core.Value, @core.ReflectError] {
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => Err(error)
     Ok(_) => Ok(@core.Value::bool(value))
   }
@@ -203,7 +333,7 @@ pub fn SnapshotSession::int(
   self : SnapshotSession,
   value : Int32,
 ) -> Result[@core.Value, @core.ReflectError] {
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => Err(error)
     Ok(_) => Ok(@core.Value::int(value))
   }
@@ -214,7 +344,7 @@ pub fn SnapshotSession::int64(
   self : SnapshotSession,
   value : Int64,
 ) -> Result[@core.Value, @core.ReflectError] {
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => Err(error)
     Ok(_) => Ok(@core.Value::int64(value))
   }
@@ -225,7 +355,7 @@ pub fn SnapshotSession::double(
   self : SnapshotSession,
   value : Double,
 ) -> Result[@core.Value, @core.ReflectError] {
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => Err(error)
     Ok(_) => Ok(@core.Value::double(value))
   }
@@ -240,7 +370,7 @@ pub fn SnapshotSession::string(
     Err(error) => return Err(error)
     Ok(_) => ()
   }
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => Err(error)
     Ok(_) =>
       match @core.Value::string(value) {
@@ -260,7 +390,7 @@ pub fn SnapshotSession::structure(
     Err(error) => return Err(error)
     Ok(_) => ()
   }
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }
@@ -275,6 +405,10 @@ pub fn SnapshotSession::structure(
         depth = next_depth
       }
     }
+    match self.field(id).account_value(child) {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
   }
   match @core.Value::structure(desc, fields) {
     Ok(result) => Ok(result)
@@ -288,7 +422,7 @@ pub fn SnapshotSession::enum_unit(
   desc : @core.TypeDesc,
   case_id : Int32,
 ) -> Result[@core.Value, @core.ReflectError] {
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => Err(error)
     Ok(_) =>
       match @core.Value::enum_unit(desc, case_id) {
@@ -309,7 +443,7 @@ pub fn SnapshotSession::enum_tuple(
     Err(error) => return Err(error)
     Ok(_) => ()
   }
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }
@@ -326,6 +460,10 @@ pub fn SnapshotSession::enum_tuple(
         nodes = next_nodes
         depth = next_depth
       }
+    }
+    match self.case(case_id).index(i).account_value(child) {
+      Err(error) => return Err(error)
+      Ok(_) => ()
     }
   }
   match @core.Value::enum_tuple(desc, case_id, items) {
@@ -345,7 +483,7 @@ pub fn SnapshotSession::enum_named(
     Err(error) => return Err(error)
     Ok(_) => ()
   }
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }
@@ -362,6 +500,10 @@ pub fn SnapshotSession::enum_named(
         nodes = next_nodes
         depth = next_depth
       }
+    }
+    match self.case(case_id).field(id).account_value(child) {
+      Err(error) => return Err(error)
+      Ok(_) => ()
     }
   }
   match @core.Value::enum_named(desc, case_id, fields) {
@@ -380,7 +522,7 @@ pub fn SnapshotSession::array(
     Err(error) => return Err(error)
     Ok(_) => ()
   }
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }
@@ -395,6 +537,10 @@ pub fn SnapshotSession::array(
         depth = next_depth
       }
     }
+    match self.index(i).account_value(child) {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
   }
   match @core.Value::array(type_ref, items) {
     Ok(result) => Ok(result)
@@ -407,7 +553,7 @@ pub fn SnapshotSession::none(
   self : SnapshotSession,
   type_ref : @core.TypeRef,
 ) -> Result[@core.Value, @core.ReflectError] {
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => Err(error)
     Ok(_) =>
       match @core.Value::none(type_ref) {
@@ -423,12 +569,16 @@ pub fn SnapshotSession::some(
   type_ref : @core.TypeRef,
   value : @core.Value,
 ) -> Result[@core.Value, @core.ReflectError] {
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }
   let child_path = path_with(self.path, @core.PathSegment::Index(0))
   match check_child_budget(value, self.context, 1, 0, child_path) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
+  match self.index(0).account_value(value) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }
@@ -444,12 +594,16 @@ pub fn SnapshotSession::ok(
   type_ref : @core.TypeRef,
   value : @core.Value,
 ) -> Result[@core.Value, @core.ReflectError] {
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }
   let child_path = path_with(self.path, @core.PathSegment::Index(0))
   match check_child_budget(value, self.context, 1, 0, child_path) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
+  match self.index(0).account_value(value) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }
@@ -465,12 +619,16 @@ pub fn SnapshotSession::err(
   type_ref : @core.TypeRef,
   value : @core.Value,
 ) -> Result[@core.Value, @core.ReflectError] {
-  match check_node_root(self.context, self.path) {
+  match check_node_root(self) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }
   let child_path = path_with(self.path, @core.PathSegment::Index(0))
   match check_child_budget(value, self.context, 1, 0, child_path) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
+  match self.index(0).account_value(value) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }
@@ -763,6 +921,10 @@ pub fn[T] snapshot(
   limits : SnapshotLimits,
 ) -> Result[@core.Value, @core.ReflectError] {
   let context = snapshot_session(limits, [])
+  match check_node_root(context) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
   let value = match (adapter.encode)(source, context) {
     Ok(value) => value
     Err(error) => return Err(error)
@@ -773,6 +935,10 @@ pub fn[T] snapshot(
   if value.depth() > limits.max_depth() ||
     value.node_count() > limits.max_nodes() {
     return Err(access_error(@core.LimitExceeded, []))
+  }
+  match context.account_value(value) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
   }
   match validate_value(value, registry, limits, [], [0], 0) {
     Ok(_) => Ok(value)
