@@ -1,0 +1,4 @@
+///|
+pub fn forbidden(model : @model.SnapshotModel) -> String {
+  model.secret
+}

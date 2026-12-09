@@ -116,3 +116,11 @@ QA 补齐后重跑验收：命令 `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonre
 审核实测要点（锁定工具链）：泛型 adapter + 受控上下文三后端 exit 0；struct/数组别名与 `ArrayView`/`ReadOnlyArray` 不冻结均成立；walker 回调 `Err` 立即终止且预算独立；`Adapter[T]` 参数类型不匹配与同形不同名混用均 `E4014`；外部包结构体字面量伪造 `Adapter[T]` 报 `E4036`/`E4033`；外部包访问 `priv` 字段报 `E4091`。审核另指出：独立公共消费者要能“手写 adapter”，实现批次 MUST 明确 `Adapter[T]` 的对外构造入口（公开工厂或公开字段）。
 
 本批准仅允许按该章节实施 M3-SNAPSHOT 的实现与验收；章节状态仍为“候选”，具体语法、模块路径与函数名由实现批次提交契约修订。生成器（M4）、写入与调用（M6）不在本批准范围。
+
+## M3-SNAPSHOT 实现与机器证据（待独立复审）
+
+日期：2026-12-09。实现批次已按已批准的 M3-SNAPSHOT 契约完成 `access` 包、公共消费者、4 条新 compile-fail 负例与验收脚本，并在 `spec/contract.md` 记录实际 API 语法（`Adapter::new`、`snapshot`、`SnapshotLimits`、`SnapshotContext::descend`、`walk`/`WalkOutcome`）；语义章节未改。
+
+协调者只读复核最终报告：`MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_snapshot.py` exit 0；82 条命令全部 PASS；三后端 debug/release 各 101/101，共 606 个测试实例；21 条隔离负例 × 3 后端 = 63 次实测拒绝；`toolchain_status` 与 `api_baseline_status` 均为 PASS；报告 SHA256 `46697abc31dcbd5277883a625652458100588340d8d4e36945e5a136b2f363cd`。
+
+该记录是协调者对实现与证据的复核，不是独立实现 review。独立 `review` agent 尚未执行；在完成前，本批不得表述为“实现复审通过”。已覆盖 struct/enum unit/tuple/named、Array/Option/Result、泛型实例、合法递归、源与返回集合隔离、共享源数组、调用者/固定限额、循环预算、`ProjectionUnavailable`/`UnsupportedType`、registry 逐节点拒绝、walker 提前停止与独立预算；生成器、写入/调用及完整 M1/M2/M3/M4/M5 仍为 NOT RUN。

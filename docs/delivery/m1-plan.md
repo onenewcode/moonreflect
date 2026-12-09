@@ -84,3 +84,13 @@ QA agent 唯一写 `spec/fixtures/m2-registry/` 及 `docs/delivery/registry-hand
 验证入口（待实现后由 QA 建立并固定）：`MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_snapshot.py`，复用锁定 CLI 验收器：fmt/info、wasm-gc/js/native 各 check/debug test/release test/release build、全部既有隔离负例与本批新增负例。交接写 `spec/fixtures/m3-snapshot/handoff.md`，记录退出码、实际测试数、摘要与 NOT RUN 项。
 
 本批不包含 schema 生成器（M4）、原对象写入与动态调用（M6）；完整 M1/M2/M3/M5 验收仍不因此通过。
+
+## 2026-12-09 M3-SNAPSHOT 实现记录
+
+实现基线：`7ebc826`（复合 Value 批次）。新增 `access/`：opaque `Adapter[T]`、`SnapshotLimits`、opaque `SnapshotContext`（受控标量/复合构造、路径累积、`descend` 递归前深度检查）、`snapshot`、`WalkLimits`、`ValueVisitor`、`WalkOutcome` 与 `walk`。`access` 依赖 core 与 registry；core 仍不依赖 registry。递归 adapter MUST 使用 `SnapshotContext::descend`；`Case` 只累积路径，不额外计深度。
+
+公共消费者新增 `conformance/snapshot_test.mbt` 与 `conformance/moon.pkg` 的 access/debug import；QA 新增 `spec/fixtures/m3-snapshot/`（4 条 compile-fail 负例与 support model）及 `scripts/verify_snapshot.py`。`scripts/verify_identity.py` 仅增加 fixture support 目录物化逻辑，不改变既有负例预期。契约新增实际 API 实现记录，语义未改。
+
+最终命令 `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_snapshot.py` exit 0：82 条命令全部 PASS；wasm-gc/js/native 各 check、debug test、release test、release build 通过；每后端 101/101 测试，共 606 个测试实例；21 条隔离负例 × 3 后端 = 63 次实测拒绝。报告 `_build/evidence/snapshot/report.json`，SHA256 `46697abc31dcbd5277883a625652458100588340d8d4e36945e5a136b2f363cd`。精简交接见 `spec/fixtures/m3-snapshot/handoff.md`。
+
+独立实现复审仍待安排；本记录不宣称 review 已通过。生成器（M4）、写入/调用（M6）、完整 M1/M2/M3/M4/M5 与发布验收保持 NOT RUN。

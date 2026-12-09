@@ -1,0 +1,40 @@
+[
+  {
+    "id": "adapter-type-mismatch",
+    "source": "spec/fixtures/m3-snapshot/adapter-type-mismatch.mbt.txt",
+    "imports": [
+      "moonreflect/moonreflect/core",
+      "moonreflect/moonreflect/access"
+    ],
+    "diagnostic": "Error: \\[4014\\][\\s\\S]*Parameter Type Mismatch[\\s\\S]*SnapshotOther[\\s\\S]*SnapshotUser"
+  },
+  {
+    "id": "same-shape-different-name",
+    "source": "spec/fixtures/m3-snapshot/same-shape-different-name.mbt.txt",
+    "imports": [
+      "moonreflect/moonreflect/access",
+      "moonreflect/moonreflect/registry"
+    ],
+    "diagnostic": "Error: \\[4014\\][\\s\\S]*Expr Type Mismatch[\\s\\S]*SnapshotOther[\\s\\S]*SnapshotUser"
+  },
+  {
+    "id": "forge-adapter",
+    "source": "spec/fixtures/m3-snapshot/forge-adapter.mbt.txt",
+    "imports": [
+      "moonreflect/moonreflect/core",
+      "moonreflect/moonreflect/access"
+    ],
+    "diagnostic": "Error: \\[4036\\][\\s\\S]*read-only type[\\s\\S]*Error: \\[4033\\][\\s\\S]*no record definition"
+  },
+  {
+    "id": "private-source-field",
+    "source": "spec/fixtures/m3-snapshot/private-source-field.mbt.txt",
+    "imports": [
+      "moonreflect/moonreflect/model"
+    ],
+    "support": [
+      "spec/fixtures/m3-snapshot/support/model"
+    ],
+    "diagnostic": "Error: \\[4091\\][\\s\\S]*has no field secret"
+  }
+]

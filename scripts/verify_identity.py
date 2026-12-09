@@ -162,6 +162,21 @@ def main(*, scope: str = "M1 identity/error subset only; not full M1 or MVP acce
                     shutil.copyfile(ROOT / "moon.mod", module / "moon.mod")
                     for package in isolated_packages:
                         shutil.copytree(ROOT / package, module / package)
+                    for support in fixture.get("support", []):
+                        source = ROOT / support
+                        target = module / source.name
+                        for item in source.rglob("*"):
+                            relative = item.relative_to(source)
+                            destination = target / relative
+                            if item.is_dir():
+                                destination.mkdir(parents=True, exist_ok=True)
+                                continue
+                            if str(relative).endswith(".mbt.txt"):
+                                destination = target / str(relative)[:-4]
+                            elif str(relative).endswith("moon.pkg.txt"):
+                                destination = target / "moon.pkg"
+                            destination.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copyfile(item, destination)
                     consumer = module / "consumer"
                     consumer.mkdir()
                     imports = fixture.get("imports", ["moonreflect/moonreflect/core"])

@@ -1,0 +1,20 @@
+///|
+pub struct SnapshotUser {
+  name : String
+}
+
+///|
+pub struct SnapshotOther {
+  name : String
+}
+
+///|
+pub fn forbidden() -> @access.Adapter[SnapshotUser] {
+  @access.Adapter::new(
+    @core.TypeRef::builtin(@core.BuiltinTag::Int, []).unwrap(),
+    fn(other : SnapshotOther, _ctx : @access.SnapshotContext) {
+      ignore(other)
+      Ok(@core.Value::int(1))
+    },
+  )
+}

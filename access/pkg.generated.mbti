@@ -1,0 +1,83 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonreflect/moonreflect/access"
+
+import {
+  "moonreflect/moonreflect/core",
+  "moonreflect/moonreflect/registry",
+}
+
+// Values
+pub fn[T] snapshot(Adapter[T], T, @registry.Registry, SnapshotLimits) -> Result[@core.Value, @core.ReflectError]
+
+pub fn walk(@core.Value, ValueVisitor, WalkLimits) -> WalkOutcome
+
+// Errors
+
+// Types and methods
+pub struct Adapter[T] {
+  // private fields
+}
+pub fn[T] Adapter::new(@core.TypeRef, (T, SnapshotContext) -> Result[@core.Value, @core.ReflectError]) -> Self[T]
+pub fn[T] Adapter::type_ref(Self[T]) -> @core.TypeRef
+
+pub struct SnapshotContext {
+  // private fields
+}
+pub fn SnapshotContext::array(Self, @core.TypeRef, Array[@core.Value]) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::bool(Self, Bool) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::case(Self, Int32) -> Self
+pub fn SnapshotContext::child(Self, @core.PathSegment) -> Self
+pub fn SnapshotContext::depth(Self) -> Int32
+pub fn SnapshotContext::descend(Self, @core.PathSegment) -> Result[Self, @core.ReflectError]
+pub fn SnapshotContext::double(Self, Double) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::enum_named(Self, @core.TypeDesc, Int32, Array[(Int32, @core.Value)]) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::enum_tuple(Self, @core.TypeDesc, Int32, Array[@core.Value]) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::enum_unit(Self, @core.TypeDesc, Int32) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::err(Self, @core.TypeRef, @core.Value) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::field(Self, Int32) -> Self
+pub fn SnapshotContext::index(Self, Int32) -> Self
+pub fn SnapshotContext::int(Self, Int32) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::int64(Self, Int64) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::none(Self, @core.TypeRef) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::ok(Self, @core.TypeRef, @core.Value) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::path(Self) -> Array[@core.PathSegment]
+pub fn SnapshotContext::projection_unavailable(Self) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::some(Self, @core.TypeRef, @core.Value) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::string(Self, String) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::structure(Self, @core.TypeDesc, Array[(Int32, @core.Value)]) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::unit(Self) -> Result[@core.Value, @core.ReflectError]
+pub fn SnapshotContext::unsupported_type(Self) -> Result[@core.Value, @core.ReflectError]
+
+pub struct SnapshotLimits {
+  // private fields
+}
+pub fn SnapshotLimits::default() -> Self
+pub fn SnapshotLimits::max_collection(Self) -> Int32
+pub fn SnapshotLimits::max_depth(Self) -> Int32
+pub fn SnapshotLimits::max_nodes(Self) -> Int32
+pub fn SnapshotLimits::max_string_bytes(Self) -> Int32
+pub fn SnapshotLimits::new(Int32, Int32, Int32, Int32) -> Result[Self, @core.ReflectError]
+
+pub struct ValueVisitor {
+  // private fields
+}
+pub fn ValueVisitor::new((@core.Value, @core.TypeRef, Array[@core.PathSegment], Int32) -> Result[Unit, @core.ReflectError], (@core.Value, @core.TypeRef, Array[@core.PathSegment], Int32) -> Result[Unit, @core.ReflectError]) -> Self
+
+pub struct WalkLimits {
+  // private fields
+}
+pub fn WalkLimits::default() -> Self
+pub fn WalkLimits::max_depth(Self) -> Int32
+pub fn WalkLimits::max_visits(Self) -> Int32
+pub fn WalkLimits::new(Int32, Int32) -> Result[Self, @core.ReflectError]
+
+#derive(Eq)
+pub(all) enum WalkOutcome {
+  Completed
+  VisitorError(@core.ReflectError)
+  WalkerError(@core.ReflectError)
+}
+
+// Type aliases
+
+// Traits
