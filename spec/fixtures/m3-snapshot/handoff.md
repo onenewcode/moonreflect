@@ -11,7 +11,7 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
   python3 scripts/verify_snapshot.py
 ```
 
-整体 exit 0。运行时间（报告 `started_utc`／`finished_utc`）：2026-12-09T06:09:43.158356+00:00 至 2026-12-09T06:10:42.431115+00:00。源码基线 `source_revision`：`b443d52444510ed83beb9248989be67bc7a2acbf`；报告 `source_sha256` 记录实际被测内容。平台：`macOS-27.2.1-arm64-arm-64bit-Mach-O`。
+整体 exit 0。运行时间（报告 `started_utc`／`finished_utc`）：2026-12-09T06:14:25.889047+00:00 至 2026-12-09T06:15:15.813545+00:00。源码基线 `source_revision`：`01188ad6103502877923053fbc260cdb74000250`；报告 `source_sha256` 记录实际被测内容。平台：`macOS-27.2.1-arm64-arm-64bit-Mach-O`。
 
 工具链实际匹配 `moon 0.1.20261207 (454d7df 2026-12-07)`、`moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)`，`toolchain_status` 为 PASS。Node 版本取 `_build/evidence/snapshot/node-version.log`；`cc` 版本记录于同目录 `cc-version.log`。标准库 module/interface SHA256（报告 `standard_library`）分别为 `530b087d50b070322637a804c940217f22b3436a9c43ec370ddf349e576e59fd` / `2d449783f25d0e726345844f6424dbed950a01254dfede236f4492275afbf5dc`。
 
@@ -52,6 +52,6 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
 | `spec/contract.md` | `9c7bdd6d98ce07f6606c973fef42cf5f735500caae475792189bd8923752174c` |
 | `spec/fixtures/m3-snapshot/README.md` | `c65cb1b713a395ce5448c34c25e95e21db7c7aff0df615c6d7939f702e0f43d3` |
 
-机器证据和日志：`_build/evidence/snapshot/report.json`。最终报告 SHA256（对最终 report.json 实际计算）：`8ecf386d2aa133d5d56d1efb92dbf5abf3a0f99b2ce7e7ef2fcac33be7b9b115`。报告含 80 个被测源文件摘要；本交接文档在报告生成后更新，因此报告中的本文件摘要对应上一版本，其余 79 项按执行时内容记录。
+机器证据和日志：`_build/evidence/snapshot/report.json`。最终报告 SHA256（对最终 report.json 实际计算）：`6e18e09450490229ce0d578a905dee7695cc4d31f7142e5c7fad859cd444eba2`。报告含 81 个被测源文件摘要；本交接文档在报告生成后更新，因此报告中的本文件摘要对应上一版本，其余 80 项按执行时内容记录。
 
 剩余未运行/未证明（NOT RUN）：独立实现复审；schema 生成器（M4）；原对象写入与动态调用（M6）；完整 M1/M2/M3/M4/M5 与发布验收。snapshot 隔离以取样期间源数据不被并发或回调修改为前提，不是线程安全证明。自定义 adapter 的无限循环或恶意分配不在框架自动约束范围；递归 adapter MUST 使用 `SnapshotSession::descend` 在递归前检查会话深度。

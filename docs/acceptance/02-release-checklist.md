@@ -1,6 +1,6 @@
 # 发布验收与签收记录模板
 
-适用阶段：M5。状态：**模板；所有框架验收均未运行**。本次完成架构文档不等于获得框架发布资格。验收细则见 [开发验收规范](01-development-acceptance.md)，要求以 [契约](../../spec/contract.md) 为准。
+适用阶段：M5。状态：**模板；当前聚合状态为 NOT READY**。本次完成架构文档不等于获得框架发布资格。验收细则见 [开发验收规范](01-development-acceptance.md)，要求以 [契约](../../spec/contract.md) 为准；当前机器汇总见 [M5 状态记录](../delivery/m5-status.md)。
 
 ## 1. 候选版本标识
 

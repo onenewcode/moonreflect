@@ -9,7 +9,7 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
   python3 scripts/verify_generator.py
 ```
 
-整体 exit 0。工具链匹配 `moon 0.1.20261207 (454d7df 2026-12-07)` 与 `moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)`，`toolchain_status` PASS。报告 `_build/evidence/generator/report.json`，SHA256 `76880ce9e10922b9a5a63d2578352a35b2a227ba4e0d0d73bcf7addd9c2c7ffc`。
+整体 exit 0。工具链匹配 `moon 0.1.20261207 (454d7df 2026-12-07)` 与 `moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)`，`toolchain_status` PASS。报告 `_build/evidence/generator/report.json`，SHA256 `42165d9f2e689590012132ea772b77342dff317646ea0ee9a470de08ea28ccac`。
 
 | 项目 | 结果 |
 | --- | --- |
