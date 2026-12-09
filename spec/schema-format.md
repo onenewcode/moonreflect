@@ -1,6 +1,6 @@
 # 显式 schema 格式草案
 
-状态：`draft-0.1`；规划格式号 `1`，尚未发布。本文细化 [RF-GEN-01](contract.md)，在 M1 的类型生成原型通过后冻结。格式定义优先于示例；所有未知属性均拒绝。这里的 JSON 是 moonreflect 自定义 schema，不是 JSON Schema 标准。
+状态：`draft-0.1`；规划格式号 `1`，尚未发布。本文细化 [RF-GEN-01](contract.md)，在 M1 的类型生成原型通过后冻结。格式定义优先于示例；所有未知属性均拒绝。严格解析、引用/arity 与闭合实例检查已在 M4 检查点实现；MoonBit 源码生成、`--out`/`--check` 与生成包编译尚未实现，见 [M4 交付记录](../docs/delivery/m4-plan.md)。这里的 JSON 是 moonreflect 自定义 schema，不是 JSON Schema 标准。
 
 ## 1. 文件结构
 

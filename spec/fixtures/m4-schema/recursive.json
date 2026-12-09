@@ -1,0 +1,41 @@
+{
+  "format_version": 1,
+  "namespace": "example.recursive",
+  "declarations": [
+    {
+      "name": "Node",
+      "schema_version": 1,
+      "parameters": [],
+      "kind": "struct",
+      "fields": [
+        { "id": 1, "name": "value", "type": { "builtin": "Int" }, "reflect": true },
+        {
+          "id": 2,
+          "name": "next",
+          "type": {
+            "builtin": "Option",
+            "args": [
+              {
+                "named": {
+                  "namespace": "example.recursive",
+                  "name": "Node",
+                  "schema_version": 1
+                }
+              }
+            ]
+          },
+          "reflect": true
+        }
+      ]
+    }
+  ],
+  "roots": [
+    {
+      "named": {
+        "namespace": "example.recursive",
+        "name": "Node",
+        "schema_version": 1
+      }
+    }
+  ]
+}
