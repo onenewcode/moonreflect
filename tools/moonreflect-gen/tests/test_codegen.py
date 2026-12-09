@@ -208,6 +208,115 @@ class CodegenTests(unittest.TestCase):
             Generator(load_schema_set([reserved]))
         self.assertEqual(context.exception.code, "InvalidSchema")
 
+    def test_unicode_and_cross_version_name_matrix(self):
+        unicode_field = self.write_schema(
+            {
+                "format_version": 1,
+                "namespace": "example.unicode",
+                "declarations": [
+                    {
+                        "name": "User",
+                        "schema_version": 1,
+                        "parameters": [],
+                        "kind": "struct",
+                        "fields": [
+                            {
+                                "id": 1,
+                                "name": "名字",
+                                "type": {"builtin": "String"},
+                            }
+                        ],
+                    }
+                ],
+                "roots": [
+                    {
+                        "named": {
+                            "namespace": "example.unicode",
+                            "name": "User",
+                            "schema_version": 1,
+                        }
+                    }
+                ],
+            },
+            "unicode-field.json",
+        )
+        with self.assertRaises(SchemaError) as context:
+            load_schema_set([unicode_field])
+        self.assertEqual(context.exception.code, "InvalidSchema")
+        unicode_name = self.write_schema(
+            {
+                "format_version": 1,
+                "namespace": "example.unicode",
+                "declarations": [
+                    {
+                        "name": "用户",
+                        "schema_version": 1,
+                        "parameters": [],
+                        "kind": "struct",
+                        "fields": [],
+                    }
+                ],
+                "roots": [],
+            },
+            "unicode-name.json",
+        )
+        with self.assertRaises(SchemaError) as context:
+            load_schema_set([unicode_name])
+        self.assertEqual(context.exception.code, "InvalidTypeKey")
+        version_one = self.write_schema(
+            {
+                "format_version": 1,
+                "namespace": "example.version",
+                "declarations": [
+                    {
+                        "name": "User",
+                        "schema_version": 1,
+                        "parameters": [],
+                        "kind": "struct",
+                        "fields": [],
+                    }
+                ],
+                "roots": [
+                    {
+                        "named": {
+                            "namespace": "example.version",
+                            "name": "User",
+                            "schema_version": 1,
+                        }
+                    }
+                ],
+            },
+            "version-one.json",
+        )
+        version_two = self.write_schema(
+            {
+                "format_version": 1,
+                "namespace": "example.version",
+                "declarations": [
+                    {
+                        "name": "User",
+                        "schema_version": 2,
+                        "parameters": [],
+                        "kind": "struct",
+                        "fields": [],
+                    }
+                ],
+                "roots": [
+                    {
+                        "named": {
+                            "namespace": "example.version",
+                            "name": "User",
+                            "schema_version": 2,
+                        }
+                    }
+                ],
+            },
+            "version-two.json",
+        )
+        with self.assertRaises(SchemaError) as context:
+            Generator(load_schema_set([version_one, version_two]))
+        self.assertEqual(context.exception.code, "DescriptorConflict")
+
     def test_write_and_check_drift(self):
         schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])
         files = Generator(schema).files()
