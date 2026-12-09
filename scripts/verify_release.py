@@ -45,6 +45,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="an independent reviewer approved the implementation",
     )
+    parser.add_argument(
+        "--review-evidence",
+        action="append",
+        default=[],
+        help="repeatable path to a signed review record (relative or absolute)",
+    )
     args = parser.parse_args(argv)
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
@@ -236,7 +242,9 @@ def main(argv: list[str] | None = None) -> int:
         ("RF-BE-01", "PASS" if snapshot.get("status") == "PASS" and generator.get("status") == "PASS" else "NOT RUN"),
         (
             "RF-AGENT-01 independent review",
-            "PASS" if args.independent_review_approved else "NOT RUN",
+            "PASS"
+            if args.independent_review_approved and args.review_evidence
+            else "NOT RUN",
         ),
         ("Non-serialization walker consumer", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
         ("External consumer module", external_status),
@@ -275,6 +283,17 @@ def main(argv: list[str] | None = None) -> int:
     report["checklist"] = [
         {"item": item, "status": status} for item, status in checklist
     ]
+    report["review_evidence"] = []
+    for value in args.review_evidence:
+        path = Path(value)
+        if not path.is_absolute():
+            path = ROOT / path
+        record = {
+            "path": str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path),
+            "exists": path.exists(),
+            "sha256": sha256(path) if path.exists() and path.is_file() else None,
+        }
+        report["review_evidence"].append(record)
     report["blockers"] = [
         item
         for item, status in checklist

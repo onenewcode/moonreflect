@@ -1,10 +1,12 @@
 # M4 schema 生成器交付记录
 
-状态：M4 代码生成检查点已实现。覆盖严格 schema 解析、闭合实例、确定性 MoonBit 源类型/工厂/描述符/adapter/注册入口、`--out`、`--check`、`moon fmt` 规范化，以及生成包的三后端公共消费者测试。完整 M4 的多文件事务回滚、独立发布模块、历史产物清理、独立 review 与 M5 发布矩阵仍未完成。
+状态：M4 代码生成检查点已实现。覆盖严格 schema 解析、闭合实例、确定性 MoonBit 源类型/工厂/描述符/adapter/注册入口、`--out`、`--check`、`moon fmt` 规范化、进程级事务回滚，以及同模块与独立 workspace consumer 的三后端测试。崩溃/断电一致性、完整跨版本历史迁移与 M5 发布签收仍未完成。
 
 ## 当前检查点
 
 输入：`spec/schema-format.md` 格式号 1，`spec/contract.md` RF-GEN-01。生成器是开发期 Python 工具；生成包在普通 `moon build` 中不需要 Python。schema 文本不被当作代码执行，也不访问网络。
+
+完整再生成依赖 Python 3.11+ 标准库；普通消费生成包不依赖 Python。
 
 写入范围：
 

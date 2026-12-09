@@ -727,6 +727,13 @@ def write_output(out_dir: Path, files: dict[str, str]) -> None:
         raise GenerationError(f"refusing to replace symlink output directory {out_dir}")
     if out_dir.exists() and not out_dir.is_dir():
         raise GenerationError(f"output path is not a directory: {out_dir}")
+    if out_dir.exists():
+        for name in (*files, MANIFEST_NAME):
+            candidate = out_dir / name
+            if candidate.is_symlink():
+                raise GenerationError(
+                    f"refusing to replace symlink output file {candidate}"
+                )
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(
         tempfile.mkdtemp(

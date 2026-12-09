@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M4 schema validation checkpoint for moonreflect."""
+"""M4 strict schema validation and deterministic MoonBit generation."""
 
 from __future__ import annotations
 
@@ -37,8 +37,8 @@ def _write_json(path: Path, value: object) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Strictly parse and validate moonreflect schema files. "
-            "This M4 checkpoint does not generate MoonBit source yet."
+            "Strictly parse and validate moonreflect schema files, emit a "
+            "normalized IR, or generate deterministic MoonBit packages."
         )
     )
     parser.add_argument(

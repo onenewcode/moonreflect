@@ -18,6 +18,7 @@ from codegen import (  # noqa: E402
     Generator,
     check_output,
     write_output,
+    TYPES_FILE,
 )
 from schema_model import SchemaError, load_schema_set  # noqa: E402
 
@@ -437,6 +438,19 @@ class CodegenTests(unittest.TestCase):
         link.symlink_to(target)
         with self.assertRaises(GenerationError):
             write_output(link, files)
+
+    def test_write_output_rejects_symlink_output_file(self):
+        schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])
+        files = Generator(schema).files()
+        output = self.directory / "generated"
+        output.mkdir()
+        outside = self.directory / "outside.mbt"
+        outside.write_text("protected\n", encoding="utf-8")
+        (output / TYPES_FILE).symlink_to(outside)
+        with self.assertRaises(GenerationError):
+            write_output(output, files)
+        self.assertEqual(outside.read_text(encoding="utf-8"), "protected\n")
+        self.assertTrue((output / TYPES_FILE).is_symlink())
 
     def test_write_output_rolls_back_on_swap_failure(self):
         schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])

@@ -1,9 +1,4 @@
-"""Strict parser and validator for the moonreflect explicit schema format.
-
-This is the M4 parser checkpoint. It deliberately does not generate MoonBit
-source yet; it establishes the normalized declaration/instance model that the
-generator will consume.
-"""
+"""Strict parser, validator and normalized IR builder for moonreflect schemas."""
 
 from __future__ import annotations
 
@@ -88,11 +83,18 @@ MOONBIT_KEYWORDS = {
 class SchemaError(Exception):
     """A structured schema validation failure."""
 
-    def __init__(self, code: str, path: str, message: str):
+    def __init__(
+        self,
+        code: str,
+        path: str,
+        message: str,
+        source: str | None = None,
+    ):
         self.code = code
         self.path = path
         self.message = message
-        location = path or "<root>"
+        self.source = source
+        location = f"{source}: {path}" if source and path else source or path or "<root>"
         super().__init__(f"{code} at {location}: {message}")
 
 
@@ -536,38 +538,52 @@ def _parse_declaration(
 
 def parse_schema_file(path: Path) -> ParsedSchema:
     data = _load_json(path)
-    data = _expect_object(
-        data,
-        "",
-        ("format_version", "namespace", "declarations", "roots"),
-    )
+    source = str(path)
+
+    def error(code: str, schema_path: str, message: str) -> SchemaError:
+        return SchemaError(code, schema_path, message, source=source)
+
+    try:
+        data = _expect_object(
+            data,
+            "",
+            ("format_version", "namespace", "declarations", "roots"),
+        )
+    except SchemaError as exc:
+        raise SchemaError(exc.code, exc.path, exc.message, source=source) from exc
     format_version = data["format_version"]
     if isinstance(format_version, bool) or not isinstance(format_version, int):
-        raise _error("InvalidSchema", "format_version", "expected an integer")
+        raise error("InvalidSchema", "format_version", "expected an integer")
     if format_version != 1:
-        raise _error(
+        raise error(
             "InvalidSchema",
             "format_version",
             f"unsupported format version {format_version}",
         )
-    namespace = _validate_namespace(
-        _expect_string(data["namespace"], "namespace"),
-        "namespace",
-    )
-    raw_declarations = _expect_list(data["declarations"], "declarations")
+    try:
+        namespace = _validate_namespace(
+            _expect_string(data["namespace"], "namespace"),
+            "namespace",
+        )
+        raw_declarations = _expect_list(data["declarations"], "declarations")
+    except SchemaError as exc:
+        raise SchemaError(exc.code, exc.path, exc.message, source=source) from exc
     if len(raw_declarations) > MAX_DECLARATIONS:
-        raise _error("LimitExceeded", "declarations", "too many declarations")
-    declarations = tuple(
-        _parse_declaration(item, f"declarations[{index}]", namespace)
-        for index, item in enumerate(raw_declarations)
-    )
-    raw_roots = _expect_list(data["roots"], "roots")
-    roots = tuple(
-        _parse_type_expr(item, f"roots[{index}]", (), 1)
-        for index, item in enumerate(raw_roots)
-    )
+        raise error("LimitExceeded", "declarations", "too many declarations")
+    try:
+        declarations = tuple(
+            _parse_declaration(item, f"declarations[{index}]", namespace)
+            for index, item in enumerate(raw_declarations)
+        )
+        raw_roots = _expect_list(data["roots"], "roots")
+        roots = tuple(
+            _parse_type_expr(item, f"roots[{index}]", (), 1)
+            for index, item in enumerate(raw_roots)
+        )
+    except SchemaError as exc:
+        raise SchemaError(exc.code, exc.path, exc.message, source=source) from exc
     return ParsedSchema(
-        source=str(path),
+        source=source,
         namespace=namespace,
         declarations=declarations,
         roots=roots,
@@ -717,16 +733,27 @@ class SchemaSet:
         self.declarations = declarations
         self.roots = roots
         self.sources = sources
+        self.default_source = sources[0] if sources else None
 
     def validate(self) -> None:
-        if len(self.declarations) > MAX_DECLARATIONS:
-            raise _error("LimitExceeded", "declarations", "too many declarations")
-        if not self.roots:
-            raise _error("InvalidSchema", "roots", "at least one root is required")
-        for declaration in self.declarations.values():
-            _validate_declaration_refs(declaration, self.declarations)
-        for index, root in enumerate(self.roots):
-            _validate_type_expr_refs(root, (), self.declarations, f"roots[{index}]")
+        try:
+            if len(self.declarations) > MAX_DECLARATIONS:
+                raise _error("LimitExceeded", "declarations", "too many declarations")
+            if not self.roots:
+                raise _error("InvalidSchema", "roots", "at least one root is required")
+            for declaration in self.declarations.values():
+                _validate_declaration_refs(declaration, self.declarations)
+            for index, root in enumerate(self.roots):
+                _validate_type_expr_refs(root, (), self.declarations, f"roots[{index}]")
+        except SchemaError as exc:
+            if exc.source is None:
+                raise SchemaError(
+                    exc.code,
+                    exc.path,
+                    exc.message,
+                    source=self.default_source,
+                ) from exc
+            raise
 
     def root_refs(self) -> tuple[TypeRef, ...]:
         self.validate()
@@ -997,11 +1024,22 @@ def load_schema_set(paths: Iterable[Path]) -> SchemaSet:
                 )
             declarations[declaration.key] = declaration
         roots.extend(schema.roots)
+    sources = tuple(schema.source for schema in parsed)
     result = SchemaSet(
         declarations=declarations,
         roots=tuple(roots),
-        sources=tuple(schema.source for schema in parsed),
+        sources=sources,
     )
-    result.validate()
-    result.closed_instances()
+    try:
+        result.validate()
+        result.closed_instances()
+    except SchemaError as exc:
+        if exc.source is None:
+            raise SchemaError(
+                exc.code,
+                exc.path,
+                exc.message,
+                source=sources[0] if sources else str(paths[0]),
+            ) from exc
+        raise
     return result

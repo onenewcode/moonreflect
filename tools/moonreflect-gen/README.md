@@ -1,6 +1,6 @@
-# moonreflect-gen（M4 检查点）
+# moonreflect-gen（M4 生成器）
 
-当前实现严格解析、闭合实例校验、确定性 MoonBit 源码生成与漂移检查。
+当前实现严格解析、闭合实例校验、确定性 MoonBit 源码生成与漂移检查。完整再生成需要 Python 3.11+ 标准库；普通消费生成包只需锁定 MoonBit 工具链，不需要 Python。
 
 ```sh
 python3 tools/moonreflect-gen/main.py \
@@ -23,4 +23,4 @@ python3 tools/moonreflect-gen/main.py \
 
 预算：输入合计 8 MiB、声明 10000、闭合实例 10000、类型表达式/解析后 TypeRef 深度 64。输入顺序、JSON 对象 key 顺序和声明数组顺序不改变规范化 IR；字段/分支/tuple 顺序保留。
 
-生成包使用 `core`、`registry`、`access`；隐藏成员保留在源类型中但不进入公开 descriptor/registry。当前事务是进程级回滚，不承诺崩溃/断电一致性；独立发布模块、完整历史迁移与完整 M4/M5 验收尚未实现。不要把本工具当前输出当作 M4 已完成。
+生成包使用 `core`、`registry`、`access`；隐藏成员保留在源类型中但不进入公开 descriptor/registry。独立 workspace consumer 已验证跨模块 import。当前事务是进程级回滚，不承诺崩溃/断电一致性；完整跨版本历史迁移与发布签收尚未实现。不要把本工具当前输出当作 M5 READY。

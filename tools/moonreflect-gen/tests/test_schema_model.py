@@ -343,6 +343,17 @@ class SchemaModelTests(unittest.TestCase):
             ),
         )
 
+    def test_errors_include_input_source_path(self):
+        invalid = self.write(
+            self.schema([], [builtin("Array")]),
+            "with-source.json",
+        )
+        with self.assertRaises(SchemaError) as context:
+            load_schema_set([invalid])
+        message = str(context.exception)
+        self.assertIn("with-source.json", message)
+        self.assertIn("roots[0].args", message)
+
     def test_duplicate_declarations_and_roots(self):
         duplicate = self.schema(
             [

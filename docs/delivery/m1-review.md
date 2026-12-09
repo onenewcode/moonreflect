@@ -177,3 +177,17 @@ P3 follow-ups：正式发布签收前应刷新最终 HEAD 的 clean-clone 证据
 是否清除首轮 REJECT：**是**。首轮 P1/P2 均已真实、充分修复，首轮 REJECT 可清除。
 
 M5 阻断：独立实现审查阻断**可清除**；API/schema/generator 审阅阻断**不可由本记录清除**，仍需单独签收。M5 继续保持 NOT READY。
+
+## API/schema/generator 独立审阅（944ece9，首轮 REJECT）
+
+日期：2026-12-09。HEAD：`944ece98b08ad92a6f005047c34a3ab1b0a58949`。独立审阅 agent 未修改文件、未执行 checkout/reset/commit；临时 clean clone 中 26 个 Python 测试、verify_generator 32 场景、verify_schema 11 场景、verify_external_module 三后端 debug/release、verify_clean_clone 均 exit 0。
+
+结论：**REJECT**。实现主体通过，但以下阻断未清除：
+
+- P1：文档与 clean-clone 证据仍指向 `2fce192`，HEAD 为 `944ece9`；generator/schema 机器报告中的源摘要早于当前实现；`--independent-review-approved` 仅靠 CLI 开关，不记录签收 HEAD、审阅记录哈希或身份，不能作为充分证据。
+- P2：schema 错误缺少输入文件相对路径；输出目录内文件 symlink 可被跟随；Python 3.11+ 再生成依赖未在发布说明列明。
+- P3：`main.py`/`schema_model.py` 模块说明仍称“checkpoint / 不生成源码”；交付文档“未完成”段混淆实现检查点与发布门。
+
+通过项：公共 API 保持 opaque/private-field，无任意 cast/FFI/布局入口；schema 严格性与源图/公开图区分通过；generator 所有权、确定性、事务回滚、descend/check_children 与外部 consumer 模块通过。
+
+处置：已补输入源路径诊断、拒绝输出文件 symlink、更新工具说明与 Python 3.11+ 依赖说明，并要求 release 门附带重复可验的 review evidence 路径与摘要；修复后需重新审阅签收回执。本记录不构成 API/schema/generator 审阅通过。
