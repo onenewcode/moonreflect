@@ -6,14 +6,15 @@
 
 | 项目 | 当前值 |
 | --- | --- |
-| 源代码提交 | `213fa2e3523dcc981076fac0baf7e51eeb26501d` |
+| 源代码提交 | `b846f9c6dbea88876743d9ef8ffd564c47937303` |
 | 契约 SHA256 | `9c7bdd6d98ce07f6606c973fef42cf5f735500caae475792189bd8923752174c` |
 | 工具链 | `moon 0.1.20261207` / `moonc v1.0.0-rc2+ca74ebe6d` |
 | 平台 | `macOS-27.2.1-arm64-arm-64bit-Mach-O` |
 | 干净克隆报告 | `_build/evidence/clean-clone/report.json` |
-| 干净克隆报告 SHA256 | `833b143e1108ebec179465b94630e34a087acc041e0db58c856d02222596030b` |
-| 克隆内 release 报告 SHA256 | `6bee7061519af53902aa2ade2cbfd496171cc1453409f7f2904a3d23f58081fc` |
-| 克隆内 bench 报告 SHA256 | `04a75c63ebcb036143b070e3876740827f24be88ca779bf5767cdc71b5ee346b` |
+| 干净克隆报告 SHA256 | `02d53c00348a9da8f63f140b2e6fc1e4ed03621a2d1495f7950e73138f360fa3` |
+| 克隆内 release 报告 SHA256 | `a2fa7f770807a5f080c5c4085d5a1e0bee25c12c72ae2fd772be65cbc0918834` |
+| 克隆内 bench 报告 SHA256 | `ef590347e8509f44d1209c642b0d8514bad7ea04281efcf3cb1d3ecc7d7f94cd` |
+| 克隆内外部模块报告 SHA256 | `1b9369c06f3209841157805c9aa990e819b328cb6e6c30912843b44125f572ae` |
 | 主工作区 bench 明细 SHA256 | `3089bb23a2a769e1f41873993e62dca569e2f632c72b216b6333d672b0b020a8` |
 
 ## 执行
@@ -44,6 +45,8 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
 
 干净克隆的 `clone_clean_before` / `clone_clean_after` 均为 true，克隆 HEAD 与源 HEAD 相同，release exit code 0。
 
+外部 consumer 证据来自独立 MoonBit 模块 `example/consumer@0.1.0`，通过 workspace 声明 `moonreflect/moonreflect@0.1.0` 依赖并 import 四套生成包；wasm-gc/js/native 的 debug/release 各 4/4 测试通过，release build 通过。
+
 ## 性能基线
 
 仅记录基线，不设发布阈值，也不做跨语言比较。`moon bench --target <backend> --release` 每后端 6 个基准；数值为本机一次运行的均值，用于后续回归对比，不构成性能承诺。
@@ -71,7 +74,7 @@ Python 开发工具：schema validate 中位数约 37.9 ms；minimal schema 生�
 
 ## 清单状态
 
-已通过的可执行项：M1 API 基线、RF-META-01/RF-ID-01、RF-REG-01、RF-VAL-01、RF-VIS-01、RF-ERR-01、RF-GEN-01、RF-SAFE-01、RF-BE-01、通用 walker 消费者、干净目录复现、性能基线、限制与未支持范围文档。
+已通过的可执行项：M1 API 基线、RF-META-01/RF-ID-01、RF-REG-01、RF-VAL-01、RF-VIS-01、RF-ERR-01、RF-GEN-01、RF-SAFE-01、RF-BE-01、通用 walker 消费者、外部 consumer 模块、干净目录复现、性能基线、限制与未支持范围文档。
 
 阻断发布状态的事项：
 

@@ -14,7 +14,7 @@
 - `tools/moonreflect-gen/tests/`：24 个标准库 `unittest`。
 - `spec/fixtures/m4-schema/`：minimal、recursive、enum、generic-enum、unresolved、duplicate key、infinite。
 - `spec/fixtures/m4-generator/consumer/`：独立公共消费者模板，脚本在临时模块中物化。
-- `scripts/verify_schema.py`、`scripts/verify_generator.py`：解析与生成验收入口。
+- `scripts/verify_schema.py`、`scripts/verify_generator.py`、`scripts/verify_external_module.py`：解析、生成与独立外部模块验收入口。
 
 已实现行为：
 
@@ -24,6 +24,7 @@
 - 生成 `pub struct` / 泛型 struct、私有 enum repr + 公开 wrapper、泛型 enum repr、显式工厂、TypeRef/TypeDesc、标量/容器/递归 adapter、`adapter_*()` 与 `register(builder)`。
 - 生成文件为 `moon.pkg`、`types.generated.mbt`、`reflect.generated.mbt`、`moonreflect-manifest.json`；manifest 记录 generator 版本、format_version、schema digest 与文件清单。
 - `--out` 在临时包中运行锁定 `moon fmt`，再通过 staging 目录 + backup swap 写入；保留输出目录中的非生成文件，清理旧 manifest 列出的文件和额外 `*.generated.mbt`，swap 失败时恢复旧目录，拒绝 symlink 输出目录。`--check` 比较完整预期文件集合，检测内容漂移、缺失文件和额外生成文件，不写文件。
+- 独立 workspace 中的 `example/consumer@0.1.0` 模块声明对 `moonreflect/moonreflect@0.1.0` 的依赖，import 四套生成包并在三后端 debug/release 运行公共消费者测试。
 
 验证：
 
@@ -36,11 +37,12 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
 
 解析器单独入口：`python3 scripts/verify_schema.py`，11 个场景 PASS，报告 `_build/evidence/schema/report.json`，SHA256 `e0b84db24550ff095a8f3d9df57d362afa49cb6fa588e2efe2ecbac9b2bd2160`。
 
+独立外部模块入口：`python3 scripts/verify_external_module.py`，报告 `_build/evidence/external-module/report.json`，SHA256 `1b9369c06f3209841157805c9aa990e819b328cb6e6c30912843b44125f572ae`。最终 clean-clone 报告 `_build/evidence/clean-clone/report.json` 覆盖 release、bench 与外部模块，SHA256 `02d53c00348a9da8f63f140b2e6fc1e4ed03621a2d1495f7950e73138f360fa3`。
+
 ## 未完成
 
 - 进程崩溃/断电一致性；当前是进程级 staging + backup swap，异常可回滚，但不承诺崩溃一致性。
 - 完整历史清理策略的跨版本迁移、符号链接/路径越界矩阵与更多故障注入。
-- 在真正独立发布的外部模块中 import 生成包；当前在临时模块内复制 runtime 包。
 - 输入 8 MiB、10000 声明、10000 实例、深度 64 的精确边界压力测试；当前验证无限展开提前失败。
 - 生成标识符映射的完整关键字/保留名矩阵、Unicode/转义、跨 namespace/版本兼容策略。
 - 独立实现 review、完整 M4/M5 与发布验收。
