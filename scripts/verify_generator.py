@@ -249,8 +249,17 @@ def main() -> int:
         generated = module / "generated_minimal"
         user_file = generated / "notes.txt"
         stale = generated / "stale.generated.mbt"
+        unowned = generated / "business.generated.mbt"
         user_file.write_text("keep\n", encoding="utf-8")
         stale.write_text("stale\n", encoding="utf-8")
+        unowned.write_text("business\n", encoding="utf-8")
+        manifest_path = generated / "moonreflect-manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["files"] = sorted([*manifest["files"], "stale.generated.mbt"])
+        manifest_path.write_text(
+            json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
         regenerate_ok = run(
             "transaction-regenerate",
             [
@@ -266,6 +275,7 @@ def main() -> int:
             regenerate_ok
             and user_file.read_text(encoding="utf-8") == "keep\n"
             and not stale.exists()
+            and unowned.read_text(encoding="utf-8") == "business\n"
         )
         results.append(
             {
@@ -308,8 +318,8 @@ def main() -> int:
         moon_pkg.write_text(original_moon_pkg, encoding="utf-8")
         extra = generated / "extra.generated.mbt"
         extra.write_text("// extra\n", encoding="utf-8")
-        drift_ok = run("check-drift-extra", check_command, expected=1)[0]
-        success = drift_ok and success
+        drift_ok = run("check-unowned-extra", check_command, expected=0)[0]
+        success = drift_ok and extra.exists() and success
         extra.unlink()
 
         first = module / "deterministic-a"

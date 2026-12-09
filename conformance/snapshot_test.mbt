@@ -817,26 +817,28 @@ test "RF-VAL-01 shared subtrees are counted at every occurrence" {
 test "RF-VAL-01 collection budget rejects before adapter iteration" {
   let schema = snapshot_schema()
   let calls = [0]
-  let adapter = @access.Adapter::new(
-    schema.tags_ref,
-    fn(values : Array[String], ctx : @access.SnapshotSession) {
-      match ctx.check_children(values.length()) {
+  let adapter = @access.Adapter::new(schema.tags_ref, fn(
+    values : Array[String],
+    ctx : @access.SnapshotSession,
+  ) {
+    match ctx.check_children(values.length()) {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
+    let items : Array[@core.Value] = []
+    for i, text in values {
+      calls[0] = calls[0] + 1
+      let child = match ctx.index(i).string(text) {
+        Ok(value) => value
         Err(error) => return Err(error)
-        Ok(_) => ()
       }
-      let items : Array[@core.Value] = []
-      for i, text in values {
-        calls[0] = calls[0] + 1
-        let child = match ctx.index(i).string(text) {
-          Ok(value) => value
-          Err(error) => return Err(error)
-        }
-        items.push(child)
-      }
-      ctx.array(schema.tags_ref, items)
-    },
+      items.push(child)
+    }
+    ctx.array(schema.tags_ref, items)
+  })
+  let limits = expect_ok(
+    @access.SnapshotLimits::new(64, 100000, 10000, 1048576),
   )
-  let limits = expect_ok(@access.SnapshotLimits::new(64, 100000, 10000, 1048576))
   let large = Array::make(10001, "x")
   match @access.snapshot(adapter, large, schema.registry, limits) {
     Err(error) => {
