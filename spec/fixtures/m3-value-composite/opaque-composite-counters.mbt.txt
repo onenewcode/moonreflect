@@ -1,0 +1,4 @@
+pub fn forbidden(value : @core.Value) -> Unit {
+  ignore(value.node_count_value)
+  ignore(value.depth_value)
+}

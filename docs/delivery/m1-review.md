@@ -73,3 +73,46 @@ QA 脚本参数化后明确执行两份负例 manifest，metadata 报告记录 M
 ## 复合 Value 构造与查询契约准入
 
 独立 review subagent：APPROVE，2026-12-08，允许实现M1-VAL-COMPOSITE。首轮审阅提出并修订了enum payload错误路径、逐child TypeRef/深度/节点优先级和case查询签名。最终顺序固定为集合长度→kind→CaseId→payload形状/字段序列→逐child TypeRef→depth→剩余节点；enum已选分支形状/字段错误路径为Case(id)，struct/容器为空。case_id/get_case签名明确。共享子树逻辑预算、复制前拒绝、查询集合防御性复制以及后续snapshot二次registry验证边界均清楚。独立审阅只读契约与任务单，exit0；实现未开始、MoonBit NOT RUN。详见spec/contract.md“复合Value受控构造与查询”。
+
+## 复合 Value 错误码勘误
+
+日期：2026-12-09。独立 `review` agent 只读审核后 APPROVE。原契约“三项检查中任一失败均为 LimitExceeded”误将 TypeRef 比较也包括在内；按同段优先级、第 6 节错误定义和原准入审查结论明确为：TypeRef 不匹配返回 TypeMismatch；深度和节点预算超限返回 LimitExceeded。每个 child 依次执行 TypeRef→深度→剩余节点，当前 child 通过才处理下一个；路径仍按已有 Field/Case/Index 规则。此为原批准行为的文本澄清，不接受新行为或修改既有预期。
+
+审阅者读取 spec/contract.md:180–189、本文原准入结论，exit 0；未编辑文件、未执行 MoonBit。本次批准不替代实现、公共消费者与最终证据的独立复审。
+
+## 复合 Value 实现最终复审
+
+日期：2026-12-09。独立 `review` agent 只读审核 M1-VAL-COMPOSITE 实现、公共消费者、验收脚本与机器证据。结论：APPROVE WITH FOLLOW-UPS，无 P1/P2 阻断。
+
+审核确认：9 个受控工厂与 12 个查询的签名、opaque 性、core 不依赖 registry 与已批准契约一致；工厂错误优先级严格为集合长度→kind→CaseId→payload 形状/字段 ID 序列→逐 child TypeRef（TypeMismatch）→depth（LimitExceeded）→剩余节点（LimitExceeded），路径为 Field/Index/Case 及 enum 前缀；深度 64、节点 100000、单节点子项 10000、字符串 1048576 字节的“达到允许、超过报错”语义与共享子树缓存计数（不递归展开）均符合契约；查询集合防御性复制与二维隔离、标量读取对非 Scalar 返回 KindMismatch、错误标量标签返回 TypeMismatch 均一致；无 FFI/布局/任意 cast/后端属性扫描，诊断不含源值或隐藏成员名称。
+
+审核指出并已处理的 follow-ups：
+
+- 复合 Value 缺专用 opaque 负例（此前复用标量批次 `opaque-value`）。QA 新增 7 条（`spec/fixtures/m3-value-composite/compile-fail.json`），覆盖外部包读取私有 `payload`/`node_count_value`/`depth_value`、结构体字面量伪造节点、对私有 payload 模式匹配、引用/构造 `ValuePayload`/`EnumValuePayload`/`ScalarPayload`。
+- 缺空集合正例（零字段 struct、空 Array）。QA 在 `conformance/value_composite_test.mbt` 新增一个 test，未删除或弱化任何既有断言。
+- `spec/fixtures/m3-value-composite/handoff.md` 多处过期（时间、报告摘要、两个文件摘要、Node 版本）。QA 按最终一次运行重写。
+
+QA 补齐后重跑验收：命令 `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_value_composite.py`，exit 0；报告 70 条命令全部 PASS，wasm-gc/js/native 各 87/87（debug 与 release），共 522 个测试实例；隔离编译负例 17 条 × 3 后端 = 51 次实测拒绝；`toolchain_status`、`api_baseline_status` 均为 PASS；报告 SHA256 `904008708ba0f434fbe467e01cbc8a3973152a776635fde2021a899c6c64427d`。协调者已独立复核该报告：61 项源摘要中仅 `spec/fixtures/m3-value-composite/handoff.md` 与当前文件不同（报告生成后写入），其余全部匹配。
+
+审核与 QA 均未修改 runtime、契约或旧测试预期；审核未重复 moon 矩阵，只读核对源码、接口、日志与摘要。精简交接见 `spec/fixtures/m3-value-composite/handoff.md`。
+
+该批准仅覆盖复合 Value 受控构造与查询及既有回归；snapshot、typed Adapter、会话预算、Value 对冻结 registry 的最终验证、walker、生成器、外部模块生成可见性以及完整 M1/M2/M3/M4/M5 门仍未通过。
+
+## typed Adapter 与只读快照契约审核（M3-SNAPSHOT）
+
+日期：2026-12-09。独立 `contract_review` agent 只读审核 `spec/contract.md` 新增候选章节“typed Adapter 与只读快照（M3-SNAPSHOT，候选）”。结论：APPROVE WITH FOLLOW-UPS，无 P1。审核者未修改仓库文件，另在 `/tmp` 用锁定工具链建立 13 个探针模块实测语言断言。
+
+审核确认：新增章节与第 5/6/8/9/10 节无实质冲突，M3 退出门（RF-VAL-01、RF-SAFE-01、RF-VIS-01）语义基本全覆盖；条款可用现有已实现 API（core 受控 Value 工厂 + `Registry::lookup`/`descriptors`）实现，不隐含任意 cast、布局读取、FFI、对象身份或动态 adapter 查找表；`core` 不依赖 `registry`、`access` 承担依赖的表述与包结构一致。
+
+审核提出并已修订的 P2：
+
+- 语言事实段落：`--deny-warn` 的 `missing_priv` 断言经审核者 5 种形态未复现。协调者复验后确认可复现（类型未出现在本包公开签名时触发 `E0004`），保留该断言并补全错误码；同时补记 `E4015`（点调用形式被拒）、`Array::copy()` 是实测有效的顶层隔离手段、opaque 的两种机制（非 `pub` 类型或 `priv` 字段）。
+- 实现约束：受控上下文类型的每个私有字段 MUST 在定义包内有读取点，否则 `--deny-warn` 下的 `unused_field` 拒绝编译。已写入契约。
+- `limits` 上界来源：改为以第 10 节已冻结的“已完成 Value 固定兜底限额”为唯一上界，不再指向第 5 节仍属“建议”的默认值。
+- 会话预算失败路径：补充“路径指向触达限额的节点、根触达时为空；实现 MUST NOT 依赖错误路径区分会话预算与工厂固定限额；测试须分别观察两类先触达”。
+
+同时采纳的 P3：walker 自身预算超限返回 `LimitExceeded` 并与消费者回调错误在返回类型上可区分；证据清单补私有哨兵完整输出扫描、`ProjectionUnavailable`/`UnsupportedType` 黑盒 fixture、通用 inspector 报告字段路径与 `TypeRef`；compile-fail 改为可执行的三类拒绝（`E4014` 两次、`E4036`/`E4033`）并保留 `E4028`、`E4091`；类型名标注为“非冻结标识符”。
+
+审核实测要点（锁定工具链）：泛型 adapter + 受控上下文三后端 exit 0；struct/数组别名与 `ArrayView`/`ReadOnlyArray` 不冻结均成立；walker 回调 `Err` 立即终止且预算独立；`Adapter[T]` 参数类型不匹配与同形不同名混用均 `E4014`；外部包结构体字面量伪造 `Adapter[T]` 报 `E4036`/`E4033`；外部包访问 `priv` 字段报 `E4091`。审核另指出：独立公共消费者要能“手写 adapter”，实现批次 MUST 明确 `Adapter[T]` 的对外构造入口（公开工厂或公开字段）。
+
+本批准仅允许按该章节实施 M3-SNAPSHOT 的实现与验收；章节状态仍为“候选”，具体语法、模块路径与函数名由实现批次提交契约修订。生成器（M4）、写入与调用（M6）不在本批准范围。

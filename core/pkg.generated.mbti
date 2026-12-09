@@ -129,18 +129,37 @@ pub impl Eq for TypeRef
 pub impl Hash for TypeRef
 
 type Value
+pub fn Value::array(TypeRef, Array[Self]) -> Result[Self, ReflectError]
 pub fn Value::as_bool(Self) -> Result[Bool, ReflectError]
 pub fn Value::as_double(Self) -> Result[Double, ReflectError]
 pub fn Value::as_int(Self) -> Result[Int32, ReflectError]
 pub fn Value::as_int64(Self) -> Result[Int64, ReflectError]
+pub fn Value::as_option(Self) -> Result[Self?, ReflectError]
+pub fn Value::as_result(Self) -> Result[Result[Self, Self], ReflectError]
 pub fn Value::as_string(Self) -> Result[String, ReflectError]
 pub fn Value::as_unit(Self) -> Result[Unit, ReflectError]
 pub fn Value::bool(Bool) -> Self
+pub fn Value::case_id(Self) -> Result[Int32, ReflectError]
+pub fn Value::depth(Self) -> Int32
 pub fn Value::double(Double) -> Self
+pub fn Value::enum_named(TypeDesc, Int32, Array[(Int32, Self)]) -> Result[Self, ReflectError]
+pub fn Value::enum_tuple(TypeDesc, Int32, Array[Self]) -> Result[Self, ReflectError]
+pub fn Value::enum_unit(TypeDesc, Int32) -> Result[Self, ReflectError]
+pub fn Value::err(TypeRef, Self) -> Result[Self, ReflectError]
+pub fn Value::fields(Self) -> Result[Array[(Int32, Self)], ReflectError]
+pub fn Value::get_case(Self, Int32) -> Result[Self, ReflectError]
+pub fn Value::get_field(Self, Int32) -> Result[Self, ReflectError]
+pub fn Value::get_index(Self, Int32) -> Result[Self, ReflectError]
 pub fn Value::int(Int32) -> Self
 pub fn Value::int64(Int64) -> Self
+pub fn Value::items(Self) -> Result[Array[Self], ReflectError]
 pub fn Value::kind(Self) -> TypeKind
+pub fn Value::node_count(Self) -> Int32
+pub fn Value::none(TypeRef) -> Result[Self, ReflectError]
+pub fn Value::ok(TypeRef, Self) -> Result[Self, ReflectError]
+pub fn Value::some(TypeRef, Self) -> Result[Self, ReflectError]
 pub fn Value::string(String) -> Result[Self, ReflectError]
+pub fn Value::structure(TypeDesc, Array[(Int32, Self)]) -> Result[Self, ReflectError]
 pub fn Value::type_ref(Self) -> TypeRef
 pub fn Value::unit() -> Self
 

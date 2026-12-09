@@ -1,0 +1,37 @@
+[
+  {
+    "id": "opaque-composite-payload",
+    "source": "spec/fixtures/m3-value-composite/opaque-composite-payload.mbt.txt",
+    "diagnostic": "Error: \\[4028\\][\\s\\S]*core\\.Value, which is a abstract type and not a struct"
+  },
+  {
+    "id": "opaque-composite-counters",
+    "source": "spec/fixtures/m3-value-composite/opaque-composite-counters.mbt.txt",
+    "diagnostic": "Error: \\[4028\\][\\s\\S]*node_count_value[\\s\\S]*Error: \\[4028\\][\\s\\S]*depth_value"
+  },
+  {
+    "id": "opaque-composite-struct-literal",
+    "source": "spec/fixtures/m3-value-composite/opaque-composite-struct-literal.mbt.txt",
+    "diagnostic": "Error: \\[4033\\][\\s\\S]*There is no record definition with the fields[\\s\\S]*Error: \\[4024\\][\\s\\S]*The type/trait @core\\.ValuePayload is not found"
+  },
+  {
+    "id": "opaque-composite-payload-match",
+    "source": "spec/fixtures/m3-value-composite/opaque-composite-payload-match.mbt.txt",
+    "diagnostic": "Error: \\[4028\\][\\s\\S]*core\\.Value, which is a abstract type and not a struct[\\s\\S]*Error: \\[4024\\][\\s\\S]*The type/trait @core\\.ValuePayload is not found"
+  },
+  {
+    "id": "opaque-payload-type",
+    "source": "spec/fixtures/m3-value-composite/opaque-payload-type.mbt.txt",
+    "diagnostic": "Error: \\[4032\\][\\s\\S]*The type @core\\.ValuePayload is undefined[\\s\\S]*Error: \\[4024\\][\\s\\S]*The type/trait @core\\.ValuePayload is not found"
+  },
+  {
+    "id": "opaque-enum-value-payload",
+    "source": "spec/fixtures/m3-value-composite/opaque-enum-value-payload.mbt.txt",
+    "diagnostic": "Error: \\[4032\\][\\s\\S]*The type @core\\.EnumValuePayload is undefined[\\s\\S]*Error: \\[4024\\][\\s\\S]*The type/trait @core\\.EnumValuePayload is not found"
+  },
+  {
+    "id": "opaque-scalar-payload",
+    "source": "spec/fixtures/m3-value-composite/opaque-scalar-payload.mbt.txt",
+    "diagnostic": "Error: \\[4032\\][\\s\\S]*The type @core\\.ScalarPayload is undefined[\\s\\S]*Error: \\[4024\\][\\s\\S]*The type/trait @core\\.ScalarPayload is not found"
+  }
+]

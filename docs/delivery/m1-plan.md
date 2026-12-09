@@ -51,3 +51,36 @@ QA agent 唯一写 `spec/fixtures/m2-registry/` 及 `docs/delivery/registry-hand
 ## M1-VAL-COMPOSITE
 
 契约输入：spec末尾“复合Value受控构造与查询”，独审后实施；依赖bfdcbc9。需求RF-VAL/VIS/ERR/SAFE/BE/AGENT各01。runtime（inspector agent）唯一写core/value.mbt、core/value_composite.mbt、core/value_composite_wbtest.mbt、moon info生成core/pkg.generated.mbti；不得改身份/描述符/registry/旧白盒断言。QA唯一写conformance/value_composite_test.mbt、spec/fixtures/m3-value-composite/、scripts/verify_value_composite.py；不得改实现和旧测试预期。协调者写规范、任务单、README及审查记录。review只读先审契约再审代码/公共消费者/最终证据。验证复用锁定CLI验收器并包含全部既有负例：fmt/info、wasm-gc/js/native check/debug+release test/release build；必须覆盖契约全部构造/查询、错误优先级/路径、二维输入出口隔离及默认精确边界。记录真实数量/退出码/hash，交接spec/fixtures/m3-value-composite/handoff.md。snapshot前置预算/registry最终验证和typed Adapter另批实现，不计本批完成。
+
+## 2026-12-09 上游同步与复合 Value 实施
+
+基线已从 c26d4a2 快进到上游 41f9f3c（11 个提交）。Git HTTPS 连接超时后，经 GitHub API 获取缺失对象，逐 blob/tree/commit 按 Git 对象格式校验 SHA-1，验证完整连接与祖先关系后快进；未改写上游历史。工作区同步前无未提交改动。
+
+本轮延续 M1-VAL-COMPOSITE 的原所有权：协调者维护规范/任务单/工具链与 README；runtime 唯一写 core/value.mbt、core/value_composite.mbt、core/value_composite_wbtest.mbt 及 moon info 的 core/pkg.generated.mbti；QA 唯一写 conformance/value_composite_test.mbt、scripts/verify_value_composite.py、spec/fixtures/m3-value-composite/；review 只读独立审核契约、实现、API 和最终机器证据。禁止覆盖他人文件或修改旧测试预期。输入仍是上游已批准的复合 Value 契约，加本轮独立批准的 TypeMismatch 文本勘误。
+
+验证入口 `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_value_composite.py`：fmt/info、wasm-gc/js/native 各 check/debug test/release test/release build、全部既有隔离负例，交接 evidence/report.json 和 fixture handoff 中记录退出码/数量/摘要。Adapter、snapshot、walker、生成器等后续门保持未完成；本批不代替完整 M1/M2/M3/M5 验收。
+
+## M3-SNAPSHOT：typed Adapter 与只读快照
+
+契约输入：`spec/contract.md`“typed Adapter 与只读快照（M3-SNAPSHOT，候选）”，已经独立 contract_review 审核（APPROVE WITH FOLLOW-UPS，4 处 P2 与若干 P3 已修订入契约，见 `docs/delivery/m1-review.md`）。需求 RF-VAL-01、RF-VIS-01、RF-ERR-01、RF-SAFE-01、RF-BE-01、RF-AGENT-01。依赖本轮已验收的复合 Value 批次（`core/value.mbt`、`core/value_composite.mbt`）与已冻结 `registry` API。
+
+所有权：
+
+- 协调者唯一写 `spec/contract.md`、`docs/delivery/`、`README.md`、根清单；实现批次的语法/模块路径/函数名修订由协调者集成后再送独立审查。
+- adapter/runtime agent 唯一写新 `access/` 包（`moon.pkg`、实现、`access_wbtest.mbt`、经 `moon info` 生成的 `access/pkg.generated.mbti`）；不得改 `core/`、`registry/`、`conformance/`、`scripts/`、既有 fixture。`core` 继续不依赖 `registry`；`access` 依赖 `core` 与 `registry`。
+- QA agent 唯一写 `conformance/` 下的新消费者测试（如 `conformance/snapshot_test.mbt`）、`conformance/moon.pkg`（仅在需要新增 import 时）、`spec/fixtures/m3-snapshot/`、`scripts/verify_snapshot.py`；不得改实现、契约与旧预期。
+- review agent 只读：先审契约修订，再审实现、公共消费者与最终证据。
+
+实现要点（必须与契约逐条对应）：
+
+- `Adapter[T]` 保留 `T`，对外必须有明确构造入口（公开工厂或公开字段），使独立公共消费者能手写 adapter；不得提供任意 cast 入口。
+- 快照入口返回 `Result[Value, ReflectError]`；`limits` 只能收紧，上界为已冻结兜底限额（深度 64／节点 100000／单节点子项 10000／字符串 1048576 字节）。
+- 预算上下文为 opaque 类型加受控方法；每个私有字段在定义包内必须有读取点（`--deny-warn` 约束）。
+- 递归前/分配前检查预算；失败不返回部分快照；循环源值以 `LimitExceeded` 终止；会话预算失败路径指向触达节点。
+- 只投影 opt-in 公开成员；未公开分支返回 `ProjectionUnavailable`，路径停在最近公开父节点且不含隐藏名称/ID。
+- 返回前逐节点对冻结 `registry` 验证结构一致性。
+- 通用 walker 只访问 `Value`，使用独立预算域，支持回调错误提前停止；新增类型无需改 walker。
+
+验证入口（待实现后由 QA 建立并固定）：`MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_snapshot.py`，复用锁定 CLI 验收器：fmt/info、wasm-gc/js/native 各 check/debug test/release test/release build、全部既有隔离负例与本批新增负例。交接写 `spec/fixtures/m3-snapshot/handoff.md`，记录退出码、实际测试数、摘要与 NOT RUN 项。
+
+本批不包含 schema 生成器（M4）、原对象写入与动态调用（M6）；完整 M1/M2/M3/M5 验收仍不因此通过。

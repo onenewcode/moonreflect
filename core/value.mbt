@@ -10,33 +10,70 @@ priv enum ScalarPayload {
 }
 
 ///|
+
+///|
+/// The enum payload shape is kept private so callers can only create it through
+/// the descriptor-checked constructors below.
+priv enum EnumValuePayload {
+  EnumUnit
+  EnumTuple(Array[Value])
+  EnumNamed(Array[(Int32, Value)])
+}
+
+///|
+priv enum ValuePayload {
+  Scalar(ScalarPayload)
+  Structure(Array[(Int32, Value)])
+  Enumeration(Int32, EnumValuePayload)
+  ArrayItems(Array[Value])
+  OptionNone
+  OptionSome(Value)
+  ResultOk(Value)
+  ResultErr(Value)
+}
+
+///|
 struct Value {
-  payload : ScalarPayload
+  type_ref_value : TypeRef
+  payload : ValuePayload
+  node_count_value : Int32
+  depth_value : Int32
+}
+
+///|
+fn scalar_value(tag : BuiltinTag, payload : ScalarPayload) -> Value {
+  let type_ref = TypeRef::builtin(tag, []).unwrap()
+  {
+    type_ref_value: type_ref,
+    payload: Scalar(payload),
+    node_count_value: 1,
+    depth_value: 0,
+  }
 }
 
 ///|
 pub fn Value::unit() -> Value {
-  { payload: ScalarUnit, }
+  scalar_value(Unit, ScalarUnit)
 }
 
 ///|
 pub fn Value::bool(value : Bool) -> Value {
-  { payload: ScalarBool(value), }
+  scalar_value(Bool, ScalarBool(value))
 }
 
 ///|
 pub fn Value::int(value : Int32) -> Value {
-  { payload: ScalarInt(value), }
+  scalar_value(Int, ScalarInt(value))
 }
 
 ///|
 pub fn Value::int64(value : Int64) -> Value {
-  { payload: ScalarInt64(value), }
+  scalar_value(Int64, ScalarInt64(value))
 }
 
 ///|
 pub fn Value::double(value : Double) -> Value {
-  { payload: ScalarDouble(value), }
+  scalar_value(Double, ScalarDouble(value))
 }
 
 ///|
@@ -60,72 +97,82 @@ pub fn Value::string(value : String) -> Result[Value, ReflectError] {
     }
     remaining = remaining - width
   }
-  Ok({ payload: ScalarString(value), })
+  let type_ref = TypeRef::builtin(String, []).unwrap()
+  Ok({
+    type_ref_value: type_ref,
+    payload: Scalar(ScalarString(value)),
+    node_count_value: 1,
+    depth_value: 0,
+  })
 }
 
 ///|
 pub fn Value::type_ref(self : Value) -> TypeRef {
-  let tag = match self.payload {
-    ScalarUnit => BuiltinTag::Unit
-    ScalarBool(_) => BuiltinTag::Bool
-    ScalarInt(_) => BuiltinTag::Int
-    ScalarInt64(_) => BuiltinTag::Int64
-    ScalarDouble(_) => BuiltinTag::Double
-    ScalarString(_) => BuiltinTag::String
-  }
-  // These fixed tags always have arity zero; no caller-supplied identity.
-  TypeRef::builtin(tag, []).unwrap()
+  self.type_ref_value
 }
 
 ///|
-pub fn Value::kind(_self : Value) -> TypeKind {
-  TypeKind::Scalar
+pub fn Value::kind(self : Value) -> TypeKind {
+  match self.payload {
+    Scalar(_) => Scalar
+    Structure(_) => Struct
+    Enumeration(_, _) => Enum
+    ArrayItems(_) => Array
+    OptionNone | OptionSome(_) => Option
+    ResultOk(_) | ResultErr(_) => Result
+  }
 }
 
 ///|
 pub fn Value::as_unit(self : Value) -> Result[Unit, ReflectError] {
   match self.payload {
-    ScalarUnit => Ok(())
-    _ => Err(ReflectError::new(TypeMismatch, []))
+    Scalar(ScalarUnit) => Ok(())
+    Scalar(_) => Err(ReflectError::new(TypeMismatch, []))
+    _ => Err(ReflectError::new(KindMismatch, []))
   }
 }
 
 ///|
 pub fn Value::as_bool(self : Value) -> Result[Bool, ReflectError] {
   match self.payload {
-    ScalarBool(value) => Ok(value)
-    _ => Err(ReflectError::new(TypeMismatch, []))
+    Scalar(ScalarBool(value)) => Ok(value)
+    Scalar(_) => Err(ReflectError::new(TypeMismatch, []))
+    _ => Err(ReflectError::new(KindMismatch, []))
   }
 }
 
 ///|
 pub fn Value::as_int(self : Value) -> Result[Int32, ReflectError] {
   match self.payload {
-    ScalarInt(value) => Ok(value)
-    _ => Err(ReflectError::new(TypeMismatch, []))
+    Scalar(ScalarInt(value)) => Ok(value)
+    Scalar(_) => Err(ReflectError::new(TypeMismatch, []))
+    _ => Err(ReflectError::new(KindMismatch, []))
   }
 }
 
 ///|
 pub fn Value::as_int64(self : Value) -> Result[Int64, ReflectError] {
   match self.payload {
-    ScalarInt64(value) => Ok(value)
-    _ => Err(ReflectError::new(TypeMismatch, []))
+    Scalar(ScalarInt64(value)) => Ok(value)
+    Scalar(_) => Err(ReflectError::new(TypeMismatch, []))
+    _ => Err(ReflectError::new(KindMismatch, []))
   }
 }
 
 ///|
 pub fn Value::as_double(self : Value) -> Result[Double, ReflectError] {
   match self.payload {
-    ScalarDouble(value) => Ok(value)
-    _ => Err(ReflectError::new(TypeMismatch, []))
+    Scalar(ScalarDouble(value)) => Ok(value)
+    Scalar(_) => Err(ReflectError::new(TypeMismatch, []))
+    _ => Err(ReflectError::new(KindMismatch, []))
   }
 }
 
 ///|
 pub fn Value::as_string(self : Value) -> Result[String, ReflectError] {
   match self.payload {
-    ScalarString(value) => Ok(value)
-    _ => Err(ReflectError::new(TypeMismatch, []))
+    Scalar(ScalarString(value)) => Ok(value)
+    Scalar(_) => Err(ReflectError::new(TypeMismatch, []))
+    _ => Err(ReflectError::new(KindMismatch, []))
   }
 }
