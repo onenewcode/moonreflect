@@ -142,10 +142,19 @@ pub fn SnapshotContext::take_node(
   self : SnapshotContext,
   path : Array[@core.PathSegment],
 ) -> Result[Unit, @core.ReflectError] {
-  if self.nodes_used >= self.limits.nodes {
+  self.take_nodes(1, path)
+}
+
+///|
+fn SnapshotContext::take_nodes(
+  self : SnapshotContext,
+  count : Int32,
+  path : Array[@core.PathSegment],
+) -> Result[Unit, @core.ReflectError] {
+  if count > self.limits.nodes - self.nodes_used {
     return Err(limit_error(@core.LimitExceeded, path))
   }
-  self.nodes_used = self.nodes_used + 1
+  self.nodes_used = self.nodes_used + count
   Ok(())
 }
 

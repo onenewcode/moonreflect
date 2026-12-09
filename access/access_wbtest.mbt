@@ -99,3 +99,27 @@ test "walker limits default and budget errors are distinguishable" {
     _ => abort("visitor errors must stay distinguishable")
   }
 }
+
+///|
+test "shared node reservations are idempotent and bounded by the session" {
+  let limits = SnapshotLimits::new(64, 3, 10000, 1048576).unwrap()
+  let root = snapshot_session(limits, [])
+  let first = root.descend(@core.PathSegment::Index(0)).unwrap()
+  assert_eq(root.context.nodes_used(), 2)
+  ignore(first.int(1).unwrap())
+  ignore(root.index(0).int(1).unwrap())
+  assert_eq(root.context.nodes_used(), 2)
+  let second = root.index(1)
+  ignore(second.int(2).unwrap())
+  assert_eq(root.context.nodes_used(), 3)
+  let before = root.context.nodes_used()
+  match root.descend(@core.PathSegment::Index(2)) {
+    Err(error) => {
+      assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
+      assert_eq(error.path(), [@core.PathSegment::Index(2)])
+    }
+    Ok(_) => abort("node reservation must reject before descent")
+  }
+  assert_eq(root.context.nodes_used(), before)
+  assert_eq(root.positions.length(), 4)
+}

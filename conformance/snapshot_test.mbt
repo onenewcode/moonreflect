@@ -192,6 +192,10 @@ fn encode_user(
     Ok(value) => value
     Err(error) => return Err(error)
   }
+  match ctx.field(3).check_children(user.tags.length()) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
   let tags : Array[@core.Value] = []
   for i, tag in user.tags {
     let encoded = match ctx.field(3).index(i).string(tag) {
@@ -243,8 +247,16 @@ fn encode_user(
       }
     }
   }
+  match ctx.field(6).check_children(user.matrix.length()) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
   let rows : Array[@core.Value] = []
   for i, row in user.matrix {
+    match ctx.field(6).index(i).check_children(row.length()) {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
     let cells : Array[@core.Value] = []
     for j, cell in row {
       let encoded = match ctx.field(6).index(i).index(j).int(cell) {
@@ -296,6 +308,10 @@ fn encode_tree(
       let array_ctx = match ctx.case(2).descend(@core.PathSegment::Index(0)) {
         Ok(value) => value
         Err(error) => return Err(error)
+      }
+      match array_ctx.check_children(children.length()) {
+        Err(error) => return Err(error)
+        Ok(_) => ()
       }
       let items : Array[@core.Value] = []
       for i, child in children {
@@ -378,6 +394,10 @@ fn encode_string_array(
   ctx : @access.SnapshotSession,
   type_ref : @core.TypeRef,
 ) -> Result[@core.Value, @core.ReflectError] {
+  match ctx.check_children(values.length()) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
   let items : Array[@core.Value] = []
   for i, text in values {
     let child = match ctx.index(i).string(text) {
@@ -794,6 +814,82 @@ test "RF-VAL-01 shared subtrees are counted at every occurrence" {
 }
 
 ///|
+test "RF-VAL-01 collection budget rejects before adapter iteration" {
+  let schema = snapshot_schema()
+  let calls = [0]
+  let adapter = @access.Adapter::new(schema.tags_ref, fn(
+    values : Array[String],
+    ctx : @access.SnapshotSession,
+  ) {
+    match ctx.check_children(values.length()) {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
+    let items : Array[@core.Value] = []
+    for i, text in values {
+      calls[0] = calls[0] + 1
+      let child = match ctx.index(i).string(text) {
+        Ok(value) => value
+        Err(error) => return Err(error)
+      }
+      items.push(child)
+    }
+    ctx.array(schema.tags_ref, items)
+  })
+  let limits = expect_ok(
+    @access.SnapshotLimits::new(64, 100000, 10000, 1048576),
+  )
+  let large = Array::make(10001, "x")
+  match @access.snapshot(adapter, large, schema.registry, limits) {
+    Err(error) => {
+      assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
+      assert_eq(error.path(), [])
+    }
+    Ok(_) => abort("collection budget must reject before iteration")
+  }
+  assert_eq(calls[0], 0)
+}
+
+///|
+test "RF-VAL-01 node budget rejects before large child construction" {
+  let schema = snapshot_schema()
+  let constructed = [0]
+  let adapter = @access.Adapter::new(schema.tags_ref, fn(
+    values : Array[String],
+    ctx : @access.SnapshotSession,
+  ) {
+    match ctx.check_children(values.length()) {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
+    let items : Array[@core.Value] = []
+    for i, text in values {
+      let child_ctx = match ctx.descend(@core.PathSegment::Index(i)) {
+        Err(error) => return Err(error)
+        Ok(value) => value
+      }
+      let child = match child_ctx.string(text) {
+        Err(error) => return Err(error)
+        Ok(value) => value
+      }
+      constructed[0] = constructed[0] + 1
+      items.push(child)
+    }
+    ctx.array(schema.tags_ref, items)
+  })
+  let limits = expect_ok(@access.SnapshotLimits::new(64, 1, 10000, 1048576))
+  match
+    @access.snapshot(adapter, Array::make(1000, "x"), schema.registry, limits) {
+    Err(error) => {
+      assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
+      assert_eq(error.path(), [@core.PathSegment::Index(0)])
+    }
+    Ok(_) => abort("node budget must reject before child construction")
+  }
+  assert_eq(constructed[0], 0)
+}
+
+///|
 test "RF-VIS-01 hidden projection and unsupported type keep bounded paths" {
   let int_ref = snapshot_int_ref()
   let hidden_ref = snapshot_named("Hidden", [])
@@ -1085,4 +1181,175 @@ test "RF-VAL-01 walker stops on visitor errors and keeps its own budget" {
     }
     _ => abort("walker must report its own depth budget")
   }
+}
+
+///|
+test "RF-VAL-01 zero nodes reject the root before calling the adapter" {
+  let schema = snapshot_schema()
+  let calls = [0]
+  let adapter = @access.Adapter::new(snapshot_int_ref(), fn(
+    number : Int32,
+    ctx : @access.SnapshotSession,
+  ) {
+    calls[0] = calls[0] + 1
+    ctx.int(number)
+  })
+  let zero = expect_ok(@access.SnapshotLimits::new(64, 0, 10000, 1048576))
+  assert_true(
+    snapshot_error(
+      @access.snapshot(adapter, 7, schema.registry, zero),
+      @core.ErrorCode::LimitExceeded,
+      [],
+    ),
+  )
+  assert_eq(calls[0], 0)
+  let one = expect_ok(@access.SnapshotLimits::new(64, 1, 10000, 1048576))
+  let scalar = expect_ok(@access.snapshot(adapter, 7, schema.registry, one))
+  assert_eq(scalar.node_count(), 1)
+  assert_eq(scalar.as_int(), Ok(7))
+  assert_eq(calls[0], 1)
+}
+
+///|
+test "RF-VAL-01 nested session nodes have exact shared accounting" {
+  let schema = snapshot_schema()
+  let constructed = [0]
+  let adapter = @access.Adapter::new(schema.matrix_ref, fn(
+    rows : Array[Array[Int32]],
+    ctx : @access.SnapshotSession,
+  ) {
+    match ctx.check_children(rows.length()) {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
+    let items : Array[@core.Value] = []
+    for i, row in rows {
+      let row_ctx = match ctx.descend(@core.PathSegment::Index(i)) {
+        Err(error) => return Err(error)
+        Ok(value) => value
+      }
+      match row_ctx.check_children(row.length()) {
+        Err(error) => return Err(error)
+        Ok(_) => ()
+      }
+      let cells : Array[@core.Value] = []
+      for j, cell in row {
+        let cell_ctx = match row_ctx.descend(@core.PathSegment::Index(j)) {
+          Err(error) => return Err(error)
+          Ok(value) => value
+        }
+        let encoded = match cell_ctx.int(cell) {
+          Err(error) => return Err(error)
+          Ok(value) => value
+        }
+        constructed[0] = constructed[0] + 1
+        cells.push(encoded)
+      }
+      let encoded = match row_ctx.array(schema.inner_ref, cells) {
+        Err(error) => return Err(error)
+        Ok(value) => value
+      }
+      items.push(encoded)
+    }
+    ctx.array(schema.matrix_ref, items)
+  })
+  let exact = expect_ok(@access.SnapshotLimits::new(64, 6, 10000, 1048576))
+  let value = expect_ok(
+    @access.snapshot(adapter, [[1, 2], [3]], schema.registry, exact),
+  )
+  assert_eq(value.node_count(), 6)
+  assert_eq(constructed[0], 3)
+  constructed[0] = 0
+  let exceeded = expect_ok(@access.SnapshotLimits::new(64, 5, 10000, 1048576))
+  assert_true(
+    snapshot_error(
+      @access.snapshot(adapter, [[1, 2], [3]], schema.registry, exceeded),
+      @core.ErrorCode::LimitExceeded,
+      [@core.PathSegment::Index(1), @core.PathSegment::Index(0)],
+    ),
+  )
+  assert_eq(constructed[0], 2)
+}
+
+///|
+test "RF-VAL-01 constructed and prebuilt shared subtrees pay each occurrence" {
+  let schema = snapshot_schema()
+  let prebuilt = expect_ok(
+    @core.Value::array(schema.inner_ref, [
+      @core.Value::int(1),
+      @core.Value::int(2),
+    ]),
+  )
+  let from_prebuilt = @access.Adapter::new(schema.matrix_ref, fn(
+    _ : Unit,
+    ctx : @access.SnapshotSession,
+  ) {
+    ctx.array(schema.matrix_ref, [prebuilt, prebuilt])
+  })
+  let from_session = @access.Adapter::new(schema.matrix_ref, fn(
+    _ : Unit,
+    ctx : @access.SnapshotSession,
+  ) {
+    let row_ctx = match ctx.descend(@core.PathSegment::Index(0)) {
+      Err(error) => return Err(error)
+      Ok(value) => value
+    }
+    let first = match row_ctx.index(0).int(1) {
+      Err(error) => return Err(error)
+      Ok(value) => value
+    }
+    let second = match row_ctx.index(1).int(2) {
+      Err(error) => return Err(error)
+      Ok(value) => value
+    }
+    let row = match row_ctx.array(schema.inner_ref, [first, second]) {
+      Err(error) => return Err(error)
+      Ok(value) => value
+    }
+    ctx.array(schema.matrix_ref, [row, row])
+  })
+  for adapter in [from_prebuilt, from_session] {
+    let exact = expect_ok(@access.SnapshotLimits::new(64, 7, 10000, 1048576))
+    let value = expect_ok(@access.snapshot(adapter, (), schema.registry, exact))
+    assert_eq(value.node_count(), 7)
+    let exceeded = expect_ok(@access.SnapshotLimits::new(64, 6, 10000, 1048576))
+    assert_true(
+      snapshot_error(
+        @access.snapshot(adapter, (), schema.registry, exceeded),
+        @core.ErrorCode::LimitExceeded,
+        [@core.PathSegment::Index(1)],
+      ),
+    )
+  }
+}
+
+///|
+test "RF-VAL-01 enum case paths never charge an extra Value node" {
+  let schema = snapshot_schema()
+  let adapter = @access.Adapter::new(schema.tree_ref, fn(
+    number : Int32,
+    ctx : @access.SnapshotSession,
+  ) {
+    let child_ctx = match ctx.case(1).descend(@core.PathSegment::Index(0)) {
+      Err(error) => return Err(error)
+      Ok(value) => value
+    }
+    let child = match child_ctx.int(number) {
+      Err(error) => return Err(error)
+      Ok(value) => value
+    }
+    ctx.enum_tuple(schema.tree_desc, 1, [child])
+  })
+  let exact = expect_ok(@access.SnapshotLimits::new(64, 2, 10000, 1048576))
+  let value = expect_ok(@access.snapshot(adapter, 7, schema.registry, exact))
+  assert_eq(value.node_count(), 2)
+  assert_eq(value.depth(), 1)
+  let exceeded = expect_ok(@access.SnapshotLimits::new(64, 1, 10000, 1048576))
+  assert_true(
+    snapshot_error(
+      @access.snapshot(adapter, 7, schema.registry, exceeded),
+      @core.ErrorCode::LimitExceeded,
+      [@core.PathSegment::Case(1), @core.PathSegment::Index(0)],
+    ),
+  )
 }

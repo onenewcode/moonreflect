@@ -61,6 +61,7 @@ pub struct SnapshotSession {
 pub fn SnapshotSession::array(Self, @core.TypeRef, Array[@core.Value]) -> Result[@core.Value, @core.ReflectError]
 pub fn SnapshotSession::bool(Self, Bool) -> Result[@core.Value, @core.ReflectError]
 pub fn SnapshotSession::case(Self, Int32) -> Self
+pub fn SnapshotSession::check_children(Self, Int32) -> Result[Unit, @core.ReflectError]
 pub fn SnapshotSession::child(Self, @core.PathSegment) -> Self
 pub fn SnapshotSession::depth(Self) -> Int32
 pub fn SnapshotSession::descend(Self, @core.PathSegment) -> Result[Self, @core.ReflectError]
