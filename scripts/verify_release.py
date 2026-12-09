@@ -188,6 +188,15 @@ def main(argv: list[str] | None = None) -> int:
             },
         }
 
+    bench_path = ROOT / "_build/evidence/bench/report.json"
+    bench_status = "NOT RUN"
+    if bench_path.exists():
+        try:
+            bench = json.loads(bench_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            bench = {}
+        if bench.get("status") == "PASS":
+            bench_status = "PASS"
     checklist = [
         ("M1 public API baseline", "PASS" if snapshot.get("api_baseline_status") == "PASS" else "NOT RUN"),
         ("RF-META-01 / RF-ID-01", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
@@ -202,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
         ("Non-serialization walker consumer", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
         ("Clean-directory reproduction", "NOT RUN"),
         ("API/schema/generator review", "NOT RUN"),
-        ("Performance/resource baseline", "NOT RUN"),
+        ("Performance/resource baseline", bench_status),
         ("Limits and unsupported scope documented", "PASS"),
         ("M6 write/call extensions", "N/A"),
     ]

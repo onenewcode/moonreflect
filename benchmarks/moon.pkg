@@ -1,0 +1,6 @@
+import {
+  "moonreflect/moonreflect/core",
+  "moonreflect/moonreflect/registry",
+  "moonreflect/moonreflect/access",
+  "moonbitlang/core/bench",
+} for "test"

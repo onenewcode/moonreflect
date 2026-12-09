@@ -83,6 +83,37 @@ def main() -> int:
         ).stdout.strip()
         report["clone_head"] = clone_head
         report["clone_clean_before"] = clone_status == ""
+        bench_completed = subprocess.run(
+            [sys.executable, "scripts/verify_bench.py"],
+            cwd=clone,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        (EVIDENCE / "bench.log").write_text(
+            bench_completed.stdout,
+            encoding="utf-8",
+        )
+        bench_report_path = clone / "_build/evidence/bench/report.json"
+        bench_ok = False
+        if bench_report_path.exists():
+            bench_report = json.loads(bench_report_path.read_text(encoding="utf-8"))
+            bench_ok = bench_report.get("status") == "PASS"
+            report["bench"] = {
+                "status": bench_report.get("status"),
+                "report_sha256": sha256(bench_report_path),
+                "backends": [
+                    {
+                        "backend": item.get("backend"),
+                        "status": item.get("status"),
+                        "executed_tests": item.get("executed_tests"),
+                    }
+                    for item in bench_report.get("moon_bench", [])
+                ],
+            }
+        else:
+            report["bench"] = {"status": "FAIL", "error": "bench report missing"}
         completed = subprocess.run(
             [sys.executable, "scripts/verify_release.py"],
             cwd=clone,
@@ -118,6 +149,7 @@ def main() -> int:
             completed.returncode == 0
             and clone_head == source_revision
             and clone_status == ""
+            and bench_ok
             and clone_report.get("status") == "PASS"
             and all(item["status"] == "PASS" for item in suites)
         )
