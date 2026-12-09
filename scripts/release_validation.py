@@ -1,0 +1,293 @@
+"""Validate saved execution reports and independent M5 review receipts."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+
+from release_evidence import revision_digest
+
+BACKENDS = ("wasm-gc", "js", "native")
+SUITES = ("snapshot", "schema", "generator")
+MODES = ("check", "test-debug", "test-release", "build-release")
+FIXTURES = (
+    "m1-identity", "m2-metadata", "m2-registry", "m3-value",
+    "m3-value-composite", "m3-snapshot",
+)
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def load_report(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def positive(value: object) -> bool:
+    return type(value) is int and value > 0
+
+
+@lru_cache(maxsize=None)
+def committed_digest(root: Path, revision: str) -> str:
+    try:
+        return revision_digest(root, revision)
+    except (OSError, subprocess.CalledProcessError, UnicodeError):
+        return ""
+
+
+def current(data: dict, root: Path, candidate: str, contract: str) -> bool:
+    revision = data.get("source_revision")
+    return (
+        isinstance(revision, str)
+        and re.fullmatch(r"[0-9a-f]{40}", revision) is not None
+        and data.get("candidate_sha256") == candidate
+        and data.get("contract_revision") == contract
+        and committed_digest(root, revision) == candidate
+    )
+
+
+def indexed(data: dict) -> dict[str, dict]:
+    rows = data.get("results")
+    if not isinstance(rows, list) or not rows:
+        return {}
+    result = {}
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("scenario_id"), str):
+            return {}
+        name = row["scenario_id"]
+        if name in result or row.get("status") != "PASS":
+            return {}
+        code = row.get("exit_code")
+        if code is not None:
+            if row.get("expected_compile_failure"):
+                if type(code) is not int or code == 0:
+                    return {}
+            elif code != row.get("expected_exit_code", 0):
+                return {}
+        result[name] = row
+    return result
+
+
+def matrix_valid(rows: dict[str, dict]) -> bool:
+    for backend in BACKENDS:
+        for mode in MODES:
+            row = rows.get(f"{backend}-{mode}", {})
+            if row.get("status") != "PASS" or row.get("exit_code") != 0:
+                return False
+            if mode.startswith("test-") and not positive(row.get("executed_tests")):
+                return False
+    return True
+
+
+def suite_valid(name: str, data: dict, root: Path, candidate: str, contract: str) -> bool:
+    if data.get("status") != "PASS" or not current(data, root, candidate, contract):
+        return False
+    rows = indexed(data)
+    if not rows:
+        return False
+    if name == "schema":
+        required = {
+            "unit-tests", "validate-minimal", "validate-recursive", "validate-enum",
+            "validate-generic-enum", "reject-invalid-unresolved",
+            "reject-invalid-duplicate-key", "reject-infinite", "emit-ir-first",
+            "emit-ir-second", "deterministic-ir",
+        }
+        return required <= rows.keys() and positive(rows["unit-tests"].get("executed_tests"))
+    if not matrix_valid(rows) or data.get("toolchain_status") != "PASS":
+        return False
+    if name == "generator":
+        required = {
+            "unit-tests", "moon-version", "moonc-version", "moonrun-version",
+            "node-version", "cc-version", "format-generated", "generate-minimal",
+            "generate-enum", "generate-generic-enum", "generate-recursive",
+            "transaction-regenerate", "transaction-preserve-user-file", "check-clean",
+            "check-drift-content", "check-drift-missing", "check-unowned-extra",
+            "deterministic-first", "deterministic-second", "deterministic-generation",
+        }
+        return required <= rows.keys() and positive(rows["unit-tests"].get("executed_tests"))
+    if name != "snapshot" or data.get("api_baseline_status") != "PASS":
+        return False
+    if not {"format", "public-api", "moon-version", "moonc-version"} <= rows.keys():
+        return False
+    for backend in BACKENDS:
+        for fixture in FIXTURES:
+            path = root / "spec/fixtures" / fixture / "compile-fail.json"
+            try:
+                manifest = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError, UnicodeError):
+                return False
+            if not isinstance(manifest, list) or not manifest:
+                return False
+            for item in manifest:
+                if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+                    return False
+                row = rows.get(f"{backend}-{fixture}-{item['id']}", {})
+                if (
+                    row.get("status") != "PASS"
+                    or type(row.get("exit_code")) is not int
+                    or row["exit_code"] == 0
+                    or not row.get("expected_compile_failure")
+                ):
+                    return False
+    return True
+
+
+def bench_valid(data: dict, root: Path, candidate: str, contract: str) -> bool:
+    if data.get("status") != "PASS" or not current(data, root, candidate, contract):
+        return False
+    rows = data.get("moon_bench", [])
+    if not isinstance(rows, list) or len(rows) != len(BACKENDS):
+        return False
+    if {row.get("backend") for row in rows if isinstance(row, dict)} != set(BACKENDS):
+        return False
+    for row in rows:
+        if (
+            row.get("status") != "PASS" or row.get("exit_code") != 0
+            or not positive(row.get("executed_tests"))
+            or not isinstance(row.get("benchmarks"), list)
+            or len(row["benchmarks"]) != row["executed_tests"]
+        ):
+            return False
+    timings = data.get("python_timing", {})
+    if not isinstance(timings, dict) or not {"validate-minimal", "generate-minimal"} <= timings.keys():
+        return False
+    return all(
+        isinstance(row, dict) and row.get("status") == "PASS"
+        and row.get("exit_code") == 0 and positive(row.get("runs"))
+        and isinstance(row.get("samples_s"), list)
+        and len(row["samples_s"]) == row["runs"]
+        for row in timings.values()
+    )
+
+
+def external_valid(data: dict, root: Path, candidate: str, contract: str) -> bool:
+    rows = indexed(data)
+    required = {
+        "generate-minimal", "generate-enum", "generate-generic-enum",
+        "generate-recursive", "workspace-init", "workspace-sync", "format-consumer",
+    }
+    return (
+        data.get("status") == "PASS" and current(data, root, candidate, contract)
+        and matrix_valid(rows) and required <= rows.keys()
+    )
+
+
+def resolve_artifact(base: Path, relative: object) -> Path | None:
+    if not isinstance(relative, str) or not relative or Path(relative).is_absolute():
+        return None
+    path = base / relative
+    try:
+        if not path.resolve().is_relative_to(base.resolve()) or path.is_symlink():
+            return None
+    except OSError:
+        return None
+    return path if path.is_file() else None
+
+
+def artifact_report(base: Path, reference: object) -> dict:
+    if not isinstance(reference, dict):
+        return {}
+    path = resolve_artifact(base, reference.get("path"))
+    if path is None or sha256(path) != reference.get("sha256"):
+        return {}
+    return load_report(path)
+
+
+def clean_bundle(root: Path, candidate: str, contract: str) -> tuple[bool, dict, dict[str, dict]]:
+    base = root / "_build/evidence/clean-clone"
+    clean = load_report(base / "report.json")
+    if not (
+        clean.get("status") == "PASS" and current(clean, root, candidate, contract)
+        and clean.get("clone_head") == clean.get("source_revision")
+        and clean.get("clone_clean_before") is True
+        and clean.get("clone_clean_after") is True
+        and clean.get("bench_exit_code") == 0 and clean.get("external_exit_code") == 0
+        and clean.get("release_exit_code") == 0
+    ):
+        return False, clean, {}
+    artifacts = clean.get("artifacts")
+    if not isinstance(artifacts, dict) or not artifacts:
+        return False, clean, {}
+    for relative, digest in artifacts.items():
+        path = resolve_artifact(base, relative)
+        if path is None or sha256(path) != digest:
+            return False, clean, {}
+    release = artifact_report(base, clean.get("release_report"))
+    bench = artifact_report(base, clean.get("bench_report"))
+    external = artifact_report(base, clean.get("external_report"))
+    if not (
+        current(release, root, candidate, contract) and release.get("status") == "PASS"
+        and bench_valid(bench, root, candidate, contract)
+        and external_valid(external, root, candidate, contract)
+    ):
+        return False, clean, {}
+    suites = release.get("suites", [])
+    if not isinstance(suites, list) or len(suites) != len(SUITES):
+        return False, clean, {}
+    reports = {}
+    for summary in suites:
+        if not isinstance(summary, dict):
+            return False, clean, {}
+        name = summary.get("name")
+        if name not in SUITES or name in reports:
+            return False, clean, {}
+        data = artifact_report(base, {
+            "path": f"artifacts/{name}/report.json",
+            "sha256": summary.get("report_sha256"),
+        })
+        if (
+            summary.get("exit_code") != 0 or summary.get("status") != "PASS"
+            or not positive(summary.get("scenarios"))
+            or not suite_valid(name, data, root, candidate, contract)
+        ):
+            return False, clean, {}
+        reports[name] = data
+    reports["bench"] = bench
+    reports["external-module"] = external
+    return len(reports) == 5, clean, reports
+
+
+def review_receipt(path: Path, root: Path, candidate: str, contract: str) -> dict:
+    data = load_report(path)
+    valid = (
+        data.get("format_version") == 1
+        and data.get("scope") in {"implementation", "api-schema-generator"}
+        and data.get("decision") in {"APPROVE", "APPROVE WITH FOLLOW-UPS"}
+        and isinstance(data.get("reviewer"), str) and bool(data["reviewer"].strip())
+        and data.get("independent") is True and data.get("blocking_findings") == []
+        and current(data, root, candidate, contract)
+    )
+    record = data.get("record", {})
+    record_path = resolve_artifact(root, record.get("path")) if isinstance(record, dict) else None
+    if record_path is None or sha256(record_path) != record.get("sha256"):
+        valid = False
+    files = data.get("reviewed_files")
+    if not isinstance(files, dict) or not files:
+        valid = False
+    else:
+        if data.get("scope") == "implementation":
+            required = {"access/access.mbt", "access/limits.mbt", "access/walker.mbt", "core/value.mbt", "registry/registry.mbt"}
+        else:
+            required = {"core/pkg.generated.mbti", "access/pkg.generated.mbti", "registry/pkg.generated.mbti", "tools/moonreflect-gen/codegen.py", "tools/moonreflect-gen/schema_model.py", "spec/schema-format.md"}
+        if not required <= files.keys():
+            valid = False
+        for relative, digest in files.items():
+            reviewed = resolve_artifact(root, relative)
+            if reviewed is None or sha256(reviewed) != digest:
+                valid = False
+    return {
+        "path": str(path.relative_to(root)) if path.is_relative_to(root) else str(path),
+        "sha256": sha256(path) if path.is_file() else None,
+        "scope": data.get("scope"), "reviewer": data.get("reviewer"),
+        "source_revision": data.get("source_revision"),
+        "status": "PASS" if valid else "FAIL",
+    }

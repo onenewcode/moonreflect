@@ -14,6 +14,8 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
+from release_evidence import candidate_digest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "tools/moonreflect-gen/main.py"
@@ -59,6 +61,7 @@ def main() -> int:
             capture_output=True,
         ).stdout.strip(),
         "contract_revision": sha256(ROOT / "spec/contract.md"),
+        "candidate_sha256": candidate_digest(ROOT),
         "results": [],
         "status": "FAIL",
     }

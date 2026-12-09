@@ -98,6 +98,23 @@ class SchemaError(Exception):
         super().__init__(f"{code} at {location}: {message}")
 
 
+def diagnostic_source(path: Path) -> str:
+    """Name an input relative to the invocation directory without host paths."""
+    try:
+        return path.resolve().relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return path.name
+
+
+@dataclass(frozen=True)
+class SourceLocation:
+    source: str
+    path: str
+
+    def error(self, error: SchemaError) -> SchemaError:
+        return SchemaError(error.code, error.path, error.message, source=self.source)
+
+
 @dataclass(frozen=True, order=True)
 class TypeKey:
     namespace: str
@@ -183,12 +200,17 @@ def _reject_constant(value: str) -> None:
 
 
 def _load_json(path: Path) -> Any:
+    source = diagnostic_source(path)
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
-        raise _error("InvalidSchema", "", f"cannot read {path}: {exc}") from exc
+        raise SchemaError(
+            "InvalidSchema", "", f"cannot read input: {exc.strerror}", source=source
+        ) from exc
     except UnicodeDecodeError as exc:
-        raise _error("InvalidSchema", "", f"{path} is not UTF-8: {exc}") from exc
+        raise SchemaError(
+            "InvalidSchema", "", "input is not UTF-8", source=source
+        ) from exc
     try:
         return json.loads(
             text,
@@ -196,11 +218,22 @@ def _load_json(path: Path) -> Any:
             parse_constant=_reject_constant,
         )
     except json.JSONDecodeError as exc:
-        raise _error(
+        raise SchemaError(
             "InvalidSchema",
             "",
-            f"{path}:{exc.lineno}:{exc.colno}: {exc.msg}",
+            f"line {exc.lineno}, column {exc.colno}: {exc.msg}",
+            source=source,
         ) from exc
+    except RecursionError as exc:
+        raise SchemaError(
+            "LimitExceeded", "", "JSON nesting exceeds the parser budget", source=source
+        ) from exc
+    except ValueError as exc:
+        raise SchemaError(
+            "InvalidSchema", "", "invalid JSON number", source=source
+        ) from exc
+    except SchemaError as exc:
+        raise SourceLocation(source, "").error(exc) from exc
 
 
 def _expect_object(
@@ -538,7 +571,7 @@ def _parse_declaration(
 
 def parse_schema_file(path: Path) -> ParsedSchema:
     data = _load_json(path)
-    source = str(path)
+    source = diagnostic_source(path)
 
     def error(code: str, schema_path: str, message: str) -> SchemaError:
         return SchemaError(code, schema_path, message, source=source)
@@ -632,8 +665,8 @@ def _validate_type_expr_refs(
 def _validate_declaration_refs(
     declaration: Declaration,
     declarations: dict[TypeKey, Declaration],
+    base: str,
 ) -> None:
-    base = f"declarations[{declaration.key.namespace}.{declaration.key.name}@{declaration.key.schema_version}]"
     for index, field in enumerate(declaration.fields):
         _validate_type_expr_refs(
             field.type,
@@ -647,14 +680,14 @@ def _validate_declaration_refs(
                 item,
                 declaration.parameters,
                 declarations,
-                f"{base}.cases[{case_index}].items[{index}]",
+                f"{base}.cases[{case_index}].payload.items[{index}]",
             )
         for index, field in enumerate(case.fields):
             _validate_type_expr_refs(
                 field.type,
                 declaration.parameters,
                 declarations,
-                f"{base}.cases[{case_index}].fields[{index}].type",
+                f"{base}.cases[{case_index}].payload.fields[{index}].type",
             )
 
 
@@ -729,93 +762,115 @@ class SchemaSet:
         declarations: dict[TypeKey, Declaration],
         roots: tuple[TypeExpr, ...],
         sources: tuple[str, ...],
+        declaration_locations: dict[TypeKey, SourceLocation],
+        root_locations: tuple[SourceLocation, ...],
     ):
         self.declarations = declarations
         self.roots = roots
         self.sources = sources
-        self.default_source = sources[0] if sources else None
+        self.declaration_locations = declaration_locations
+        self.root_locations = root_locations
+
+    def declaration_error(
+        self, key: TypeKey, code: str, message: str
+    ) -> SchemaError:
+        location = self.declaration_locations[key]
+        return SchemaError(code, location.path, message, source=location.source)
 
     def validate(self) -> None:
-        try:
-            if len(self.declarations) > MAX_DECLARATIONS:
-                raise _error("LimitExceeded", "declarations", "too many declarations")
-            if not self.roots:
-                raise _error("InvalidSchema", "roots", "at least one root is required")
-            for declaration in self.declarations.values():
-                _validate_declaration_refs(declaration, self.declarations)
-            for index, root in enumerate(self.roots):
-                _validate_type_expr_refs(root, (), self.declarations, f"roots[{index}]")
-        except SchemaError as exc:
-            if exc.source is None:
-                raise SchemaError(
-                    exc.code,
-                    exc.path,
-                    exc.message,
-                    source=self.default_source,
-                ) from exc
-            raise
+        if len(self.declarations) > MAX_DECLARATIONS:
+            key = tuple(self.declarations)[MAX_DECLARATIONS]
+            raise self.declaration_error(key, "LimitExceeded", "too many declarations")
+        if not self.roots:
+            raise SchemaError(
+                "InvalidSchema", "roots", "at least one root is required",
+                source=", ".join(self.sources) or "<inputs>",
+            )
+        for key, declaration in self.declarations.items():
+            location = self.declaration_locations[key]
+            try:
+                _validate_declaration_refs(declaration, self.declarations, location.path)
+            except SchemaError as exc:
+                raise location.error(exc) from exc
+        for root, location in zip(self.roots, self.root_locations):
+            try:
+                _validate_type_expr_refs(root, (), self.declarations, location.path)
+            except SchemaError as exc:
+                raise location.error(exc) from exc
 
     def root_refs(self) -> tuple[TypeRef, ...]:
         self.validate()
-        return tuple(
-            _resolve_type_expr(
-                root,
-                {},
-                self.declarations,
-                f"roots[{index}]",
-                1,
-            )
-            for index, root in enumerate(self.roots)
-        )
+        refs: list[TypeRef] = []
+        for root, location in zip(self.roots, self.root_locations):
+            try:
+                refs.append(_resolve_type_expr(root, {}, self.declarations, location.path, 1))
+            except SchemaError as exc:
+                raise location.error(exc) from exc
+        return tuple(refs)
 
     def _closed_instances(self, public_only: bool) -> dict[TypeRef, Instance]:
         self.validate()
         instances: dict[TypeRef, Instance] = {}
         queue: list[TypeRef] = []
 
-        def add_ref(ref: TypeRef, path: str) -> None:
+        def add_ref(ref: TypeRef, location: SourceLocation) -> None:
+            path = location.path
             if _type_ref_depth(ref) > MAX_TYPE_DEPTH:
-                raise _error("LimitExceeded", path, "type reference depth exceeds 64")
+                raise SchemaError(
+                    "LimitExceeded", path, "type reference depth exceeds 64",
+                    source=location.source,
+                )
             if ref.form == "builtin":
                 for index, arg in enumerate(ref.args):
-                    add_ref(arg, f"{path}.args[{index}]")
+                    add_ref(arg, SourceLocation(location.source, f"{path}.args[{index}]"))
                 return
             assert ref.key is not None
             declaration = self.declarations.get(ref.key)
             if declaration is None:
-                raise _error(
+                raise SchemaError(
                     "UnresolvedType",
                     path,
                     f"unresolved declaration {_key_label(ref.key)}",
+                    source=location.source,
                 )
             if len(ref.args) != len(declaration.parameters):
-                raise _error(
+                raise SchemaError(
                     "InvalidArity",
                     path,
                     f"{_key_label(ref.key)} expects {len(declaration.parameters)} arguments, "
                     f"got {len(ref.args)}",
+                    source=location.source,
                 )
             for index, arg in enumerate(ref.args):
-                add_ref(arg, f"{path}.args[{index}]")
+                add_ref(arg, SourceLocation(location.source, f"{path}.args[{index}]"))
             if ref in instances:
                 return
             if len(instances) >= MAX_INSTANCES:
-                raise _error(
+                raise SchemaError(
                     "LimitExceeded",
                     path,
                     "closed instance budget exceeded",
+                    source=location.source,
                 )
             environment = dict(zip(declaration.parameters, ref.args))
+            declaration_location = self.declaration_locations[ref.key]
+            path = declaration_location.path
+
+            def resolve(expr: TypeExpr, schema_path: str) -> TypeRef:
+                try:
+                    return _resolve_type_expr(
+                        expr, environment, self.declarations, schema_path, 1
+                    )
+                except SchemaError as exc:
+                    raise declaration_location.error(exc) from exc
+
             fields = tuple(
                 Field(
                     id=field.id,
                     name=field.name,
-                    type=_resolve_type_expr(
+                    type=resolve(
                         field.type,
-                        environment,
-                        self.declarations,
                         f"{path}.fields[{index}].type",
-                        1,
                     ),
                     reflect=field.reflect,
                 )
@@ -827,12 +882,9 @@ class SchemaSet:
                     name=case.name,
                     payload_kind=case.payload_kind,
                     items=tuple(
-                        _resolve_type_expr(
+                        resolve(
                             item,
-                            environment,
-                            self.declarations,
-                            f"{path}.cases[{case_index}].items[{index}]",
-                            1,
+                            f"{path}.cases[{case_index}].payload.items[{index}]",
                         )
                         for index, item in enumerate(case.items)
                     ),
@@ -840,12 +892,9 @@ class SchemaSet:
                         Field(
                             id=field.id,
                             name=field.name,
-                            type=_resolve_type_expr(
+                            type=resolve(
                                 field.type,
-                                environment,
-                                self.declarations,
-                                f"{path}.cases[{case_index}].fields[{index}].type",
-                                1,
+                                f"{path}.cases[{case_index}].payload.fields[{index}].type",
                             ),
                             reflect=field.reflect,
                         )
@@ -863,28 +912,38 @@ class SchemaSet:
             )
             queue.append(ref)
 
-        for index, ref in enumerate(self.root_refs()):
-            add_ref(ref, f"roots[{index}]")
+        for ref, location in zip(self.root_refs(), self.root_locations):
+            add_ref(ref, location)
         cursor = 0
         while cursor < len(queue):
             ref = queue[cursor]
             cursor += 1
             instance = instances[ref]
+            assert ref.key is not None
+            location = self.declaration_locations[ref.key]
             for index, field in enumerate(instance.fields):
                 if not public_only or field.reflect:
-                    add_ref(field.type, f"{_ref_label(ref)}.fields[{index}]")
+                    add_ref(field.type, SourceLocation(
+                        location.source, f"{location.path}.fields[{index}].type"
+                    ))
             for case_index, case in enumerate(instance.cases):
                 if not public_only or case.reflect:
                     for index, item in enumerate(case.items):
                         add_ref(
                             item,
-                            f"{_ref_label(ref)}.cases[{case_index}].items[{index}]",
+                            SourceLocation(
+                                location.source,
+                                f"{location.path}.cases[{case_index}].payload.items[{index}]",
+                            ),
                         )
                     for index, field in enumerate(case.fields):
                         if not public_only or field.reflect:
                             add_ref(
                                 field.type,
-                                f"{_ref_label(ref)}.cases[{case_index}].fields[{index}]",
+                                SourceLocation(
+                                    location.source,
+                                    f"{location.path}.cases[{case_index}].payload.fields[{index}].type",
+                                ),
                             )
         return instances
 
@@ -1008,38 +1067,45 @@ def load_schema_set(paths: Iterable[Path]) -> SchemaSet:
         try:
             total_bytes += path.stat().st_size
         except OSError as exc:
-            raise _error("InvalidSchema", "", f"cannot stat {path}: {exc}") from exc
+            raise SchemaError(
+                "InvalidSchema", "", f"cannot stat input: {exc.strerror}",
+                source=diagnostic_source(path),
+            ) from exc
         if total_bytes > MAX_INPUT_BYTES:
-            raise _error("LimitExceeded", "", "schema input exceeds 8 MiB")
+            raise SchemaError(
+                "LimitExceeded", "", "schema input exceeds 8 MiB",
+                source=diagnostic_source(path),
+            )
         parsed.append(parse_schema_file(path))
     declarations: dict[TypeKey, Declaration] = {}
+    declaration_locations: dict[TypeKey, SourceLocation] = {}
     roots: list[TypeExpr] = []
+    root_locations: list[SourceLocation] = []
     for schema in parsed:
-        for declaration in schema.declarations:
+        for index, declaration in enumerate(schema.declarations):
+            location = SourceLocation(schema.source, f"declarations[{index}]")
             if declaration.key in declarations:
-                raise _error(
+                raise SchemaError(
                     "DescriptorConflict",
-                    "declarations",
+                    location.path,
                     f"duplicate declaration {declaration.key}",
+                    source=location.source,
                 )
             declarations[declaration.key] = declaration
+            declaration_locations[declaration.key] = location
         roots.extend(schema.roots)
+        root_locations.extend(
+            SourceLocation(schema.source, f"roots[{index}]")
+            for index in range(len(schema.roots))
+        )
     sources = tuple(schema.source for schema in parsed)
     result = SchemaSet(
         declarations=declarations,
         roots=tuple(roots),
         sources=sources,
+        declaration_locations=declaration_locations,
+        root_locations=tuple(root_locations),
     )
-    try:
-        result.validate()
-        result.closed_instances()
-    except SchemaError as exc:
-        if exc.source is None:
-            raise SchemaError(
-                exc.code,
-                exc.path,
-                exc.message,
-                source=sources[0] if sources else str(paths[0]),
-            ) from exc
-        raise
+    result.validate()
+    result.closed_instances()
     return result

@@ -112,6 +112,9 @@ def main(argv: list[str] | None = None) -> int:
     except (SchemaError, GenerationError) as error:
         print(str(error), file=sys.stderr)
         return 2
+    except OSError as error:
+        print(f"generation I/O failed: {error.strerror}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

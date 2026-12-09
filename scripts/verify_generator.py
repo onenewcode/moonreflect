@@ -15,6 +15,8 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
+from release_evidence import candidate_digest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "tools/moonreflect-gen/main.py"
@@ -59,6 +61,11 @@ def main() -> int:
             "complete M4/M5 acceptance"
         ),
         "started_utc": datetime.now(timezone.utc).isoformat(),
+        "source_revision": subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, capture_output=True
+        ).stdout.strip(),
+        "contract_revision": sha256(ROOT / "spec/contract.md"),
+        "candidate_sha256": candidate_digest(ROOT),
         "python": sys.version,
         "platform": platform.platform(),
         "source_sha256": {},
@@ -111,6 +118,9 @@ def main() -> int:
         (EVIDENCE / f"{label}.log").write_text(output, encoding="utf-8")
         counts = [tuple(map(int, match)) for match in TEST_TOTAL.findall(output)]
         total = sum(item[0] for item in counts)
+        unit_counts = re.findall(r"Ran (\d+) tests? in", output)
+        if label == "unit-tests" and unit_counts:
+            total = sum(map(int, unit_counts))
         ok = completed.returncode == expected
         if require_tests:
             ok = ok and total > 0 and all(t == p and f == 0 for t, p, f in counts)
@@ -122,7 +132,7 @@ def main() -> int:
                 "backend": backend,
                 "exit_code": completed.returncode,
                 "expected_exit_code": expected,
-                "executed_tests": total if require_tests else 0,
+                "executed_tests": total if require_tests or label == "unit-tests" else 0,
                 "status": "PASS" if ok else "FAIL",
                 "artifact": f"{label}.log",
             }

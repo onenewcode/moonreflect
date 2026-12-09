@@ -19,6 +19,7 @@ from codegen import (  # noqa: E402
     check_output,
     write_output,
     TYPES_FILE,
+    MANIFEST_NAME,
 )
 from schema_model import SchemaError, load_schema_set  # noqa: E402
 
@@ -395,6 +396,108 @@ class CodegenTests(unittest.TestCase):
         write_output(output, files)
         (output / "moon.pkg").unlink()
         self.assertEqual(check_output(output, files), ["moon.pkg"])
+
+    def test_check_detects_byte_drift_without_rewriting(self):
+        schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])
+        files = Generator(schema).files()
+        output = self.directory / "generated"
+        write_output(output, files)
+        changed = files[TYPES_FILE].replace("\n", "\r\n").encode("utf-8")
+        (output / TYPES_FILE).write_bytes(changed)
+        self.assertEqual(check_output(output, files), [TYPES_FILE])
+        self.assertEqual((output / TYPES_FILE).read_bytes(), changed)
+        (output / TYPES_FILE).write_bytes(b"\xff")
+        self.assertEqual(check_output(output, files), [TYPES_FILE])
+
+    def test_check_rejects_symlink_files_directories_and_dangling_links(self):
+        schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])
+        files = Generator(schema).files()
+        output = self.directory / "generated"
+        write_output(output, files)
+        external = self.directory / "outside.mbt"
+        external.write_text(files[TYPES_FILE], encoding="utf-8")
+        for name, target in (
+            (TYPES_FILE, external),
+            (TYPES_FILE, self.directory / "absent"),
+            (MANIFEST_NAME, external),
+        ):
+            with self.subTest(name=name, target=target.name):
+                (output / name).unlink()
+                (output / name).symlink_to(target)
+                with self.assertRaises(GenerationError):
+                    check_output(output, files)
+                self.assertTrue((output / name).is_symlink())
+                (output / name).unlink()
+                (output / name).write_text(files[name], encoding="utf-8")
+        link = self.directory / "directory-link"
+        link.symlink_to(output)
+        with self.assertRaises(GenerationError):
+            check_output(link, files)
+        dangling = self.directory / "dangling-link"
+        dangling.symlink_to(self.directory / "absent-directory")
+        with self.assertRaises(GenerationError):
+            write_output(dangling, files)
+
+    def test_invalid_manifest_is_rejected_before_directory_mutation(self):
+        schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])
+        files = Generator(schema).files()
+        output = self.directory / "generated"
+        write_output(output, files)
+        for manifest in (
+            [], {}, {"files": "types.generated.mbt"}, {"files": [1]},
+            {"files": ["../outside.mbt"]}, {"files": ["/outside.mbt"]},
+            {"files": ["nested/file.mbt"]}, {"files": [".."]},
+            {"files": ["types.generated.mbt", "types.generated.mbt"]},
+        ):
+            with self.subTest(manifest=manifest):
+                (output / MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
+                before = {path.name: path.read_bytes() for path in output.iterdir()}
+                with self.assertRaises(GenerationError):
+                    check_output(output, files)
+                with self.assertRaises(GenerationError):
+                    write_output(output, files)
+                self.assertEqual(before, {
+                    path.name: path.read_bytes() for path in output.iterdir()
+                })
+                self.assertEqual(list(self.directory.glob(".moonreflect-*")), [])
+
+    def test_generated_collection_preflight_precedes_struct_and_enum_children(self):
+        minimal = Generator(load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"]))
+        for ref, instance in minimal.public_instances.items():
+            encoded = minimal._encode_struct(ref, instance)
+            check = encoded.index("ctx.check_children(")
+            self.assertLess(check, encoded.index("ctx.descend("))
+        enums = Generator(load_schema_set([ROOT / "spec/fixtures/m4-schema/enum.json"]))
+        for ref, instance in enums.public_instances.items():
+            encoded = enums._encode_enum(ref, instance)
+            for case in instance.cases:
+                if not case.reflect:
+                    continue
+                count = len(case.items) if case.payload_kind == "tuple" else sum(
+                    field.reflect for field in case.fields
+                )
+                branch = encoded.index(f"{instance.declaration.key.name}Repr::{case.name}")
+                check = encoded.index(f"ctx.check_children({count})", branch)
+                child = f"ctx.case({case.id}).descend("
+                if child in encoded:
+                    self.assertLess(check, encoded.index(child))
+
+    def test_generated_name_errors_keep_actual_input_source(self):
+        first = self.write_schema({
+            "format_version": 1, "namespace": "example.first", "declarations": [],
+            "roots": [{"builtin": "Int"}],
+        }, "first.json")
+        second = self.write_schema({
+            "format_version": 1, "namespace": "example.second", "declarations": [{
+                "name": "Value", "schema_version": 1, "parameters": [],
+                "kind": "struct", "fields": [],
+            }], "roots": [],
+        }, "reserved.json")
+        with self.assertRaises(SchemaError) as context:
+            Generator(load_schema_set([first, second]))
+        self.assertEqual(context.exception.source, "reserved.json")
+        self.assertEqual(context.exception.path, "declarations[0]")
+        self.assertNotIn(str(self.directory), str(context.exception))
 
     def test_write_output_preserves_user_files_and_cleans_stale_generated(self):
         schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])

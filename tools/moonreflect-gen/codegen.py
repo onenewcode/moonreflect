@@ -24,6 +24,7 @@ from schema_model import (
     TypeExpr,
     TypeRef,
     _ref_sort_key,
+    diagnostic_source,
 )
 
 
@@ -215,23 +216,23 @@ class Generator:
         names: dict[str, Any] = {}
         for key, declaration in self.declarations.items():
             if declaration.key.name in RESERVED_TYPE_NAMES:
-                raise _error(
+                raise self.schema.declaration_error(
+                    key,
                     "InvalidSchema",
-                    f"declarations[{key.namespace}/{key.name}@{key.schema_version}]",
                     f"declaration name {declaration.key.name!r} is reserved",
                 )
             if declaration.key.name in names:
-                raise _error(
+                raise self.schema.declaration_error(
+                    key,
                     "DescriptorConflict",
-                    "declarations",
                     f"source type name collision for {declaration.key.name!r}",
                 )
             names[declaration.key.name] = key
             for parameter in declaration.parameters:
                 if parameter in RESERVED_TYPE_NAMES:
-                    raise _error(
+                    raise self.schema.declaration_error(
+                        key,
                         "InvalidSchema",
-                        f"declarations[{key.namespace}/{key.name}@{key.schema_version}]",
                         f"type parameter {parameter!r} is reserved",
                     )
         for declaration in self.declarations.values():
@@ -239,9 +240,9 @@ class Generator:
                 continue
             repr_name = declaration.key.name + "Repr"
             if repr_name in names or repr_name in RESERVED_TYPE_NAMES:
-                raise _error(
+                raise self.schema.declaration_error(
+                    declaration.key,
                     "InvalidSchema",
-                    f"declarations[{declaration.key.namespace}/{declaration.key.name}@{declaration.key.schema_version}]",
                     f"generated enum representation name {repr_name!r} collides",
                 )
 
@@ -501,10 +502,15 @@ class Generator:
         )
 
     def _encode_struct(self, ref: TypeRef, instance: Instance) -> str:
+        child_count = sum(field.reflect for field in instance.fields)
         lines = [
             f"///|\nfn {_encode_fn(ref)}(value : {source_type_ref(ref)}, "
             "ctx : @access.SnapshotSession) "
-            "-> Result[@core.Value, @core.ReflectError] {"
+            "-> Result[@core.Value, @core.ReflectError] {",
+            f"  match ctx.check_children({child_count}) {{",
+            "    Err(error) => return Err(error)",
+            "    Ok(_) => ()",
+            "  }",
         ]
         for field in instance.fields:
             if not field.reflect:
@@ -564,6 +570,17 @@ class Generator:
                 continue
             pattern, names = self._case_pattern(case, hidden=False)
             lines.append(f"    {repr_name}::{pattern} => {{")
+            child_count = (
+                len(case.items)
+                if case.payload_kind == "tuple"
+                else sum(field.reflect for field in case.fields)
+            )
+            lines.extend([
+                f"      match ctx.check_children({child_count}) {{",
+                "        Err(error) => return Err(error)",
+                "        Ok(_) => ()",
+                "      }",
+            ])
             if case.payload_kind == "unit":
                 lines.append(f"      ctx.enum_unit({_desc_fn(ref)}(), {case.id})")
             elif case.payload_kind == "tuple":
@@ -722,18 +739,58 @@ def _atomic_write(path: Path, text: str) -> None:
     os.replace(temporary, path)
 
 
-def write_output(out_dir: Path, files: dict[str, str]) -> None:
-    if out_dir.exists() and out_dir.is_symlink():
-        raise GenerationError(f"refusing to replace symlink output directory {out_dir}")
+def _output_directory(out_dir: Path) -> None:
+    if out_dir.is_symlink():
+        raise GenerationError(
+            f"refusing symlink output directory {diagnostic_source(out_dir)}"
+        )
     if out_dir.exists() and not out_dir.is_dir():
-        raise GenerationError(f"output path is not a directory: {out_dir}")
-    if out_dir.exists():
-        for name in (*files, MANIFEST_NAME):
-            candidate = out_dir / name
-            if candidate.is_symlink():
-                raise GenerationError(
-                    f"refusing to replace symlink output file {candidate}"
-                )
+        raise GenerationError(
+            f"output path is not a directory: {diagnostic_source(out_dir)}"
+        )
+
+
+def _output_file(path: Path) -> None:
+    if path.is_symlink():
+        raise GenerationError(
+            f"refusing symlink output file {path.name}"
+        )
+    if path.exists() and not path.is_file():
+        raise GenerationError(f"output file is not a regular file: {path.name}")
+
+
+def _manifest_files(out_dir: Path) -> set[str]:
+    """Validate ownership before looking up any path supplied by a manifest."""
+    manifest_path = out_dir / MANIFEST_NAME
+    _output_file(manifest_path)
+    if not manifest_path.exists():
+        return set()
+    try:
+        manifest = json.loads(manifest_path.read_bytes())
+    except (OSError, ValueError, UnicodeError) as exc:
+        raise GenerationError("invalid output manifest JSON") from exc
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), list):
+        raise GenerationError("output manifest must contain a files array")
+    names: set[str] = set()
+    for name in manifest["files"]:
+        if (
+            not isinstance(name, str)
+            or not re.fullmatch(r"[A-Za-z0-9_.-]+", name)
+            or name in (".", "..", MANIFEST_NAME)
+            or name in names
+        ):
+            raise GenerationError("output manifest has an invalid owned file name")
+        names.add(name)
+    for name in names:
+        _output_file(out_dir / name)
+    return names
+
+
+def write_output(out_dir: Path, files: dict[str, str]) -> None:
+    _output_directory(out_dir)
+    for name in files:
+        _output_file(out_dir / name)
+    old_manifest_files = _manifest_files(out_dir)
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(
         tempfile.mkdtemp(
@@ -744,16 +801,6 @@ def write_output(out_dir: Path, files: dict[str, str]) -> None:
     backup: Path | None = None
     try:
         if out_dir.exists():
-            old_manifest_files: set[str] = set()
-            manifest_path = out_dir / MANIFEST_NAME
-            if manifest_path.exists():
-                try:
-                    old_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                except (OSError, json.JSONDecodeError):
-                    old_manifest = {}
-                old_manifest_files = {
-                    str(name) for name in old_manifest.get("files", [])
-                }
             for entry in out_dir.iterdir():
                 if entry.name == MANIFEST_NAME:
                     continue
@@ -798,25 +845,18 @@ def write_output(out_dir: Path, files: dict[str, str]) -> None:
 
 
 def check_output(out_dir: Path, files: dict[str, str]) -> list[str]:
+    _output_directory(out_dir)
+    owned_files = _manifest_files(out_dir)
     drift: set[str] = set()
     for name, expected in files.items():
         path = out_dir / name
+        _output_file(path)
         if not path.exists():
             drift.add(name)
             continue
-        if path.read_text(encoding="utf-8") != expected:
+        if path.read_bytes() != expected.encode("utf-8"):
             drift.add(name)
-    if out_dir.exists():
-        manifest_path = out_dir / MANIFEST_NAME
-        if manifest_path.exists():
-            try:
-                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                drift.add(MANIFEST_NAME)
-            else:
-                for name in manifest.get("files", []):
-                    if name not in files:
-                        drift.add(str(name))
+    drift.update(name for name in owned_files if name not in files)
     return sorted(drift)
 
 

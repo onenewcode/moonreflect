@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 TOOL_DIR = Path(__file__).resolve().parents[1]
@@ -353,6 +354,62 @@ class SchemaModelTests(unittest.TestCase):
         message = str(context.exception)
         self.assertIn("with-source.json", message)
         self.assertIn("roots[0].args", message)
+
+    def test_diagnostic_sources_are_relative_and_do_not_leak_host_paths(self):
+        invalid = self.write(self.schema([], [builtin("Array")]), "absolute.json")
+        with patch("pathlib.Path.cwd", return_value=self.directory):
+            with self.assertRaises(SchemaError) as context:
+                load_schema_set([invalid.resolve()])
+        self.assertEqual(context.exception.source, "absolute.json")
+        self.assertNotIn(str(self.directory), str(context.exception))
+        with self.assertRaises(SchemaError) as context:
+            load_schema_set([invalid.resolve()])
+        self.assertEqual(context.exception.source, "absolute.json")
+        self.assertNotIn(str(self.directory), str(context.exception))
+        with self.assertRaises(SchemaError) as context:
+            load_schema_set([self.directory / "missing.json"])
+        self.assertEqual(context.exception.source, "missing.json")
+        self.assertNotIn(str(self.directory), str(context.exception))
+
+    def test_multiple_input_diagnostics_keep_local_root_and_declaration_paths(self):
+        first = self.write(self.schema([], [builtin("Int")]), "first.json")
+        bad_root = self.write(self.schema([], [named("Missing")]), "bad-root.json")
+        with self.assertRaises(SchemaError) as context:
+            load_schema_set([first, bad_root])
+        self.assertEqual(context.exception.source, "bad-root.json")
+        self.assertEqual(context.exception.path, "roots[0]")
+        bad_declaration = self.write(self.schema([{
+            "name": "Holder", "schema_version": 1, "parameters": [],
+            "kind": "struct", "fields": [field(1, "missing", named("Missing"))],
+        }], []), "bad-declaration.json")
+        with self.assertRaises(SchemaError) as context:
+            load_schema_set([first, bad_declaration])
+        self.assertEqual(context.exception.source, "bad-declaration.json")
+        self.assertEqual(context.exception.path, "declarations[0].fields[0].type")
+
+    def test_json_failures_preserve_source_without_absolute_path(self):
+        for text in (
+            '{"format_version":1,"format_version":1}',
+            '{"value":NaN}',
+            '{',
+            '[' * 2000 + '0' + ']' * 2000,
+        ):
+            with self.subTest(text=text[:40]):
+                path = self.write(text, "invalid-json.json")
+                with self.assertRaises(SchemaError) as context:
+                    load_schema_set([path])
+                self.assertEqual(context.exception.source, "invalid-json.json")
+                self.assertNotIn(str(self.directory), str(context.exception))
+
+    def test_expansion_failure_uses_the_expanding_declaration_source(self):
+        first = self.write(self.schema([], [builtin("Int")]), "first.json")
+        infinite = ROOT / "spec/fixtures/m4-schema/infinite.json"
+        second = self.write(infinite.read_text(encoding="utf-8"), "growing.json")
+        with self.assertRaises(SchemaError) as context:
+            load_schema_set([first, second])
+        self.assertEqual(context.exception.code, "LimitExceeded")
+        self.assertEqual(context.exception.source, "growing.json")
+        self.assertTrue(context.exception.path.startswith("declarations[0]."))
 
     def test_duplicate_declarations_and_roots(self):
         duplicate = self.schema(

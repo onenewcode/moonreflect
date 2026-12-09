@@ -1,18 +1,29 @@
 #!/usr/bin/env python3
-"""Aggregate M5 release evidence from the executable verification suites."""
+"""Aggregate executable M5 evidence and independently reviewed receipts."""
 
 from __future__ import annotations
 
 import argparse
-import hashlib
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import platform
 import subprocess
 import sys
-from datetime import datetime, timezone
 
+from release_evidence import candidate_digest
+from release_validation import (
+    BACKENDS,
+    bench_valid,
+    clean_bundle,
+    external_valid,
+    indexed,
+    load_report,
+    review_receipt,
+    sha256,
+    suite_valid,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "_build/evidence/release"
@@ -21,66 +32,62 @@ SUITES = (
     ("schema", "scripts/verify_schema.py"),
     ("generator", "scripts/verify_generator.py"),
 )
-BACKENDS = ("wasm-gc", "js", "native")
-
-
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--strict-release", action="store_true")
     parser.add_argument(
-        "--strict-release",
+        "--evidence-only",
         action="store_true",
-        help="return non-zero while the release status is not READY",
+        help="run executable suites without claiming release approval",
     )
     parser.add_argument(
-        "--clean-clone-verified",
+        "--use-clean-clone-evidence",
         action="store_true",
-        help="the caller verified this run is from a clean clone",
+        help="validate the saved clean-clone bundle instead of rerunning suites",
     )
-    parser.add_argument(
-        "--independent-review-approved",
-        action="store_true",
-        help="an independent reviewer approved the implementation",
-    )
-    parser.add_argument(
-        "--review-evidence",
-        action="append",
-        default=[],
-        help="repeatable path to a signed review record (relative or absolute)",
-    )
+    # Kept for command compatibility. These flags never establish evidence.
+    parser.add_argument("--clean-clone-verified", action="store_true")
+    parser.add_argument("--independent-review-approved", action="store_true")
+    parser.add_argument("--review-evidence", action="append", default=[])
     args = parser.parse_args(argv)
+    if args.evidence_only and (args.strict_release or args.use_clean_clone_evidence):
+        parser.error("--evidence-only cannot be combined with release validation")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     toolchain = env.get("MOONREFLECT_TOOLCHAIN_BIN", "")
     if toolchain:
         env["PATH"] = toolchain + os.pathsep + env.get("PATH", "")
-    report = {
-        "scope": (
-            "M5 release evidence aggregation for runtime, schema parser and "
-            "generated consumers; independent review, performance baseline and "
-            "clean-clone reproduction remain NOT RUN"
-        ),
-        "started_utc": datetime.now(timezone.utc).isoformat(),
-        "source_revision": subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=ROOT,
-            text=True,
-            capture_output=True,
-        ).stdout.strip(),
+    source = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, capture_output=True
+    )
+    binding = {
+        "source_revision": source.stdout.strip(),
         "contract_revision": sha256(ROOT / "spec/contract.md"),
+        "candidate_sha256": candidate_digest(ROOT),
+    }
+    report: dict = {
+        "scope": "M5 executable evidence aggregation",
+        "started_utc": datetime.now(timezone.utc).isoformat(),
+        **binding,
         "platform": platform.platform(),
         "python": sys.version,
         "toolchain": {},
         "suites": [],
         "support_matrix": {},
         "checklist": [],
+        "review_evidence": [],
         "blockers": [],
         "release_status": "NOT READY",
-        "results": [],
+        "status": "FAIL",
     }
+
+    def save() -> None:
+        (EVIDENCE / "report.json").write_text(
+            json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+
     for name, command in (
         ("moon", ["moon", "version"]),
         ("moonc", ["moonc", "-v"]),
@@ -88,217 +95,112 @@ def main(argv: list[str] | None = None) -> int:
         ("cc", ["cc", "--version"]),
     ):
         completed = subprocess.run(
-            command,
-            cwd=ROOT,
-            env=env,
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
+            command, cwd=ROOT, env=env, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         )
-        report["toolchain"][name] = completed.stdout.strip()
-
-    def save() -> None:
-        (EVIDENCE / "report.json").write_text(
-            json.dumps(report, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-        )
+        report["toolchain"][name] = {
+            "exit_code": completed.returncode,
+            "output": completed.stdout.strip(),
+        }
 
     suite_reports: dict[str, dict] = {}
-    success = True
-    for name, script in SUITES:
-        log_path = EVIDENCE / f"{name}.log"
-        completed = subprocess.run(
-            [sys.executable, str(ROOT / script)],
-            cwd=ROOT,
-            env=env,
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
+    success = source.returncode == 0 and bool(binding["source_revision"])
+    if args.use_clean_clone_evidence:
+        bundle_ok, clean, bundle_reports = clean_bundle(
+            ROOT, binding["candidate_sha256"], binding["contract_revision"]
         )
-        log_path.write_text(completed.stdout, encoding="utf-8")
-        report_path = ROOT / "_build/evidence" / name / "report.json"
-        suite_status = "FAIL"
-        executed = 0
-        scenarios = 0
-        if report_path.exists():
-            data = json.loads(report_path.read_text(encoding="utf-8"))
-            suite_reports[name] = data
-            suite_status = data.get("status", "FAIL")
-            scenarios = len(data.get("results", []))
-            executed = data.get("executed_tests") or sum(
-                int(item.get("executed_tests", 0))
-                for item in data.get("results", [])
+        report["clean_clone"] = {
+            "status": "PASS" if bundle_ok else "FAIL",
+            "source_revision": clean.get("source_revision"),
+            "report": "_build/evidence/clean-clone/report.json",
+        }
+        success = success and bundle_ok
+        for name in ("snapshot", "schema", "generator"):
+            suite_reports[name] = bundle_reports.get(name, {})
+    else:
+        for name, script in SUITES:
+            completed = subprocess.run(
+                [sys.executable, str(ROOT / script)], cwd=ROOT, env=env,
+                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             )
-            if executed == 0:
-                executed = None
-        ok = completed.returncode == 0 and suite_status == "PASS"
-        success = success and ok
-        report["suites"].append(
-            {
+            log = EVIDENCE / f"{name}.log"
+            log.write_text(completed.stdout, encoding="utf-8")
+            path = ROOT / "_build/evidence" / name / "report.json"
+            data = load_report(path)
+            suite_reports[name] = data
+            valid = (
+                completed.returncode == 0
+                and suite_valid(name, data, ROOT, binding["candidate_sha256"], binding["contract_revision"])
+            )
+            success = success and valid
+            report["suites"].append({
                 "name": name,
-                "command": [sys.executable, script],
                 "exit_code": completed.returncode,
-                "status": suite_status,
-                "executed_tests": executed,
-                "scenarios": scenarios,
+                "status": "PASS" if valid else "FAIL",
+                "executed_tests": data.get("executed_tests"),
+                "scenarios": len(data.get("results", [])) if isinstance(data.get("results"), list) else 0,
                 "report": f"_build/evidence/{name}/report.json",
-                "report_sha256": sha256(report_path) if report_path.exists() else None,
-                "log": f"_build/evidence/release/{name}.log",
-            }
-        )
-        report["results"].append(
-            {
-                "scenario_id": f"suite-{name}",
-                "status": "PASS" if ok else "FAIL",
-                "exit_code": completed.returncode,
-                "artifact": f"{name}.log",
-            }
-        )
-        save()
-        print(f"suite-{name}: {'PASS' if ok else 'FAIL'} (exit {completed.returncode})")
+                "report_sha256": sha256(path) if path.is_file() else None,
+            })
+            save()
 
     snapshot = suite_reports.get("snapshot", {})
     generator = suite_reports.get("generator", {})
-
-    def index(report_data: dict) -> dict[str, dict]:
-        return {
-            item["scenario_id"]: item
-            for item in report_data.get("results", [])
-        }
-
-    snapshot_results = index(snapshot)
-    generator_results = index(generator)
+    snapshot_rows = indexed(snapshot)
+    generator_rows = indexed(generator)
     for backend in BACKENDS:
-        snapshot_ids = {
-            "check": f"{backend}-check",
-            "debug": f"{backend}-test-debug",
-            "release": f"{backend}-test-release",
-            "build": f"{backend}-build-release",
-        }
-        generator_ids = {
-            "check": f"{backend}-check",
-            "debug": f"{backend}-test-debug",
-            "release": f"{backend}-test-release",
-            "build": f"{backend}-build-release",
-        }
-        compile_fail = [
-            item
-            for scenario, item in snapshot_results.items()
-            if scenario.startswith(f"{backend}-")
-            and item.get("expected_compile_failure") is not None
-        ]
         report["support_matrix"][backend] = {
             "runtime": {
-                key: snapshot_results.get(scenario, {}).get("status", "NOT RUN")
-                for key, scenario in snapshot_ids.items()
+                mode: snapshot_rows.get(f"{backend}-{mode}", {}).get("status", "NOT RUN")
+                for mode in ("check", "test-debug", "test-release", "build-release")
             },
             "generated_consumer": {
-                key: generator_results.get(scenario, {}).get("status", "NOT RUN")
-                for key, scenario in generator_ids.items()
-            },
-            "compile_fail_rejections": {
-                "executed": len(compile_fail),
-                "passed": sum(
-                    1 for item in compile_fail if item.get("status") == "PASS"
-                ),
+                mode: generator_rows.get(f"{backend}-{mode}", {}).get("status", "NOT RUN")
+                for mode in ("check", "test-debug", "test-release", "build-release")
             },
         }
 
     bench_path = ROOT / "_build/evidence/bench/report.json"
-    bench_status = "NOT RUN"
-    if bench_path.exists():
-        try:
-            bench = json.loads(bench_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            bench = {}
-        if (
-            bench.get("status") == "PASS"
-            and bench.get("source_revision") == report["source_revision"]
-            and bench.get("contract_revision") == report["contract_revision"]
-        ):
-            bench_status = "PASS"
     external_path = ROOT / "_build/evidence/external-module/report.json"
-    external_status = "NOT RUN"
-    if external_path.exists():
-        try:
-            external = json.loads(external_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            external = {}
-        if (
-            external.get("status") == "PASS"
-            and external.get("source_revision") == report["source_revision"]
-            and external.get("contract_revision") == report["contract_revision"]
-        ):
-            external_status = "PASS"
-    checklist = [
-        ("M1 public API baseline", "PASS" if snapshot.get("api_baseline_status") == "PASS" else "NOT RUN"),
-        ("RF-META-01 / RF-ID-01", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
-        ("RF-REG-01", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
-        ("RF-VAL-01", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
-        ("RF-VIS-01", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
-        ("RF-ERR-01", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
-        ("RF-GEN-01", "PASS" if generator.get("status") == "PASS" else "NOT RUN"),
-        ("RF-SAFE-01", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
-        ("RF-BE-01", "PASS" if snapshot.get("status") == "PASS" and generator.get("status") == "PASS" else "NOT RUN"),
-        (
-            "RF-AGENT-01 independent review",
-            "PASS"
-            if args.independent_review_approved and args.review_evidence
-            else "NOT RUN",
-        ),
-        ("Non-serialization walker consumer", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
-        ("External consumer module", external_status),
-        (
-            "Clean-directory reproduction",
-            "PASS" if args.clean_clone_verified else "NOT RUN",
-        ),
-        ("API/schema/generator review", "NOT RUN"),
-        ("Performance/resource baseline", bench_status),
-        (
-            "Limits and unsupported scope documented",
-            "PASS"
-            if all(
-                (ROOT / path).exists()
-                for path in (
-                    "README.md",
-                    "spec/contract.md",
-                    "docs/delivery/m5-status.md",
-                )
-            )
-            else "NOT RUN",
-        ),
-        ("M6 write/call extensions", "N/A"),
-    ]
-    clean_clone_path = ROOT / "_build/evidence/clean-clone/report.json"
-    if clean_clone_path.exists():
-        try:
-            clean_clone = json.loads(clean_clone_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            clean_clone = {}
-        if clean_clone.get("status") == "PASS":
-            checklist = [
-                (item, "PASS" if item == "Clean-directory reproduction" else status)
-                for item, status in checklist
-            ]
-    report["checklist"] = [
-        {"item": item, "status": status} for item, status in checklist
-    ]
-    report["review_evidence"] = []
+    bench = load_report(bench_path)
+    external = load_report(external_path)
+    bench_ok = bench_valid(bench, ROOT, binding["candidate_sha256"], binding["contract_revision"])
+    external_ok = external_valid(external, ROOT, binding["candidate_sha256"], binding["contract_revision"])
+    if not args.evidence_only and not args.use_clean_clone_evidence:
+        success = success and bench_ok and external_ok
+
+    reviews = []
     for value in args.review_evidence:
         path = Path(value)
         if not path.is_absolute():
             path = ROOT / path
-        record = {
-            "path": str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path),
-            "exists": path.exists(),
-            "sha256": sha256(path) if path.exists() and path.is_file() else None,
-        }
-        report["review_evidence"].append(record)
-    report["blockers"] = [
-        item
-        for item, status in checklist
-        if status in ("NOT RUN", "FAIL")
+        receipt = review_receipt(path, ROOT, binding["candidate_sha256"], binding["contract_revision"])
+        reviews.append(receipt)
+    report["review_evidence"] = reviews
+    implementation_review = any(item.get("scope") == "implementation" and item.get("status") == "PASS" for item in reviews)
+    api_review = any(item.get("scope") == "api-schema-generator" and item.get("status") == "PASS" for item in reviews)
+    clean_ok = args.use_clean_clone_evidence and report.get("clean_clone", {}).get("status") == "PASS"
+    checklist = [
+        ("M1 public API baseline", snapshot.get("api_baseline_status") == "PASS"),
+        ("RF-META-01 / RF-ID-01", snapshot.get("status") == "PASS"),
+        ("RF-REG-01", snapshot.get("status") == "PASS"),
+        ("RF-VAL-01", snapshot.get("status") == "PASS"),
+        ("RF-VIS-01", snapshot.get("status") == "PASS"),
+        ("RF-ERR-01", snapshot.get("status") == "PASS"),
+        ("RF-GEN-01", generator.get("status") == "PASS"),
+        ("RF-SAFE-01", snapshot.get("status") == "PASS"),
+        ("RF-BE-01", snapshot.get("status") == "PASS" and generator.get("status") == "PASS"),
+        ("RF-AGENT-01 independent review", implementation_review),
+        ("Non-serialization walker consumer", snapshot.get("status") == "PASS"),
+        ("External consumer module", external_ok),
+        ("Clean-directory reproduction", clean_ok),
+        ("API/schema/generator review", api_review),
+        ("Performance/resource baseline", bench_ok),
+        ("Limits and unsupported scope documented", all((ROOT / p).exists() for p in ("README.md", "spec/contract.md", "docs/delivery/m5-status.md"))),
+        ("M6 write/call extensions", True),
     ]
+    report["checklist"] = [{"item": name, "status": "PASS" if value else "NOT RUN"} for name, value in checklist]
+    report["blockers"] = [name for name, value in checklist if not value]
     report["release_status"] = "READY" if not report["blockers"] else "NOT READY"
     report["status"] = "PASS" if success else "FAIL"
     report["finished_utc"] = datetime.now(timezone.utc).isoformat()
@@ -307,9 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     if report["blockers"]:
         print("blockers: " + ", ".join(report["blockers"]))
     print(f"Evidence: {EVIDENCE / 'report.json'}")
-    if not success:
-        return 1
-    if args.strict_release and report["release_status"] != "READY":
+    if not success or (args.strict_release and report["release_status"] != "READY"):
         return 1
     return 0
 

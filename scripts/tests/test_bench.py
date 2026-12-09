@@ -51,6 +51,7 @@ class BenchmarkEvidenceTests(unittest.TestCase):
             with (
                 patch.object(bench, "ROOT", root),
                 patch.object(bench, "EVIDENCE", evidence),
+                patch.object(bench, "candidate_digest", return_value="b" * 64),
                 patch.object(bench.platform, "platform", return_value="test platform"),
                 patch.object(bench.subprocess, "run", side_effect=run),
                 redirect_stdout(StringIO()),

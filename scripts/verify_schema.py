@@ -7,10 +7,13 @@ import hashlib
 import json
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
+
+from release_evidence import candidate_digest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +35,11 @@ def main() -> int:
             "source generation, drift check or complete M4/M5 acceptance"
         ),
         "started_utc": datetime.now(timezone.utc).isoformat(),
+        "source_revision": subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, capture_output=True
+        ).stdout.strip(),
+        "contract_revision": sha256(ROOT / "spec/contract.md"),
+        "candidate_sha256": candidate_digest(ROOT),
         "python": sys.version,
         "platform": platform.platform(),
         "source_sha256": {},
@@ -75,6 +83,7 @@ def main() -> int:
                 "command": command,
                 "exit_code": completed.returncode,
                 "expected_exit_code": expected,
+                "executed_tests": sum(map(int, re.findall(r"Ran (\d+) tests? in", output))),
                 "status": "PASS" if ok else "FAIL",
                 "artifact": f"{label}.log",
             }

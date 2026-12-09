@@ -16,6 +16,8 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
+from release_evidence import candidate_digest
+
 ROOT = Path(__file__).resolve().parents[1]
 MOON_VERSION = "moon 0.1.20261207 (454d7df 2026-12-07)"
 MOONC_VERSION = "v1.0.0-rc2+ca74ebe6d (2026-12-04)"
@@ -45,6 +47,7 @@ def main(*, scope: str = "M1 identity/error subset only; not full M1 or MVP acce
         "scope": scope,
         "started_utc": datetime.now(timezone.utc).isoformat(),
         "contract_revision": sha256(ROOT / "spec/contract.md"),
+        "candidate_sha256": candidate_digest(ROOT),
         "source_revision": subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, capture_output=True
         ).stdout.strip(),

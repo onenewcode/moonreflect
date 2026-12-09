@@ -16,6 +16,8 @@ import tempfile
 import time
 from datetime import datetime, timezone
 
+from release_evidence import candidate_digest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "_build/evidence/bench"
@@ -112,6 +114,7 @@ def main() -> int:
         "started_utc": datetime.now(timezone.utc).isoformat(),
         "source_revision": source.stdout.strip(),
         "contract_revision": sha256(ROOT / "spec/contract.md"),
+        "candidate_sha256": candidate_digest(ROOT),
         "platform": platform.platform(),
         "python": sys.version,
         "toolchain": {},
