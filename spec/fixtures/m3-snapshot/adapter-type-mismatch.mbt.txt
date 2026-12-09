@@ -12,7 +12,7 @@ pub struct SnapshotOther {
 pub fn forbidden() -> @access.Adapter[SnapshotUser] {
   @access.Adapter::new(
     @core.TypeRef::builtin(@core.BuiltinTag::Int, []).unwrap(),
-    fn(other : SnapshotOther, _ctx : @access.SnapshotContext) {
+    fn(other : SnapshotOther, _ctx : @access.SnapshotSession) {
       ignore(other)
       Ok(@core.Value::int(1))
     },

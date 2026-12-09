@@ -437,6 +437,78 @@ class SchemaModelTests(unittest.TestCase):
         ).normalized()
         self.assertEqual(first, second)
 
+    def test_input_size_and_type_depth_boundaries(self):
+        valid = self.schema([], [builtin("Int")])
+        oversized = self.write(" " * (8 * 1024 * 1024) + valid)
+        with self.assertRaises(SchemaError) as context:
+            load_schema_set([oversized])
+        self.assertEqual(context.exception.code, "LimitExceeded")
+        nested = builtin("Int")
+        for _ in range(63):
+            nested = builtin("Array", [nested])
+        self.load(self.schema([], [nested]))
+        too_deep = builtin("Array", [nested])
+        with self.assertRaises(SchemaError) as context:
+            self.load(self.schema([], [too_deep]))
+        self.assertEqual(context.exception.code, "LimitExceeded")
+
+    def test_declaration_limit_exact(self):
+        def empty(name: str):
+            return {
+                "name": name,
+                "schema_version": 1,
+                "parameters": [],
+                "kind": "struct",
+                "fields": [],
+            }
+
+        declarations = [empty(f"Type{index}") for index in range(10000)]
+        roots = [named(f"Type{index}") for index in range(10000)]
+        schema = self.load(self.schema(declarations, roots))
+        self.assertEqual(len(schema.declarations), 10000)
+        self.assertEqual(len(schema.closed_instances()), 10000)
+        with self.assertRaises(SchemaError) as context:
+            self.load(self.schema(declarations + [empty("Extra")], roots))
+        self.assertEqual(context.exception.code, "LimitExceeded")
+
+    def test_instance_limit_exact_and_exceeded(self):
+        def empty(name: str):
+            return {
+                "name": name,
+                "schema_version": 1,
+                "parameters": [],
+                "kind": "struct",
+                "fields": [],
+            }
+
+        declarations = [empty(f"Type{index}") for index in range(9999)]
+        declarations.append(
+            {
+                "name": "Box",
+                "schema_version": 1,
+                "parameters": ["T"],
+                "kind": "struct",
+                "fields": [field(1, "value", {"param": "T"})],
+            }
+        )
+        roots = [named(f"Type{index}") for index in range(9999)]
+        exact = self.load(
+            self.schema(declarations, roots + [named("Box", args=[builtin("Int")])])
+        )
+        self.assertEqual(len(exact.closed_instances()), 10000)
+        with self.assertRaises(SchemaError) as context:
+            self.load(
+                self.schema(
+                    declarations,
+                    roots
+                    + [
+                        named("Box", args=[builtin("Int")]),
+                        named("Box", args=[builtin("String")]),
+                    ],
+                )
+            )
+        self.assertEqual(context.exception.code, "LimitExceeded")
+
     def test_cli_validate_and_emit_ir(self):
         valid = ROOT / "spec/fixtures/m4-schema/minimal.json"
         completed = subprocess.run(

@@ -119,7 +119,7 @@ QA 补齐后重跑验收：命令 `MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonre
 
 ## M3-SNAPSHOT 实现与机器证据（待独立复审）
 
-日期：2026-12-09。实现批次已按已批准的 M3-SNAPSHOT 契约完成 `access` 包、公共消费者、4 条新 compile-fail 负例与验收脚本，并在 `spec/contract.md` 记录实际 API 语法（`Adapter::new`、`snapshot`、`SnapshotLimits`、`SnapshotContext::descend`、`walk`/`WalkOutcome`）；语义章节未改。
+日期：2026-12-09。实现批次已按已批准的 M3-SNAPSHOT 契约完成 `access` 包、公共消费者、4 条新 compile-fail 负例与验收脚本，并在 `spec/contract.md` 记录实际 API 语法（`Adapter::new`、`snapshot`、`SnapshotLimits`、`SnapshotSession::descend`、`walk`/`WalkOutcome`）；语义章节未改。并发引入的 `limits.mbt` 提供 `SnapshotLimits`/`SnapshotContext` 预算原语，已作为集成的一部分保留；adapter 使用路径感知的 `SnapshotSession` 包装它。
 
 协调者只读复核最终报告：`MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin python3 scripts/verify_snapshot.py` exit 0；82 条命令全部 PASS；三后端 debug/release 各 101/101，共 606 个测试实例；21 条隔离负例 × 3 后端 = 63 次实测拒绝；`toolchain_status` 与 `api_baseline_status` 均为 PASS；报告 SHA256 `46697abc31dcbd5277883a625652458100588340d8d4e36945e5a136b2f363cd`。
 

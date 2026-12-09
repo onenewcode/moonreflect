@@ -22,8 +22,8 @@ test "snapshot and walk limits only tighten the frozen bounds" {
   let defaults = SnapshotLimits::default()
   assert_eq(defaults.max_depth(), 64)
   assert_eq(defaults.max_nodes(), 100000)
-  assert_eq(defaults.max_collection(), 10000)
-  assert_eq(defaults.max_string_bytes(), 1048576)
+  assert_eq(defaults.max_children(), 10000)
+  assert_eq(defaults.max_text_bytes(), 1048576)
   match WalkLimits::new(-1, 0) {
     Err(error) => assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
     Ok(_) => abort("negative walk depth must fail")
@@ -40,7 +40,7 @@ test "snapshot context descend checks depth before recursion" {
     Ok(value) => value
     Err(_) => abort("limits")
   }
-  let root = snapshot_context(limits, [])
+  let root = snapshot_session(limits, [])
   assert_eq(root.depth(), 0)
   let child = match root.descend(@core.PathSegment::Index(0)) {
     Ok(value) => value

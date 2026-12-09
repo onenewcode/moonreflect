@@ -87,7 +87,7 @@ QA agent 唯一写 `spec/fixtures/m2-registry/` 及 `docs/delivery/registry-hand
 
 ## 2026-12-09 M3-SNAPSHOT 实现记录
 
-实现基线：`7ebc826`（复合 Value 批次）。新增 `access/`：opaque `Adapter[T]`、`SnapshotLimits`、opaque `SnapshotContext`（受控标量/复合构造、路径累积、`descend` 递归前深度检查）、`snapshot`、`WalkLimits`、`ValueVisitor`、`WalkOutcome` 与 `walk`。`access` 依赖 core 与 registry；core 仍不依赖 registry。递归 adapter MUST 使用 `SnapshotContext::descend`；`Case` 只累积路径，不额外计深度。
+实现基线：`7ebc826`（复合 Value 批次）。新增 `access/`：opaque `Adapter[T]`、`SnapshotLimits`/`SnapshotContext` 预算原语（`limits.mbt`）、opaque `SnapshotSession`（受控标量/复合构造、路径累积、`descend` 递归前深度检查）、`snapshot`、`WalkLimits`、`ValueVisitor`、`WalkOutcome` 与 `walk`。`access` 依赖 core 与 registry；core 仍不依赖 registry。递归 adapter MUST 使用 `SnapshotSession::descend`；`Case` 只累积路径，不额外计深度。
 
 公共消费者新增 `conformance/snapshot_test.mbt` 与 `conformance/moon.pkg` 的 access/debug import；QA 新增 `spec/fixtures/m3-snapshot/`（4 条 compile-fail 负例与 support model）及 `scripts/verify_snapshot.py`。`scripts/verify_identity.py` 仅增加 fixture support 目录物化逻辑，不改变既有负例预期。契约新增实际 API 实现记录，语义未改。
 

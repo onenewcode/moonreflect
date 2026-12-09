@@ -181,7 +181,7 @@ fn snapshot_schema() -> SnapshotSchema {
 ///|
 fn encode_user(
   user : SnapshotUser,
-  ctx : @access.SnapshotContext,
+  ctx : @access.SnapshotSession,
   schema : SnapshotSchema,
 ) -> Result[@core.Value, @core.ReflectError] {
   let name = match ctx.field(1).string(user.name) {
@@ -277,7 +277,7 @@ fn encode_user(
 ///|
 fn encode_tree(
   tree : SnapshotTree,
-  ctx : @access.SnapshotContext,
+  ctx : @access.SnapshotSession,
   schema : SnapshotSchema,
 ) -> Result[@core.Value, @core.ReflectError] {
   match tree {
@@ -321,7 +321,7 @@ fn encode_tree(
 ///|
 fn encode_hidden(
   value : SnapshotHidden,
-  ctx : @access.SnapshotContext,
+  ctx : @access.SnapshotSession,
   desc : @core.TypeDesc,
 ) -> Result[@core.Value, @core.ReflectError] {
   match value {
@@ -342,7 +342,7 @@ fn encode_hidden(
 ///|
 fn encode_event(
   value : SnapshotEvent,
-  ctx : @access.SnapshotContext,
+  ctx : @access.SnapshotSession,
   desc : @core.TypeDesc,
 ) -> Result[@core.Value, @core.ReflectError] {
   match value {
@@ -375,7 +375,7 @@ fn encode_event(
 ///|
 fn encode_string_array(
   values : Array[String],
-  ctx : @access.SnapshotContext,
+  ctx : @access.SnapshotSession,
   type_ref : @core.TypeRef,
 ) -> Result[@core.Value, @core.ReflectError] {
   let items : Array[@core.Value] = []
@@ -402,7 +402,7 @@ test "RF-VAL-01 typed snapshot copies struct containers and isolates source" {
   }
   let adapter = @access.Adapter::new(schema.user_ref, fn(
     user : SnapshotUser,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     encode_user(user, ctx, schema)
   })
@@ -456,7 +456,7 @@ test "RF-VAL-01 recursive enum adapter snapshots legal recursion" {
   ])
   let adapter = @access.Adapter::new(schema.tree_ref, fn(
     tree : SnapshotTree,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     encode_tree(tree, ctx, schema)
   })
@@ -538,7 +538,7 @@ test "RF-VAL-01 enum unit tuple named and generic instances snapshot" {
   let registry = expect_ok(builder.freeze())
   let event_adapter = @access.Adapter::new(event_ref, fn(
     value : SnapshotEvent,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     encode_event(value, ctx, event_desc)
   })
@@ -575,7 +575,7 @@ test "RF-VAL-01 enum unit tuple named and generic instances snapshot" {
   assert_eq(expect_ok(label.get_field(5)).as_string(), Ok("event"))
   let box_adapter = @access.Adapter::new(box_ref, fn(
     value : SnapshotBox[Int32],
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     let child = match ctx.field(1).int(value.value) {
       Ok(value) => value
@@ -613,7 +613,7 @@ test "RF-VAL-01 shared source arrays are sampled without aliases" {
   let source : SnapshotAlias = { left: shared, right: shared, }
   let adapter = @access.Adapter::new(alias_ref, fn(
     value : SnapshotAlias,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     let left = match encode_string_array(value.left, ctx.field(1), tags_ref) {
       Ok(value) => value
@@ -664,7 +664,7 @@ test "RF-VAL-01 caller limits reject before copy with structured paths" {
   }
   let adapter = @access.Adapter::new(schema.user_ref, fn(
     user : SnapshotUser,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     encode_user(user, ctx, schema)
   })
@@ -681,7 +681,7 @@ test "RF-VAL-01 caller limits reject before copy with structured paths" {
   let pair_registry = expect_ok(pair_builder.freeze())
   let pair_adapter = @access.Adapter::new(pair_ref, fn(
     _ : Unit,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     let left = match ctx.field(1).int(1) {
       Ok(value) => value
@@ -727,7 +727,7 @@ test "RF-VAL-01 caller limits reject before copy with structured paths" {
   ])
   let tree_adapter = @access.Adapter::new(schema.tree_ref, fn(
     tree : SnapshotTree,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     encode_tree(tree, ctx, schema)
   })
@@ -749,7 +749,7 @@ test "RF-VAL-01 caller limits reject before copy with structured paths" {
   )
   let fixed_adapter = @access.Adapter::new(schema.inner_ref, fn(
     _ : Unit,
-    _ctx : @access.SnapshotContext,
+    _ctx : @access.SnapshotSession,
   ) {
     let items = Array::make(10001, @core.Value::int(1))
     @core.Value::array(schema.inner_ref, items)
@@ -774,7 +774,7 @@ test "RF-VAL-01 shared subtrees are counted at every occurrence" {
   let leaf = expect_ok(@core.Value::string("x"))
   let adapter = @access.Adapter::new(schema.tags_ref, fn(
     _ : Unit,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     ctx.array(schema.tags_ref, [leaf, leaf])
   })
@@ -813,7 +813,7 @@ test "RF-VIS-01 hidden projection and unsupported type keep bounded paths" {
   let registry = expect_ok(builder.freeze())
   let hidden_adapter = @access.Adapter::new(hidden_ref, fn(
     value : SnapshotHidden,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     encode_hidden(value, ctx, hidden_desc)
   })
@@ -835,7 +835,7 @@ test "RF-VIS-01 hidden projection and unsupported type keep bounded paths" {
   }
   let wrapper_adapter = @access.Adapter::new(wrapper_ref, fn(
     wrapper : SnapshotWrapper,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     let inner = match encode_hidden(wrapper.inner, ctx.field(7), hidden_desc) {
       Ok(value) => value
@@ -861,7 +861,7 @@ test "RF-VIS-01 hidden projection and unsupported type keep bounded paths" {
   }
   let unsupported = @access.Adapter::new(hidden_ref, fn(
     _ : SnapshotHidden,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     ctx.unsupported_type()
   })
@@ -886,7 +886,7 @@ test "RF-VAL-01 snapshot validates every node against the frozen registry" {
   let missing_desc = expect_ok(@core.TypeDesc::structure(missing_ref, 0, []))
   let missing = @access.Adapter::new(missing_ref, fn(
     _ : Unit,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     ctx.structure(missing_desc, [])
   })
@@ -904,7 +904,7 @@ test "RF-VAL-01 snapshot validates every node against the frozen registry" {
   )
   let wrong_root = @access.Adapter::new(schema.user_ref, fn(
     _ : Unit,
-    _ctx : @access.SnapshotContext,
+    _ctx : @access.SnapshotSession,
   ) {
     Ok(@core.Value::int(1))
   })
@@ -940,7 +940,7 @@ test "RF-VAL-01 snapshot validates every node against the frozen registry" {
   )
   let alternate = @access.Adapter::new(pair_ref, fn(
     _ : Unit,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     let left = match ctx.field(1).int(1) {
       Ok(value) => value
@@ -974,7 +974,7 @@ test "RF-SAFE-01 cyclic source terminates through the session budget" {
   children.push(cyclic)
   let adapter = @access.Adapter::new(schema.tree_ref, fn(
     tree : SnapshotTree,
-    ctx : @access.SnapshotContext,
+    ctx : @access.SnapshotSession,
   ) {
     encode_tree(tree, ctx, schema)
   })

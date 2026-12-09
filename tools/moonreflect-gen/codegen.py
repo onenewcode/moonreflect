@@ -48,7 +48,7 @@ RESERVED_TYPE_NAMES = {
     "PathSegment",
     "ReflectError",
     "Adapter",
-    "SnapshotContext",
+    "SnapshotSession",
     "SnapshotLimits",
     "Registry",
     "RegistryBuilder",
@@ -490,7 +490,7 @@ class Generator:
             raise _error("UnsupportedType", "", f"unsupported builtin tag {tag!r}")
         return (
             f"///|\nfn {_encode_fn(ref)}(value : {source_type_ref(ref)}, "
-            "ctx : @access.SnapshotContext) "
+            "ctx : @access.SnapshotSession) "
             "-> Result[@core.Value, @core.ReflectError] {\n"
             f"{body}\n"
             "}\n"
@@ -499,7 +499,7 @@ class Generator:
     def _encode_struct(self, ref: TypeRef, instance: Instance) -> str:
         lines = [
             f"///|\nfn {_encode_fn(ref)}(value : {source_type_ref(ref)}, "
-            "ctx : @access.SnapshotContext) "
+            "ctx : @access.SnapshotSession) "
             "-> Result[@core.Value, @core.ReflectError] {"
         ]
         for field in instance.fields:
@@ -540,7 +540,7 @@ class Generator:
         repr_name = instance.declaration.key.name + "Repr"
         lines = [
             f"///|\nfn {_encode_fn(ref)}(value : {source_type_ref(ref)}, "
-            "ctx : @access.SnapshotContext) "
+            "ctx : @access.SnapshotSession) "
             "-> Result[@core.Value, @core.ReflectError] {",
             "  match value.repr {",
         ]

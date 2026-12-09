@@ -11,7 +11,7 @@
 - `tools/moonreflect-gen/schema_model.py`：严格 JSON、声明/字段/分支/payload、类型表达式、引用与 arity、源图/公开图闭合实例、确定性规范化 IR。
 - `tools/moonreflect-gen/codegen.py`：确定性 MoonBit 源类型、工厂、TypeRef/TypeDesc、adapter、注册入口、manifest、`--check` 与原子单文件写入；`moon fmt` 固定格式。
 - `tools/moonreflect-gen/main.py`：`--schema` 可重复、`--validate`、`--emit-ir`、`--out`、`--check`；退出码 0 成功/一致、1 漂移、2 输入/生成错误。
-- `tools/moonreflect-gen/tests/`：21 个标准库 `unittest`。
+- `tools/moonreflect-gen/tests/`：24 个标准库 `unittest`。
 - `spec/fixtures/m4-schema/`：minimal、recursive、enum、generic-enum、unresolved、duplicate key、infinite。
 - `spec/fixtures/m4-generator/consumer/`：独立公共消费者模板，脚本在临时模块中物化。
 - `scripts/verify_schema.py`、`scripts/verify_generator.py`：解析与生成验收入口。
@@ -32,9 +32,9 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
   python3 scripts/verify_generator.py
 ```
 
-结果：32 个场景全部 PASS；21 个 Python 单元测试；4 套生成包（struct/泛型 struct、enum、泛型 enum、递归 struct）；生成包 `moon fmt --check` PASS；独立 consumer 在 wasm-gc/js/native 的 debug/release 各 4/4 测试通过，共 24 个运行实例；`--check` 内容/缺文件/额外生成文件漂移均实测退出 1；两次生成逐字节一致；真实 CLI 重生成保留用户文件并清理 stale 生成文件。报告 `_build/evidence/generator/report.json`，SHA256 `cb1506489b1befabd03a50c3bd846023c5ddba0d7ee47ce9b4a37b3fa345e15e`。
+结果：32 个场景全部 PASS；24 个 Python 单元测试；4 套生成包（struct/泛型 struct、enum、泛型 enum、递归 struct）；生成包 `moon fmt --check` PASS；独立 consumer 在 wasm-gc/js/native 的 debug/release 各 4/4 测试通过，共 24 个运行实例；`--check` 内容/缺文件/额外生成文件漂移均实测退出 1；两次生成逐字节一致；真实 CLI 重生成保留用户文件并清理 stale 生成文件。报告 `_build/evidence/generator/report.json`，SHA256 `76880ce9e10922b9a5a63d2578352a35b2a227ba4e0d0d73bcf7addd9c2c7ffc`。
 
-解析器单独入口：`python3 scripts/verify_schema.py`，11 个场景 PASS，报告 `_build/evidence/schema/report.json`，SHA256 `7e743a11379aed5d69222073e5790c0e3f1eca9923838a8d21cfbe6a77ad9600`。
+解析器单独入口：`python3 scripts/verify_schema.py`，11 个场景 PASS，报告 `_build/evidence/schema/report.json`，SHA256 `6014002ff9a34358317e7ba5e42fa3a0f6f428ae4a7a81209639ef751d5866e1`。
 
 ## 未完成
 
