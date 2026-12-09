@@ -5,6 +5,7 @@
 - `minimal.json`：文档示例的 struct、泛型 `Box[T]` 与 `Box[Int]` root。
 - `recursive.json`：`Node -> Option[Node]` 有限递归。
 - `enum.json`：unit/tuple/named payload 及 `reflect=false` 隐藏分支。
+- `generic-enum.json`：泛型 enum `Maybe[T]` 与 `Maybe[Int]` root。
 - `invalid-unresolved.json`：缺失 Named 声明。
 - `invalid-duplicate-key.json`：重复 JSON key。
 - `infinite.json`：`Grow[T] -> Grow[Array[T]]` 无限实例展开，应在深度预算处失败。

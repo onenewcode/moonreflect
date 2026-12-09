@@ -726,7 +726,20 @@ class SchemaSet:
         for index, root in enumerate(self.roots):
             _validate_type_expr_refs(root, (), self.declarations, f"roots[{index}]")
 
-    def closed_instances(self) -> dict[TypeRef, Instance]:
+    def root_refs(self) -> tuple[TypeRef, ...]:
+        self.validate()
+        return tuple(
+            _resolve_type_expr(
+                root,
+                {},
+                self.declarations,
+                f"roots[{index}]",
+                1,
+            )
+            for index, root in enumerate(self.roots)
+        )
+
+    def _closed_instances(self, public_only: bool) -> dict[TypeRef, Instance]:
         self.validate()
         instances: dict[TypeRef, Instance] = {}
         queue: list[TypeRef] = []
@@ -821,14 +834,7 @@ class SchemaSet:
             )
             queue.append(ref)
 
-        for index, root in enumerate(self.roots):
-            ref = _resolve_type_expr(
-                root,
-                {},
-                self.declarations,
-                f"roots[{index}]",
-                1,
-            )
+        for index, ref in enumerate(self.root_refs()):
             add_ref(ref, f"roots[{index}]")
         cursor = 0
         while cursor < len(queue):
@@ -836,26 +842,33 @@ class SchemaSet:
             cursor += 1
             instance = instances[ref]
             for index, field in enumerate(instance.fields):
-                add_ref(field.type, f"{_ref_label(ref)}.fields[{index}]")
+                if not public_only or field.reflect:
+                    add_ref(field.type, f"{_ref_label(ref)}.fields[{index}]")
             for case_index, case in enumerate(instance.cases):
-                for index, item in enumerate(case.items):
-                    add_ref(
-                        item,
-                        f"{_ref_label(ref)}.cases[{case_index}].items[{index}]",
-                    )
-                for index, field in enumerate(case.fields):
-                    add_ref(
-                        field.type,
-                        f"{_ref_label(ref)}.cases[{case_index}].fields[{index}]",
-                    )
+                if not public_only or case.reflect:
+                    for index, item in enumerate(case.items):
+                        add_ref(
+                            item,
+                            f"{_ref_label(ref)}.cases[{case_index}].items[{index}]",
+                        )
+                    for index, field in enumerate(case.fields):
+                        if not public_only or field.reflect:
+                            add_ref(
+                                field.type,
+                                f"{_ref_label(ref)}.cases[{case_index}].fields[{index}]",
+                            )
         return instances
+
+    def closed_instances(self) -> dict[TypeRef, Instance]:
+        return self._closed_instances(public_only=False)
+
+    def public_instances(self) -> dict[TypeRef, Instance]:
+        return self._closed_instances(public_only=True)
 
     def normalized(self) -> dict[str, Any]:
         instances = self.closed_instances()
-        root_refs = {
-            _resolve_type_expr(root, {}, self.declarations, f"roots[{index}]", 1)
-            for index, root in enumerate(self.roots)
-        }
+        public_instances = self.public_instances()
+        root_refs = set(self.root_refs())
         return {
             "format_version": 1,
             "declarations": [
@@ -869,6 +882,10 @@ class SchemaSet:
             "instances": [
                 _type_ref_to_json(ref)
                 for ref in sorted(instances, key=_ref_sort_key)
+            ],
+            "public_instances": [
+                _type_ref_to_json(ref)
+                for ref in sorted(public_instances, key=_ref_sort_key)
             ],
         }
 

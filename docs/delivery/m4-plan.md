@@ -1,40 +1,46 @@
 # M4 schema 生成器交付记录
 
-状态：严格 schema 解析与闭合实例检查点已实现；MoonBit 源码生成、漂移检查、原子输出和生成包编译仍为 NOT RUN。独立 review 尚未执行。
+状态：M4 代码生成检查点已实现。覆盖严格 schema 解析、闭合实例、确定性 MoonBit 源类型/工厂/描述符/adapter/注册入口、`--out`、`--check`、`moon fmt` 规范化，以及生成包的三后端公共消费者测试。完整 M4 的多文件事务回滚、独立发布模块、历史产物清理、独立 review 与 M5 发布矩阵仍未完成。
 
 ## 当前检查点
 
-输入：`spec/schema-format.md` 格式号 1，`spec/contract.md` RF-GEN-01。当前只实现开发期 Python 解析器，不改变运行时 API，也不把 schema 文本当代码执行。
+输入：`spec/schema-format.md` 格式号 1，`spec/contract.md` RF-GEN-01。生成器是开发期 Python 工具；生成包在普通 `moon build` 中不需要 Python。schema 文本不被当作代码执行，也不访问网络。
 
 写入范围：
 
-- `tools/moonreflect-gen/schema_model.py`：严格 JSON、声明/字段/分支/payload、类型表达式、引用与 arity、闭合实例、确定性规范化 IR。
-- `tools/moonreflect-gen/main.py`：`--schema` 可重复、`--validate`、`--emit-ir`；退出码 0 成功、2 输入/校验失败。
-- `tools/moonreflect-gen/tests/test_schema_model.py`：13 个标准库 `unittest`。
-- `spec/fixtures/m4-schema/`：minimal、recursive、enum、unresolved、duplicate key、infinite 六组输入。
-- `scripts/verify_schema.py`：运行单元测试、正反 fixture 与确定性 IR 双跑，证据写入 `_build/evidence/schema/`。
+- `tools/moonreflect-gen/schema_model.py`：严格 JSON、声明/字段/分支/payload、类型表达式、引用与 arity、源图/公开图闭合实例、确定性规范化 IR。
+- `tools/moonreflect-gen/codegen.py`：确定性 MoonBit 源类型、工厂、TypeRef/TypeDesc、adapter、注册入口、manifest、`--check` 与原子单文件写入；`moon fmt` 固定格式。
+- `tools/moonreflect-gen/main.py`：`--schema` 可重复、`--validate`、`--emit-ir`、`--out`、`--check`；退出码 0 成功/一致、1 漂移、2 输入/生成错误。
+- `tools/moonreflect-gen/tests/`：18 个标准库 `unittest`。
+- `spec/fixtures/m4-schema/`：minimal、recursive、enum、generic-enum、unresolved、duplicate key、infinite。
+- `spec/fixtures/m4-generator/consumer/`：独立公共消费者模板，脚本在临时模块中物化。
+- `scripts/verify_schema.py`、`scripts/verify_generator.py`：解析与生成验收入口。
 
-已实现校验：
+已实现行为：
 
-- 拒绝重复 JSON key、`NaN`/`Infinity`、未知顶层/声明/字段/类型/payload key、bool 冒充整数、非法 namespace/name/id/version。
-- 拒绝重复声明 TypeKey、重复字段/分支 ID 或名称、空 tuple、unit 携带额外 key、MoonBit 关键字字段名。
-- 拒绝未解析 Named、arity 不匹配、未绑定 param、无 root、输入顺序改变身份。
-- 从 roots 展开闭合 Named 实例，保留字段/分支顺序，重复 root 幂等；有限递归 `Node -> Option[Node]` 可闭合；`Grow[T] -> Grow[Array[T]]` 在类型深度预算处返回 `LimitExceeded`。
-- 规范化 IR 按 TypeKey、TypeRef 固定顺序输出，内置标签使用契约顺序；对象 key 顺序、声明/roots 数组顺序不影响 IR。
+- 拒绝重复 JSON key、`NaN`/`Infinity`、未知 key、bool 冒充整数、非法 namespace/name/id/version、重复声明/成员、空 tuple、unit 额外 key、MoonBit 关键字字段名。
+- 拒绝未解析 Named、arity 不匹配、未绑定 param、无 root；有限递归 `Node -> Option[Node]` 可闭合；`Grow[T] -> Grow[Array[T]]` 在深度预算处返回 `LimitExceeded`。
+- 区分源类型图与公开 descriptor/registry 图：隐藏 struct 字段、隐藏 enum 分支及仅被隐藏边引用的 Named 类型保留在生成源类型中，但不进入公开 descriptor、adapter 或 registry。
+- 生成 `pub struct` / 泛型 struct、私有 enum repr + 公开 wrapper、泛型 enum repr、显式工厂、TypeRef/TypeDesc、标量/容器/递归 adapter、`adapter_*()` 与 `register(builder)`。
+- 生成文件为 `moon.pkg`、`types.generated.mbt`、`reflect.generated.mbt`、`moonreflect-manifest.json`；manifest 记录 generator 版本、format_version、schema digest 与文件清单。
+- `--out` 在临时包中运行锁定 `moon fmt` 后写入；`--check` 比较完整预期文件集合，检测内容漂移、缺失文件和额外 `*.generated.mbt`，不写文件。
 
 验证：
 
 ```sh
-python3 scripts/verify_schema.py
+MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
+  python3 scripts/verify_generator.py
 ```
 
-结果：10 个场景全部 PASS（13 个单元测试、3 个正 fixture、3 个反 fixture、两次确定性 IR 生成）。报告 `_build/evidence/schema/report.json`，SHA256 `9b744e1dd3579765a0178b454143ce5f17e8d6d9023d7c5a09dbde160297af66`。Python 实际版本记录在报告中；本检查点不依赖 MoonBit 工具链。
+结果：30 个场景全部 PASS；18 个 Python 单元测试；4 套生成包（struct/泛型 struct、enum、泛型 enum、递归 struct）；生成包 `moon fmt --check` PASS；独立 consumer 在 wasm-gc/js/native 的 debug/release 各 4/4 测试通过，共 24 个运行实例；`--check` 内容/缺文件/额外生成文件漂移均实测退出 1；两次生成逐字节一致。报告 `_build/evidence/generator/report.json`，SHA256 `ec69b42f8582a916bc42fc4976e3a1874e8776220aef94cb35199cfd921dbdb6`。
+
+解析器单独入口：`python3 scripts/verify_schema.py`，11 个场景 PASS，报告 `_build/evidence/schema/report.json`，SHA256 `7e743a11379aed5d69222073e5790c0e3f1eca9923838a8d21cfbe6a77ad9600`。
 
 ## 未完成
 
-- 生成 MoonBit 源类型、工厂、描述符、typed adapter、注册入口。
-- `--out`、`--check`、完整文件集合/字节漂移比较、staging/回滚或目录切换。
-- 生成包在独立消费者模块中的编译与 snapshot 运行。
-- 输入 8 MiB、10000 声明、10000 实例、深度 64 的精确边界压力测试；当前只验证了无限展开提前失败。
-- 生成标识符映射、跨 namespace/版本冲突、Unicode/转义、隐藏源图与公开 registry 图差异。
-- 独立 review、完整 M4/M5 与发布验收。
+- 多文件事务回滚或目录切换；当前是逐文件原子替换 + manifest 最后写入，不能承诺进程中断下无混合版本。
+- 历史生成文件的完整清理策略、符号链接/路径越界防护与故障注入。
+- 在真正独立发布的外部模块中 import 生成包；当前在临时模块内复制 runtime 包。
+- 输入 8 MiB、10000 声明、10000 实例、深度 64 的精确边界压力测试；当前验证无限展开提前失败。
+- 生成标识符映射的完整关键字/保留名矩阵、Unicode/转义、跨 namespace/版本兼容策略。
+- 独立实现 review、完整 M4/M5 与发布验收。

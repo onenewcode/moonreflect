@@ -98,7 +98,7 @@ def main() -> int:
         0,
         "OK",
     )
-    for name in ("minimal", "recursive", "enum"):
+    for name in ("minimal", "recursive", "enum", "generic-enum"):
         success = run(
             f"validate-{name}",
             [

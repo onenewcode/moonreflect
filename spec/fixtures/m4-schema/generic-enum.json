@@ -1,0 +1,34 @@
+{
+  "format_version": 1,
+  "namespace": "example.generic",
+  "declarations": [
+    {
+      "name": "Maybe",
+      "schema_version": 1,
+      "parameters": ["T"],
+      "kind": "enum",
+      "cases": [
+        { "id": 1, "name": "Nothing", "payload": { "kind": "unit" }, "reflect": true },
+        {
+          "id": 2,
+          "name": "Just",
+          "payload": {
+            "kind": "tuple",
+            "items": [{ "param": "T" }]
+          },
+          "reflect": true
+        }
+      ]
+    }
+  ],
+  "roots": [
+    {
+      "named": {
+        "namespace": "example.generic",
+        "name": "Maybe",
+        "schema_version": 1
+      },
+      "args": [{ "builtin": "Int" }]
+    }
+  ]
+}

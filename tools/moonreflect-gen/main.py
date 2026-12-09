@@ -10,6 +10,13 @@ from pathlib import Path
 import sys
 import tempfile
 
+from codegen import (
+    GenerationError,
+    Generator,
+    check_output,
+    format_generated,
+    write_output,
+)
 from schema_model import SchemaError, load_schema_set
 
 
@@ -51,20 +58,58 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="write the normalized declaration/instance IR to this path",
     )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        help="generate MoonBit source into this directory",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="with --out, compare generated files without writing",
+    )
     args = parser.parse_args(argv)
-    if not args.validate and args.emit_ir is None:
-        parser.error("choose --validate or --emit-ir")
+    modes = sum(
+        [
+            bool(args.validate),
+            args.emit_ir is not None,
+            args.out is not None,
+        ]
+    )
+    if modes != 1:
+        parser.error("choose exactly one of --validate, --emit-ir or --out")
+    if args.check and args.out is None:
+        parser.error("--check requires --out")
     try:
         schema = load_schema_set(args.schema)
         instances = schema.closed_instances()
         if args.emit_ir is not None:
             _write_json(args.emit_ir, schema.normalized())
+        if args.out is not None:
+            generator = Generator(schema)
+            files = format_generated(generator.files())
+            if args.check:
+                drift = check_output(args.out, files)
+                if drift:
+                    print("drift: " + ", ".join(drift), file=sys.stderr)
+                    return 1
+                print(
+                    f"check: PASS files={len(files)} "
+                    f"digest={generator.schema_digest}"
+                )
+                return 0
+            write_output(args.out, files)
+            print(
+                f"generate: PASS files={len(files)} "
+                f"digest={generator.schema_digest}"
+            )
+            return 0
         print(
             f"schema: PASS declarations={len(schema.declarations)} "
             f"roots={len(schema.roots)} instances={len(instances)}"
         )
         return 0
-    except SchemaError as error:
+    except (SchemaError, GenerationError) as error:
         print(str(error), file=sys.stderr)
         return 2
 

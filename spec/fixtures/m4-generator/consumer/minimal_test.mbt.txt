@@ -1,0 +1,29 @@
+///|
+test "M4 generated struct and generic adapters snapshot through registry" {
+  let user = @generated_minimal.User::new(7, "Ada", "hidden-sentinel")
+  let builder = @registry.RegistryBuilder::new()
+  generated_ok(@generated_minimal.register(builder))
+  let registry = generated_ok(builder.freeze())
+  let snapshot = generated_ok(
+    @access.snapshot(
+      @generated_minimal.adapter_N_example_model_User_1(),
+      user,
+      registry,
+      @access.SnapshotLimits::default(),
+    ),
+  )
+  assert_eq(generated_ok(snapshot.get_field(1)).as_int(), Ok(7))
+  assert_eq(generated_ok(snapshot.get_field(2)).as_string(), Ok("Ada"))
+  let fields = generated_ok(snapshot.fields())
+  assert_eq(fields.length(), 2)
+  let boxed = @generated_minimal.Box::new(9)
+  let box_snapshot = generated_ok(
+    @access.snapshot(
+      @generated_minimal.adapter_N_example_model_Box_1_B_Int(),
+      boxed,
+      registry,
+      @access.SnapshotLimits::default(),
+    ),
+  )
+  assert_eq(generated_ok(box_snapshot.get_field(1)).as_int(), Ok(9))
+}

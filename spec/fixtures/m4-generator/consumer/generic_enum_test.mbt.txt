@@ -1,0 +1,26 @@
+///|
+test "M4 generated generic enum adapters snapshot concrete instances" {
+  let builder = @registry.RegistryBuilder::new()
+  generated_ok(@generated_generic.register(builder))
+  let registry = generated_ok(builder.freeze())
+  let adapter = @generated_generic.adapter_N_example_generic_Maybe_1_B_Int()
+  let nothing = generated_ok(
+    @access.snapshot(
+      adapter,
+      @generated_generic.Maybe::new_Nothing(),
+      registry,
+      @access.SnapshotLimits::default(),
+    ),
+  )
+  assert_eq(generated_ok(nothing.case_id()), 1)
+  let just = generated_ok(
+    @access.snapshot(
+      adapter,
+      @generated_generic.Maybe::new_Just(5),
+      registry,
+      @access.SnapshotLimits::default(),
+    ),
+  )
+  assert_eq(generated_ok(just.case_id()), 2)
+  assert_eq(generated_ok(just.get_index(0)).as_int(), Ok(5))
+}
