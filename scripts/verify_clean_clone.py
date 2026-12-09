@@ -114,6 +114,34 @@ def main() -> int:
             }
         else:
             report["bench"] = {"status": "FAIL", "error": "bench report missing"}
+        external_completed = subprocess.run(
+            [sys.executable, "scripts/verify_external_module.py"],
+            cwd=clone,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        (EVIDENCE / "external.log").write_text(
+            external_completed.stdout,
+            encoding="utf-8",
+        )
+        external_report_path = clone / "_build/evidence/external-module/report.json"
+        external_ok = False
+        if external_report_path.exists():
+            external_report = json.loads(
+                external_report_path.read_text(encoding="utf-8")
+            )
+            external_ok = external_report.get("status") == "PASS"
+            report["external_module"] = {
+                "status": external_report.get("status"),
+                "report_sha256": sha256(external_report_path),
+            }
+        else:
+            report["external_module"] = {
+                "status": "FAIL",
+                "error": "external module report missing",
+            }
         completed = subprocess.run(
             [sys.executable, "scripts/verify_release.py"],
             cwd=clone,
@@ -150,6 +178,7 @@ def main() -> int:
             and clone_head == source_revision
             and clone_status == ""
             and bench_ok
+            and external_ok
             and clone_report.get("status") == "PASS"
             and all(item["status"] == "PASS" for item in suites)
         )

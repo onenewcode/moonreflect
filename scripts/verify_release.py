@@ -197,6 +197,15 @@ def main(argv: list[str] | None = None) -> int:
             bench = {}
         if bench.get("status") == "PASS":
             bench_status = "PASS"
+    external_path = ROOT / "_build/evidence/external-module/report.json"
+    external_status = "NOT RUN"
+    if external_path.exists():
+        try:
+            external = json.loads(external_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            external = {}
+        if external.get("status") == "PASS":
+            external_status = "PASS"
     checklist = [
         ("M1 public API baseline", "PASS" if snapshot.get("api_baseline_status") == "PASS" else "NOT RUN"),
         ("RF-META-01 / RF-ID-01", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
@@ -209,6 +218,7 @@ def main(argv: list[str] | None = None) -> int:
         ("RF-BE-01", "PASS" if snapshot.get("status") == "PASS" and generator.get("status") == "PASS" else "NOT RUN"),
         ("RF-AGENT-01 independent review", "NOT RUN"),
         ("Non-serialization walker consumer", "PASS" if snapshot.get("status") == "PASS" else "NOT RUN"),
+        ("External consumer module", external_status),
         ("Clean-directory reproduction", "NOT RUN"),
         ("API/schema/generator review", "NOT RUN"),
         ("Performance/resource baseline", bench_status),
