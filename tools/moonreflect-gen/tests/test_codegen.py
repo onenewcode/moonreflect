@@ -6,13 +6,19 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 TOOL_DIR = Path(__file__).resolve().parents[1]
 ROOT = TOOL_DIR.parents[1]
 sys.path.insert(0, str(TOOL_DIR))
 
-from codegen import Generator, check_output, write_output  # noqa: E402
+from codegen import (  # noqa: E402
+    GenerationError,
+    Generator,
+    check_output,
+    write_output,
+)
 from schema_model import SchemaError, load_schema_set  # noqa: E402
 
 
@@ -216,6 +222,66 @@ class CodegenTests(unittest.TestCase):
         (output / "extra.generated.mbt").unlink()
         (output / "moon.pkg").unlink()
         self.assertEqual(check_output(output, files), ["moon.pkg"])
+
+    def test_write_output_preserves_user_files_and_cleans_stale_generated(self):
+        schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])
+        files = Generator(schema).files()
+        output = self.directory / "generated"
+        output.mkdir()
+        (output / "notes.txt").write_text("keep", encoding="utf-8")
+        nested = output / "nested"
+        nested.mkdir()
+        (nested / "keep.txt").write_text("keep", encoding="utf-8")
+        (output / "old.generated.mbt").write_text("old", encoding="utf-8")
+        (output / "moonreflect-manifest.json").write_text(
+            json.dumps({"files": ["old.generated.mbt"]}),
+            encoding="utf-8",
+        )
+        write_output(output, files)
+        self.assertEqual((output / "notes.txt").read_text(encoding="utf-8"), "keep")
+        self.assertEqual(
+            (nested / "keep.txt").read_text(encoding="utf-8"),
+            "keep",
+        )
+        self.assertFalse((output / "old.generated.mbt").exists())
+        for name in files:
+            self.assertTrue((output / name).exists(), name)
+        manifest = json.loads(
+            (output / "moonreflect-manifest.json").read_text(encoding="utf-8")
+        )
+        self.assertNotIn("old.generated.mbt", manifest["files"])
+
+    def test_write_output_rejects_symlink_directory(self):
+        schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])
+        files = Generator(schema).files()
+        target = self.directory / "target"
+        target.mkdir()
+        link = self.directory / "link"
+        link.symlink_to(target)
+        with self.assertRaises(GenerationError):
+            write_output(link, files)
+
+    def test_write_output_rolls_back_on_swap_failure(self):
+        schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])
+        files = Generator(schema).files()
+        output = self.directory / "generated"
+        output.mkdir()
+        (output / "notes.txt").write_text("keep", encoding="utf-8")
+        real_replace = __import__("codegen").os.replace
+        calls = []
+
+        def failing_replace(source, destination):
+            calls.append((Path(source), Path(destination)))
+            if len(calls) == 2:
+                raise OSError("injected swap failure")
+            return real_replace(source, destination)
+
+        with patch("codegen.os.replace", side_effect=failing_replace):
+            with self.assertRaises(OSError):
+                write_output(output, files)
+        self.assertEqual((output / "notes.txt").read_text(encoding="utf-8"), "keep")
+        self.assertEqual(list(self.directory.glob(".moonreflect-*")), [])
+        self.assertEqual(len(calls), 3)
 
     def test_cli_out_and_check_exit_codes(self):
         output = self.directory / "generated"

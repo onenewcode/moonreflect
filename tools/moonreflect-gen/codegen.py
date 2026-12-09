@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tempfile
 from typing import Any
+import uuid
 
 from schema_model import (
     BUILTIN_ARITY,
@@ -713,12 +714,73 @@ def _atomic_write(path: Path, text: str) -> None:
 
 
 def write_output(out_dir: Path, files: dict[str, str]) -> None:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for name in sorted(files):
-        if name == MANIFEST_NAME:
-            continue
-        _atomic_write(out_dir / name, files[name])
-    _atomic_write(out_dir / MANIFEST_NAME, files[MANIFEST_NAME])
+    if out_dir.exists() and out_dir.is_symlink():
+        raise GenerationError(f"refusing to replace symlink output directory {out_dir}")
+    if out_dir.exists() and not out_dir.is_dir():
+        raise GenerationError(f"output path is not a directory: {out_dir}")
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(
+        tempfile.mkdtemp(
+            prefix=".moonreflect-staging-",
+            dir=out_dir.parent,
+        )
+    )
+    backup: Path | None = None
+    try:
+        if out_dir.exists():
+            old_manifest_files: set[str] = set()
+            manifest_path = out_dir / MANIFEST_NAME
+            if manifest_path.exists():
+                try:
+                    old_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    old_manifest = {}
+                old_manifest_files = {
+                    str(name) for name in old_manifest.get("files", [])
+                }
+            for entry in out_dir.iterdir():
+                if entry.name == MANIFEST_NAME:
+                    continue
+                if entry.name == MOON_PKG_NAME:
+                    continue
+                if entry.name in old_manifest_files:
+                    continue
+                if entry.name.endswith(".generated.mbt"):
+                    continue
+                destination = staging / entry.name
+                if entry.is_symlink():
+                    destination.symlink_to(os.readlink(entry))
+                elif entry.is_dir():
+                    shutil.copytree(entry, destination, symlinks=True)
+                else:
+                    shutil.copy2(entry, destination, follow_symlinks=False)
+        for name in sorted(files):
+            if name == MANIFEST_NAME:
+                continue
+            (staging / name).write_text(files[name], encoding="utf-8")
+        (staging / MANIFEST_NAME).write_text(
+            files[MANIFEST_NAME],
+            encoding="utf-8",
+        )
+        if out_dir.exists():
+            backup = out_dir.parent / (
+                ".moonreflect-backup-" + uuid.uuid4().hex
+            )
+            os.replace(out_dir, backup)
+            try:
+                os.replace(staging, out_dir)
+            except Exception:
+                os.replace(backup, out_dir)
+                raise
+            shutil.rmtree(backup)
+            backup = None
+        else:
+            os.replace(staging, out_dir)
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+        if backup is not None and backup.exists():
+            shutil.rmtree(backup, ignore_errors=True)
 
 
 def check_output(out_dir: Path, files: dict[str, str]) -> list[str]:

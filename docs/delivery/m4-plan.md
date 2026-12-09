@@ -11,7 +11,7 @@
 - `tools/moonreflect-gen/schema_model.py`：严格 JSON、声明/字段/分支/payload、类型表达式、引用与 arity、源图/公开图闭合实例、确定性规范化 IR。
 - `tools/moonreflect-gen/codegen.py`：确定性 MoonBit 源类型、工厂、TypeRef/TypeDesc、adapter、注册入口、manifest、`--check` 与原子单文件写入；`moon fmt` 固定格式。
 - `tools/moonreflect-gen/main.py`：`--schema` 可重复、`--validate`、`--emit-ir`、`--out`、`--check`；退出码 0 成功/一致、1 漂移、2 输入/生成错误。
-- `tools/moonreflect-gen/tests/`：18 个标准库 `unittest`。
+- `tools/moonreflect-gen/tests/`：21 个标准库 `unittest`。
 - `spec/fixtures/m4-schema/`：minimal、recursive、enum、generic-enum、unresolved、duplicate key、infinite。
 - `spec/fixtures/m4-generator/consumer/`：独立公共消费者模板，脚本在临时模块中物化。
 - `scripts/verify_schema.py`、`scripts/verify_generator.py`：解析与生成验收入口。
@@ -23,7 +23,7 @@
 - 区分源类型图与公开 descriptor/registry 图：隐藏 struct 字段、隐藏 enum 分支及仅被隐藏边引用的 Named 类型保留在生成源类型中，但不进入公开 descriptor、adapter 或 registry。
 - 生成 `pub struct` / 泛型 struct、私有 enum repr + 公开 wrapper、泛型 enum repr、显式工厂、TypeRef/TypeDesc、标量/容器/递归 adapter、`adapter_*()` 与 `register(builder)`。
 - 生成文件为 `moon.pkg`、`types.generated.mbt`、`reflect.generated.mbt`、`moonreflect-manifest.json`；manifest 记录 generator 版本、format_version、schema digest 与文件清单。
-- `--out` 在临时包中运行锁定 `moon fmt` 后写入；`--check` 比较完整预期文件集合，检测内容漂移、缺失文件和额外 `*.generated.mbt`，不写文件。
+- `--out` 在临时包中运行锁定 `moon fmt`，再通过 staging 目录 + backup swap 写入；保留输出目录中的非生成文件，清理旧 manifest 列出的文件和额外 `*.generated.mbt`，swap 失败时恢复旧目录，拒绝 symlink 输出目录。`--check` 比较完整预期文件集合，检测内容漂移、缺失文件和额外生成文件，不写文件。
 
 验证：
 
@@ -32,14 +32,14 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
   python3 scripts/verify_generator.py
 ```
 
-结果：30 个场景全部 PASS；18 个 Python 单元测试；4 套生成包（struct/泛型 struct、enum、泛型 enum、递归 struct）；生成包 `moon fmt --check` PASS；独立 consumer 在 wasm-gc/js/native 的 debug/release 各 4/4 测试通过，共 24 个运行实例；`--check` 内容/缺文件/额外生成文件漂移均实测退出 1；两次生成逐字节一致。报告 `_build/evidence/generator/report.json`，SHA256 `ec69b42f8582a916bc42fc4976e3a1874e8776220aef94cb35199cfd921dbdb6`。
+结果：32 个场景全部 PASS；21 个 Python 单元测试；4 套生成包（struct/泛型 struct、enum、泛型 enum、递归 struct）；生成包 `moon fmt --check` PASS；独立 consumer 在 wasm-gc/js/native 的 debug/release 各 4/4 测试通过，共 24 个运行实例；`--check` 内容/缺文件/额外生成文件漂移均实测退出 1；两次生成逐字节一致；真实 CLI 重生成保留用户文件并清理 stale 生成文件。报告 `_build/evidence/generator/report.json`，SHA256 `cb1506489b1befabd03a50c3bd846023c5ddba0d7ee47ce9b4a37b3fa345e15e`。
 
 解析器单独入口：`python3 scripts/verify_schema.py`，11 个场景 PASS，报告 `_build/evidence/schema/report.json`，SHA256 `7e743a11379aed5d69222073e5790c0e3f1eca9923838a8d21cfbe6a77ad9600`。
 
 ## 未完成
 
-- 多文件事务回滚或目录切换；当前是逐文件原子替换 + manifest 最后写入，不能承诺进程中断下无混合版本。
-- 历史生成文件的完整清理策略、符号链接/路径越界防护与故障注入。
+- 进程崩溃/断电一致性；当前是进程级 staging + backup swap，异常可回滚，但不承诺崩溃一致性。
+- 完整历史清理策略的跨版本迁移、符号链接/路径越界矩阵与更多故障注入。
 - 在真正独立发布的外部模块中 import 生成包；当前在临时模块内复制 runtime 包。
 - 输入 8 MiB、10000 声明、10000 实例、深度 64 的精确边界压力测试；当前验证无限展开提前失败。
 - 生成标识符映射的完整关键字/保留名矩阵、Unicode/转义、跨 namespace/版本兼容策略。

@@ -9,11 +9,11 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
   python3 scripts/verify_generator.py
 ```
 
-整体 exit 0。工具链匹配 `moon 0.1.20261207 (454d7df 2026-12-07)` 与 `moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)`，`toolchain_status` PASS。报告 `_build/evidence/generator/report.json`，SHA256 `ec69b42f8582a916bc42fc4976e3a1874e8776220aef94cb35199cfd921dbdb6`。
+整体 exit 0。工具链匹配 `moon 0.1.20261207 (454d7df 2026-12-07)` 与 `moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)`，`toolchain_status` PASS。报告 `_build/evidence/generator/report.json`，SHA256 `cb1506489b1befabd03a50c3bd846023c5ddba0d7ee47ce9b4a37b3fa345e15e`。
 
 | 项目 | 结果 |
 | --- | --- |
-| Python 单元测试 | 18/18 PASS |
+| Python 单元测试 | 21/21 PASS |
 | 生成包 | minimal、enum、generic-enum、recursive 共 4 套 |
 | `moon fmt --check` | 4 套生成包 PASS |
 | 生成包 check | wasm-gc/js/native 各 PASS |
@@ -22,8 +22,9 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
 | release build | 三后端各 PASS |
 | 运行测试实例 | 24 |
 | `--check` 漂移 | 内容变化/缺文件/额外 `*.generated.mbt` 均 exit 1 |
+| 事务重生成 | 保留用户文件、清理 stale 生成文件 |
 | 确定性 | enum 两次生成逐字节一致 |
-| 验收场景 | 30/30 PASS |
+| 验收场景 | 32/32 PASS |
 
 生成文件为 `moon.pkg`、`types.generated.mbt`、`reflect.generated.mbt`、`moonreflect-manifest.json`。`--out` 先经临时包 `moon fmt` 再逐文件原子替换，manifest 最后写入；`--check` 不写文件。
 
@@ -32,10 +33,11 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
 | 文件 | SHA256 |
 | --- | --- |
 | `tools/moonreflect-gen/schema_model.py` | `b58f52ac05432501c6387a94c44845a8a9774b98a65eb461850780860a752171` |
-| `tools/moonreflect-gen/codegen.py` | `bc261829af3ef9808153d12700969cd598dea6d8ca81d0c632ed94cef8ab003f` |
+| `tools/moonreflect-gen/codegen.py` | `6f6ce6f361118d1394d3e6089ff877f3504705dd3db669398c13df22d6e3cd1b` |
+| `tools/moonreflect-gen/tests/test_codegen.py` | `3f4d3ca410977c1385e40de21d2e6c233e7259d8f123b1775f0d56f679141cd1` |
 | `tools/moonreflect-gen/main.py` | `38a174501f1ff352f3830e4f0ea506039524a70da830792109019961f3b25e97` |
-| `scripts/verify_generator.py` | `9bfce740849c07c076dda38d7090d7cb4fff69f72c7718ade613af806325c927` |
+| `scripts/verify_generator.py` | `31865bcdcccd2da4172b93ab504aac777ed8edb7f8ad837e7e61edd00a46e4f3` |
 
 自引用说明：本文件在报告生成后写入了最终报告哈希，因此报告 `source_sha256` 中的 `spec/fixtures/m4-generator/handoff.md` 对应上一版本；其余源摘要与当前工具/fixture 一致。
 
-NOT RUN：多文件事务回滚/目录切换、历史产物清理与故障注入、真正独立发布模块、输入/实例/声明精确边界压力、独立实现 review、完整 M4/M5 与发布验收。
+NOT RUN：进程崩溃/断电一致性、完整跨版本历史迁移与更多故障注入、真正独立发布模块、输入/实例/声明精确边界压力、独立实现 review、完整 M4/M5 与发布验收。

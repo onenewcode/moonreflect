@@ -247,6 +247,39 @@ def main() -> int:
             )[0] and success
 
         generated = module / "generated_minimal"
+        user_file = generated / "notes.txt"
+        stale = generated / "stale.generated.mbt"
+        user_file.write_text("keep\n", encoding="utf-8")
+        stale.write_text("stale\n", encoding="utf-8")
+        regenerate_ok = run(
+            "transaction-regenerate",
+            [
+                sys.executable,
+                str(TOOL),
+                "--schema",
+                "spec/fixtures/m4-schema/minimal.json",
+                "--out",
+                str(generated),
+            ],
+        )[0]
+        transaction_ok = (
+            regenerate_ok
+            and user_file.read_text(encoding="utf-8") == "keep\n"
+            and not stale.exists()
+        )
+        results.append(
+            {
+                "scenario_id": "transaction-preserve-user-file",
+                "status": "PASS" if transaction_ok else "FAIL",
+                "artifact": "transaction-regenerate.log",
+            }
+        )
+        save()
+        print(
+            f"transaction-preserve-user-file: "
+            f"{'PASS' if transaction_ok else 'FAIL'}"
+        )
+        success = success and transaction_ok
         check_command = [
             sys.executable,
             str(TOOL),
