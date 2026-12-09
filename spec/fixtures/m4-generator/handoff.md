@@ -9,11 +9,11 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
   python3 scripts/verify_generator.py
 ```
 
-整体 exit 0。工具链匹配 `moon 0.1.20261207 (454d7df 2026-12-07)` 与 `moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)`，`toolchain_status` PASS。报告 `_build/evidence/generator/report.json`，SHA256 `42165d9f2e689590012132ea772b77342dff317646ea0ee9a470de08ea28ccac`。
+整体 exit 0。工具链匹配 `moon 0.1.20261207 (454d7df 2026-12-07)` 与 `moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)`，`toolchain_status` PASS。最终 clean-clone 报告 `_build/evidence/clean-clone/report.json`，SHA256 `1bd97bbfa910f67289b23b588ad0dda83ad9491e8ce5c96680e7f8f4cb7a2980`。
 
 | 项目 | 结果 |
 | --- | --- |
-| Python 单元测试 | 24/24 PASS |
+| Python 单元测试 | 25/25 PASS |
 | 生成包 | minimal、enum、generic-enum、recursive 共 4 套 |
 | `moon fmt --check` | 4 套生成包 PASS |
 | 生成包 check | wasm-gc/js/native 各 PASS |
@@ -34,7 +34,7 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
 | --- | --- |
 | `tools/moonreflect-gen/schema_model.py` | `b58f52ac05432501c6387a94c44845a8a9774b98a65eb461850780860a752171` |
 | `tools/moonreflect-gen/codegen.py` | `0947e1ea5e1e7cfa7ae9a79229d92c27a75a86cf0e0b48d1658b1c9ac14193ec` |
-| `tools/moonreflect-gen/tests/test_codegen.py` | `3f4d3ca410977c1385e40de21d2e6c233e7259d8f123b1775f0d56f679141cd1` |
+| `tools/moonreflect-gen/tests/test_codegen.py` | `93349fd250f36864fb497bf03b8899b91339845f9550d74d488bddd12b88a8e4` |
 | `tools/moonreflect-gen/tests/test_schema_model.py` | `d0de7a0644520e6694334312d92030a511e90f0d49469f52d0faec845a489662` |
 | `tools/moonreflect-gen/main.py` | `38a174501f1ff352f3830e4f0ea506039524a70da830792109019961f3b25e97` |
 | `scripts/verify_generator.py` | `31865bcdcccd2da4172b93ab504aac777ed8edb7f8ad837e7e61edd00a46e4f3` |

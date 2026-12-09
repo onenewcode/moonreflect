@@ -34,11 +34,11 @@ MOONREFLECT_TOOLCHAIN_BIN=/private/tmp/moonreflect-toolchain/extract/bin \
   python3 scripts/verify_generator.py
 ```
 
-结果：32 个场景全部 PASS；24 个 Python 单元测试（含精确预算边界）；4 套生成包（struct/泛型 struct、enum、泛型 enum、递归 struct）；生成包 `moon fmt --check` PASS；独立 consumer 在 wasm-gc/js/native 的 debug/release 各 4/4 测试通过，共 24 个运行实例；`--check` 内容/缺文件/额外生成文件漂移均实测退出 1；两次生成逐字节一致；真实 CLI 重生成保留用户文件并清理 stale 生成文件。报告 `_build/evidence/generator/report.json`，SHA256 `42165d9f2e689590012132ea772b77342dff317646ea0ee9a470de08ea28ccac`。
+结果：32 个场景全部 PASS；25 个 Python 单元测试（含精确预算边界与标识符矩阵）；4 套生成包（struct/泛型 struct、enum、泛型 enum、递归 struct）；生成包 `moon fmt --check` PASS；独立 consumer 在 wasm-gc/js/native 的 debug/release 各 4/4 测试通过，共 24 个运行实例；`--check` 内容/缺文件/额外生成文件漂移均实测退出 1；两次生成逐字节一致；真实 CLI 重生成保留用户文件并清理 stale 生成文件。最终 clean-clone 报告 `_build/evidence/clean-clone/report.json`，SHA256 `1bd97bbfa910f67289b23b588ad0dda83ad9491e8ce5c96680e7f8f4cb7a2980`。
 
 解析器单独入口：`python3 scripts/verify_schema.py`，11 个场景 PASS，报告 `_build/evidence/schema/report.json`，SHA256 `e0b84db24550ff095a8f3d9df57d362afa49cb6fa588e2efe2ecbac9b2bd2160`。
 
-独立外部模块入口：`python3 scripts/verify_external_module.py`，报告 `_build/evidence/external-module/report.json`，SHA256 `1b9369c06f3209841157805c9aa990e819b328cb6e6c30912843b44125f572ae`。最终 clean-clone 报告 `_build/evidence/clean-clone/report.json` 覆盖 release、bench 与外部模块，SHA256 `02d53c00348a9da8f63f140b2e6fc1e4ed03621a2d1495f7950e73138f360fa3`。
+独立外部模块入口：`python3 scripts/verify_external_module.py`，报告 `_build/evidence/external-module/report.json`，SHA256 `4bfc9e3a48b6e4283d48dd0df5a1135abff3a096c3c933ddfd3812de97b11cf8`。最终 clean-clone 报告 `_build/evidence/clean-clone/report.json` 覆盖 release、bench 与外部模块，SHA256 `1bd97bbfa910f67289b23b588ad0dda83ad9491e8ce5c96680e7f8f4cb7a2980`。
 
 ## 未完成
 
