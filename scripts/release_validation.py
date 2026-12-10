@@ -18,6 +18,13 @@ FIXTURES = (
     "m1-identity", "m2-metadata", "m2-registry", "m3-value",
     "m3-value-composite", "m3-snapshot",
 )
+COMPARISONS = {
+    "deterministic-ir", "transaction-preserve-user-file", "deterministic-generation",
+}
+EXPECTED_FAILURES = {
+    "reject-invalid-unresolved": 2, "reject-invalid-duplicate-key": 2,
+    "reject-infinite": 2, "check-drift-content": 1, "check-drift-missing": 1,
+}
 
 
 def sha256(path: Path) -> str:
@@ -67,12 +74,21 @@ def indexed(data: dict) -> dict[str, dict]:
         if name in result or row.get("status") != "PASS":
             return {}
         code = row.get("exit_code")
-        if code is not None:
-            if row.get("expected_compile_failure"):
-                if type(code) is not int or code == 0:
-                    return {}
-            elif code != row.get("expected_exit_code", 0):
+        if name in COMPARISONS:
+            if "exit_code" in row and code != 0:
                 return {}
+        elif row.get("expected_compile_failure"):
+            if type(code) is not int or code <= 0:
+                return {}
+        else:
+            expected = EXPECTED_FAILURES.get(name, 0)
+            if type(code) is not int or code != expected:
+                return {}
+            if row.get("expected_exit_code", expected) != expected:
+                return {}
+        count = row.get("executed_tests", 0)
+        if type(count) is not int or count < 0:
+            return {}
         result[name] = row
     return result
 
@@ -147,7 +163,9 @@ def bench_valid(data: dict, root: Path, candidate: str, contract: str) -> bool:
     rows = data.get("moon_bench", [])
     if not isinstance(rows, list) or len(rows) != len(BACKENDS):
         return False
-    if {row.get("backend") for row in rows if isinstance(row, dict)} != set(BACKENDS):
+    if any(not isinstance(row, dict) or not isinstance(row.get("backend"), str) for row in rows):
+        return False
+    if {row.get("backend") for row in rows} != set(BACKENDS):
         return False
     for row in rows:
         if (
@@ -184,9 +202,18 @@ def external_valid(data: dict, root: Path, candidate: str, contract: str) -> boo
 def resolve_artifact(base: Path, relative: object) -> Path | None:
     if not isinstance(relative, str) or not relative or Path(relative).is_absolute():
         return None
+    if ".." in Path(relative).parts:
+        return None
     path = base / relative
     try:
-        if not path.resolve().is_relative_to(base.resolve()) or path.is_symlink():
+        if not path.resolve().is_relative_to(base.resolve()):
+            return None
+        cursor = path
+        while cursor != base:
+            if cursor.is_symlink():
+                return None
+            cursor = cursor.parent
+        if path.is_symlink():
             return None
     except OSError:
         return None
@@ -202,6 +229,22 @@ def artifact_report(base: Path, reference: object) -> dict:
     return load_report(path)
 
 
+def required_logs(data: dict, folder: str) -> set[str] | None:
+    """Enumerate every command log, including pure comparisons' input logs."""
+    result = set()
+    rows = data.get("results")
+    if not isinstance(rows, list) or not rows:
+        return None
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("artifact"), str):
+            return None
+        for name in row["artifact"].split(" / "):
+            if not name or Path(name).name != name or not name.endswith(".log"):
+                return None
+            result.add(f"artifacts/{folder}/{name}")
+    return result
+
+
 def clean_bundle(root: Path, candidate: str, contract: str) -> tuple[bool, dict, dict[str, dict]]:
     base = root / "_build/evidence/clean-clone"
     clean = load_report(base / "report.json")
@@ -210,17 +253,38 @@ def clean_bundle(root: Path, candidate: str, contract: str) -> tuple[bool, dict,
         and clean.get("clone_head") == clean.get("source_revision")
         and clean.get("clone_clean_before") is True
         and clean.get("clone_clean_after") is True
+        and clean.get("clone_exit_code") == 0
+        and clean.get("clone_candidate_sha256") == candidate
+        and clean.get("clone_contract_revision") == contract
         and clean.get("bench_exit_code") == 0 and clean.get("external_exit_code") == 0
         and clean.get("release_exit_code") == 0
     ):
         return False, clean, {}
-    artifacts = clean.get("artifacts")
-    if not isinstance(artifacts, dict) or not artifacts:
+    entries = clean.get("artifacts")
+    if not isinstance(entries, list) or not entries:
         return False, clean, {}
+    artifacts = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            return False, clean, {}
+        relative = entry["path"]
+        if relative in artifacts or not relative.startswith("artifacts/"):
+            return False, clean, {}
+        artifacts[relative] = entry.get("sha256")
     for relative, digest in artifacts.items():
         path = resolve_artifact(base, relative)
         if path is None or sha256(path) != digest:
             return False, clean, {}
+    actual = {
+        path.relative_to(base).as_posix()
+        for path in (base / "artifacts").rglob("*") if path.is_file()
+    }
+    if actual != artifacts.keys():
+        return False, clean, {}
+    required = {
+        f"artifacts/{name}/report.json"
+        for name in (*SUITES, "release", "bench", "external-module")
+    }
     release = artifact_report(base, clean.get("release_report"))
     bench = artifact_report(base, clean.get("bench_report"))
     external = artifact_report(base, clean.get("external_report"))
@@ -230,6 +294,23 @@ def clean_bundle(root: Path, candidate: str, contract: str) -> tuple[bool, dict,
         and external_valid(external, root, candidate, contract)
     ):
         return False, clean, {}
+    for key, folder in (
+        ("release_report", "release"), ("bench_report", "bench"),
+        ("external_report", "external-module"),
+    ):
+        reference = clean.get(key, {})
+        expected = f"artifacts/{folder}/report.json"
+        if reference.get("path") != expected or reference.get("sha256") != artifacts.get(expected):
+            return False, clean, {}
+    external_logs = required_logs(external, "external-module")
+    if external_logs is None:
+        return False, clean, {}
+    required.update(external_logs)
+    for row in bench["moon_bench"]:
+        log = row.get("log")
+        if not isinstance(log, str) or Path(log).name != log or not log.endswith(".log"):
+            return False, clean, {}
+        required.add(f"artifacts/bench/{log}")
     suites = release.get("suites", [])
     if not isinstance(suites, list) or len(suites) != len(SUITES):
         return False, clean, {}
@@ -248,9 +329,20 @@ def clean_bundle(root: Path, candidate: str, contract: str) -> tuple[bool, dict,
             summary.get("exit_code") != 0 or summary.get("status") != "PASS"
             or not positive(summary.get("scenarios"))
             or not suite_valid(name, data, root, candidate, contract)
+            or summary.get("scenarios") != len(data.get("results", []))
+            or summary.get("executed_tests") != sum(
+                row.get("executed_tests", 0) for row in data.get("results", [])
+            )
         ):
             return False, clean, {}
+        logs = required_logs(data, name)
+        if logs is None:
+            return False, clean, {}
+        required.update(logs)
+        required.add(f"artifacts/release/{name}.log")
         reports[name] = data
+    if not required <= artifacts.keys():
+        return False, clean, {}
     reports["bench"] = bench
     reports["external-module"] = external
     return len(reports) == 5, clean, reports
@@ -270,6 +362,22 @@ def review_receipt(path: Path, root: Path, candidate: str, contract: str) -> dic
     record_path = resolve_artifact(root, record.get("path")) if isinstance(record, dict) else None
     if record_path is None or sha256(record_path) != record.get("sha256"):
         valid = False
+    else:
+        recorded = load_report(record_path)
+        header = (
+            "format_version", "scope", "reviewer", "decision", "source_revision",
+            "contract_revision", "candidate_sha256", "independent", "blocking_findings",
+            "reviewed_files",
+        )
+        if not (
+            record_path.suffix == ".json"
+            and record_path.is_relative_to(root / "docs/delivery/reviews")
+            and all(key in recorded and recorded[key] == data.get(key) for key in header)
+            and isinstance(recorded.get("findings"), list)
+            and isinstance(recorded.get("validation"), list) and recorded["validation"]
+            and isinstance(recorded.get("limitations"), list)
+        ):
+            valid = False
     files = data.get("reviewed_files")
     if not isinstance(files, dict) or not files:
         valid = False

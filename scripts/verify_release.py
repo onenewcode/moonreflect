@@ -104,6 +104,8 @@ def main(argv: list[str] | None = None) -> int:
         }
 
     suite_reports: dict[str, dict] = {}
+    suite_ok: dict[str, bool] = {}
+    bundle_reports: dict[str, dict] = {}
     success = source.returncode == 0 and bool(binding["source_revision"])
     if args.use_clean_clone_evidence:
         bundle_ok, clean, bundle_reports = clean_bundle(
@@ -117,6 +119,18 @@ def main(argv: list[str] | None = None) -> int:
         success = success and bundle_ok
         for name in ("snapshot", "schema", "generator"):
             suite_reports[name] = bundle_reports.get(name, {})
+            suite_ok[name] = bundle_ok
+            data = suite_reports[name]
+            path = ROOT / "_build/evidence/clean-clone/artifacts" / name / "report.json"
+            rows = data.get("results", [])
+            report["suites"].append({
+                "name": name, "status": "PASS" if bundle_ok else "FAIL",
+                "exit_code": 0 if bundle_ok else 1,
+                "executed_tests": sum(int(item.get("executed_tests", 0) or 0) for item in rows),
+                "scenarios": len(rows),
+                "report": str(path.relative_to(ROOT)),
+                "report_sha256": sha256(path) if path.is_file() else None,
+            })
     else:
         for name, script in SUITES:
             completed = subprocess.run(
@@ -133,11 +147,17 @@ def main(argv: list[str] | None = None) -> int:
                 and suite_valid(name, data, ROOT, binding["candidate_sha256"], binding["contract_revision"])
             )
             success = success and valid
+            suite_ok[name] = valid
+            rows = data.get("results", [])
             report["suites"].append({
                 "name": name,
                 "exit_code": completed.returncode,
                 "status": "PASS" if valid else "FAIL",
-                "executed_tests": data.get("executed_tests"),
+                "executed_tests": sum(
+                    item.get("executed_tests", 0) or 0
+                    for item in rows if isinstance(item, dict)
+                    and type(item.get("executed_tests", 0) or 0) is int
+                ) if isinstance(rows, list) else 0,
                 "scenarios": len(data.get("results", [])) if isinstance(data.get("results"), list) else 0,
                 "report": f"_build/evidence/{name}/report.json",
                 "report_sha256": sha256(path) if path.is_file() else None,
@@ -162,13 +182,10 @@ def main(argv: list[str] | None = None) -> int:
 
     bench_path = ROOT / "_build/evidence/bench/report.json"
     external_path = ROOT / "_build/evidence/external-module/report.json"
-    bench = load_report(bench_path)
-    external = load_report(external_path)
+    bench = bundle_reports.get("bench", {}) if args.use_clean_clone_evidence else load_report(bench_path)
+    external = bundle_reports.get("external-module", {}) if args.use_clean_clone_evidence else load_report(external_path)
     bench_ok = bench_valid(bench, ROOT, binding["candidate_sha256"], binding["contract_revision"])
     external_ok = external_valid(external, ROOT, binding["candidate_sha256"], binding["contract_revision"])
-    if not args.evidence_only and not args.use_clean_clone_evidence:
-        success = success and bench_ok and external_ok
-
     reviews = []
     for value in args.review_evidence:
         path = Path(value)
@@ -180,18 +197,21 @@ def main(argv: list[str] | None = None) -> int:
     implementation_review = any(item.get("scope") == "implementation" and item.get("status") == "PASS" for item in reviews)
     api_review = any(item.get("scope") == "api-schema-generator" and item.get("status") == "PASS" for item in reviews)
     clean_ok = args.use_clean_clone_evidence and report.get("clean_clone", {}).get("status") == "PASS"
+    snapshot_ok = suite_ok.get("snapshot", False)
+    generator_ok = suite_ok.get("generator", False)
+    schema_ok = suite_ok.get("schema", False)
     checklist = [
-        ("M1 public API baseline", snapshot.get("api_baseline_status") == "PASS"),
-        ("RF-META-01 / RF-ID-01", snapshot.get("status") == "PASS"),
-        ("RF-REG-01", snapshot.get("status") == "PASS"),
-        ("RF-VAL-01", snapshot.get("status") == "PASS"),
-        ("RF-VIS-01", snapshot.get("status") == "PASS"),
-        ("RF-ERR-01", snapshot.get("status") == "PASS"),
-        ("RF-GEN-01", generator.get("status") == "PASS"),
-        ("RF-SAFE-01", snapshot.get("status") == "PASS"),
-        ("RF-BE-01", snapshot.get("status") == "PASS" and generator.get("status") == "PASS"),
+        ("M1 public API baseline", snapshot_ok),
+        ("RF-META-01 / RF-ID-01", snapshot_ok),
+        ("RF-REG-01", snapshot_ok),
+        ("RF-VAL-01", snapshot_ok),
+        ("RF-VIS-01", snapshot_ok),
+        ("RF-ERR-01", snapshot_ok and schema_ok),
+        ("RF-GEN-01", generator_ok and schema_ok),
+        ("RF-SAFE-01", snapshot_ok),
+        ("RF-BE-01", snapshot_ok and generator_ok),
         ("RF-AGENT-01 independent review", implementation_review),
-        ("Non-serialization walker consumer", snapshot.get("status") == "PASS"),
+        ("Non-serialization walker consumer", snapshot_ok),
         ("External consumer module", external_ok),
         ("Clean-directory reproduction", clean_ok),
         ("API/schema/generator review", api_review),
@@ -200,8 +220,9 @@ def main(argv: list[str] | None = None) -> int:
         ("M6 write/call extensions", True),
     ]
     report["checklist"] = [{"item": name, "status": "PASS" if value else "NOT RUN"} for name, value in checklist]
+    report["checklist"][-1]["status"] = "N/A"
     report["blockers"] = [name for name, value in checklist if not value]
-    report["release_status"] = "READY" if not report["blockers"] else "NOT READY"
+    report["release_status"] = "READY" if success and not report["blockers"] and not args.evidence_only else "NOT READY"
     report["status"] = "PASS" if success else "FAIL"
     report["finished_utc"] = datetime.now(timezone.utc).isoformat()
     save()
