@@ -420,6 +420,10 @@ def review_receipt(path: Path, root: Path, candidate: str, contract: str) -> dic
                 and entry.get("exit_code") == 0
                 for entry in validations
             )
+            and all(
+                isinstance(finding, dict)
+                for finding in findings
+            )
             and isinstance(recorded.get("limitations"), list)
         ):
             valid = False
