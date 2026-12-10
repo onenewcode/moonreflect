@@ -1,10 +1,5 @@
 ///|
-fn is_error(
-  result : Result[
-    @lib.ParsedSchema,
-    @lib.SchemaError,
-  ],
-) -> Bool {
+fn is_error(result : Result[@lib.ParsedSchema, @lib.SchemaError]) -> Bool {
   match result {
     Ok(_) => false
     Err(_) => true
@@ -72,15 +67,11 @@ test "named and parameter type expressions parse" {
 test "named type expression rejects invalid keys" {
   let bad_namespace = "{\"named\":{\"namespace\":\"Example.Model\",\"name\":\"Box\",\"schema_version\":1}}"
   assert_true(
-    is_type_error(
-      @lib.parse_type_expr(parse_json(bad_namespace), "named"),
-    ),
+    is_type_error(@lib.parse_type_expr(parse_json(bad_namespace), "named")),
   )
   let bad_version = "{\"named\":{\"namespace\":\"example.model\",\"name\":\"Box\",\"schema_version\":0}}"
   assert_true(
-    is_type_error(
-      @lib.parse_type_expr(parse_json(bad_version), "named"),
-    ),
+    is_type_error(@lib.parse_type_expr(parse_json(bad_version), "named")),
   )
 }
 
@@ -91,10 +82,7 @@ fn parse_json(text : String) -> @json.Json raise @json.ParseError {
 
 ///|
 test "builtin type expressions parse with exact arity" {
-  let int = @lib.parse_type_expr(
-    parse_json("{\"builtin\":\"Int\"}"),
-    "int",
-  )
+  let int = @lib.parse_type_expr(parse_json("{\"builtin\":\"Int\"}"), "int")
   match int {
     Ok(expr) => assert_eq(expr.tag, "Int")
     Err(_) => fail("Int should parse")
@@ -113,10 +101,7 @@ test "builtin type expressions parse with exact arity" {
 test "builtin type expressions reject arity errors and multiple forms" {
   assert_true(
     is_type_error(
-      @lib.parse_type_expr(
-        parse_json("{\"builtin\":\"Array\"}"),
-        "array",
-      ),
+      @lib.parse_type_expr(parse_json("{\"builtin\":\"Array\"}"), "array"),
     ),
   )
   assert_true(
@@ -130,12 +115,7 @@ test "builtin type expressions reject arity errors and multiple forms" {
 }
 
 ///|
-fn is_type_error(
-  result : Result[
-    @lib.TypeExpr,
-    @lib.SchemaError,
-  ],
-) -> Bool {
+fn is_type_error(result : Result[@lib.TypeExpr, @lib.SchemaError]) -> Bool {
   match result {
     Ok(_) => false
     Err(_) => true
@@ -163,7 +143,7 @@ test "duplicate declaration fields are rejected" {
 
 ///|
 test "fractional and exponent JSON numbers are rejected as ids" {
-  let base = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"User\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[{\"id\":%s,\"name\":\"id\",\"type\":{\"builtin\":\"Int\"}}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"User\",\"schema_version\":1}}]}"
+  let base = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"User\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[{\"id\":%s,\"name\":\"id\",\"type\":{\"builtin\":\"Int\"},\"reflect\":true}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"User\",\"schema_version\":1}}]}"
   let fraction = base.replace(old="%s", new="1.0")
   let exponent = base.replace(old="%s", new="1e0")
   assert_true(is_error(@lib.parse_schema(fraction)))
@@ -172,7 +152,7 @@ test "fractional and exponent JSON numbers are rejected as ids" {
 
 ///|
 test "MoonBit keywords are rejected in source names" {
-  let field_text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"User\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"let\",\"type\":{\"builtin\":\"Int\"}}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"User\",\"schema_version\":1}}]}"
+  let field_text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"User\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"let\",\"type\":{\"builtin\":\"Int\"},\"reflect\":true}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"User\",\"schema_version\":1}}]}"
   assert_true(is_error(@lib.parse_schema(field_text)))
   let decl_text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"Self\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"Self\",\"schema_version\":1}}]}"
   assert_true(is_error(@lib.parse_schema(decl_text)))
@@ -200,12 +180,7 @@ test "duplicate declaration TypeKeys are rejected" {
 }
 
 ///|
-fn is_set_error(
-  result : Result[
-    @lib.SchemaSet,
-    @lib.SchemaError,
-  ],
-) -> Bool {
+fn is_set_error(result : Result[@lib.SchemaSet, @lib.SchemaError]) -> Bool {
   match result {
     Ok(_) => false
     Err(_) => true
@@ -274,19 +249,16 @@ fn schema_with_declarations(count : Int32, prefix : String) -> String {
 
 ///|
 test "merged declaration total enforces the limit" {
-  let first = match
-    @lib.parse_schema(schema_with_declarations(5000, "A")) {
+  let first = match @lib.parse_schema(schema_with_declarations(5000, "A")) {
     Ok(value) => value
     Err(_) => fail("first batch should parse")
   }
-  let second = match
-    @lib.parse_schema(schema_with_declarations(5000, "B")) {
+  let second = match @lib.parse_schema(schema_with_declarations(5000, "B")) {
     Ok(value) => value
     Err(_) => fail("second batch should parse")
   }
   assert_true(is_set_error(@lib.merge_schemas([first, second])))
-  let exact = match
-    @lib.parse_schema(schema_with_declarations(5000, "C")) {
+  let exact = match @lib.parse_schema(schema_with_declarations(5000, "C")) {
     Ok(value) => value
     Err(_) => fail("exact batch should parse")
   }
@@ -326,7 +298,7 @@ test "unresolved named roots fail resolution" {
 
 ///|
 test "normalized IR is deterministic and includes roots/instances" {
-  let text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"User\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"id\",\"type\":{\"builtin\":\"Int\"}}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"User\",\"schema_version\":1}}]}"
+  let text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"User\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"id\",\"type\":{\"builtin\":\"Int\"},\"reflect\":true}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"User\",\"schema_version\":1}}]}"
   let parsed = match @lib.parse_schema(text) {
     Ok(value) => value
     Err(_) => fail("schema should parse")
@@ -344,4 +316,122 @@ test "normalized IR is deterministic and includes roots/instances" {
   assert_eq(first, second)
   assert_true(first.contains("\"roots\""))
   assert_true(first.contains("\"instances\""))
+}
+
+///|
+test "generated source types are deterministic and private" {
+  let text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"User\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"id\",\"type\":{\"builtin\":\"Int\"}}]},{\"name\":\"Event\",\"schema_version\":1,\"parameters\":[],\"kind\":\"enum\",\"cases\":[{\"id\":1,\"name\":\"Ready\",\"payload\":{\"kind\":\"unit\"}}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"User\",\"schema_version\":1}}]}"
+  let parsed = @lib.parse_schema(text).unwrap()
+  let set = @lib.merge_schemas([parsed]).unwrap()
+  let resolved = @lib.resolve_schema(set).unwrap()
+  let first = @lib.generated_types(resolved)
+  let second = @lib.generated_types(resolved)
+  assert_eq(first, second)
+  assert_true(first.contains("pub struct User"))
+  assert_true(first.contains("priv id : Int32"))
+  assert_true(first.contains("priv enum EventRepr"))
+}
+
+///|
+test "generated reflect refs and register are deterministic" {
+  let text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"User\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"id\",\"type\":{\"builtin\":\"Int\"},\"reflect\":true}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"User\",\"schema_version\":1}}]}"
+  let parsed = @lib.parse_schema(text).unwrap()
+  let set = @lib.merge_schemas([parsed]).unwrap()
+  let resolved = @lib.resolve_schema(set).unwrap()
+  let refs = @lib.generated_reflect_refs(resolved)
+  assert_true(
+    refs.contains("fn ref_") && refs.contains("User"),
+  )
+  assert_true(refs.contains("@core.TypeRef::builtin(@core.BuiltinTag::Int"))
+  let register = @lib.generated_register(resolved)
+  assert_true(register.contains("builder.add_batch([") && register.contains("desc_"))
+}
+
+///|
+fn resolve_text(text : String) -> @lib.ResolvedSchema {
+  let parsed = @lib.parse_schema(text).unwrap()
+  let set = @lib.merge_schemas([parsed]).unwrap()
+  @lib.resolve_schema(set).unwrap()
+}
+
+///|
+test "generic refs mangle arguments and enum payloads are generated" {
+  let text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"Box\",\"schema_version\":1,\"parameters\":[\"T\"],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"value\",\"type\":{\"param\":\"T\"},\"reflect\":true}]},{\"name\":\"Event\",\"schema_version\":1,\"parameters\":[],\"kind\":\"enum\",\"cases\":[{\"id\":1,\"name\":\"Count\",\"payload\":{\"kind\":\"tuple\",\"items\":[{\"builtin\":\"Int\"}]},\"reflect\":true}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"Box\",\"schema_version\":1},\"args\":[{\"builtin\":\"Int\"}]},{\"named\":{\"namespace\":\"example.model\",\"name\":\"Box\",\"schema_version\":1},\"args\":[{\"builtin\":\"String\"}]},{\"named\":{\"namespace\":\"example.model\",\"name\":\"Event\",\"schema_version\":1}}]}"
+  let resolved = resolve_text(text)
+  let refs = @lib.generated_reflect_refs(resolved)
+  assert_true(refs.contains("Box") && refs.contains("Int"))
+  assert_true(refs.contains("String"))
+  assert_true(refs.contains("builtin(@core.BuiltinTag::Int"))
+  let descriptors = @lib.generated_descriptors(resolved)
+  assert_true(descriptors.contains("@core.CasePayload::tuple"))
+}
+
+///|
+test "hidden-only types are not registered" {
+  let text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"Secret\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"token\",\"type\":{\"builtin\":\"String\"}}]},{\"name\":\"User\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"id\",\"type\":{\"builtin\":\"Int\"},\"reflect\":true},{\"id\":2,\"name\":\"secret\",\"type\":{\"named\":{\"namespace\":\"example.model\",\"name\":\"Secret\",\"schema_version\":1}},\"reflect\":false}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"User\",\"schema_version\":1}}]}"
+  let resolved = resolve_text(text)
+  let register = @lib.generated_register(resolved)
+  assert_eq(register.split("desc_").count(), 2)
+}
+
+///|
+test "declaration order does not change generated types" {
+  let a = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"A\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]},{\"name\":\"B\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"A\",\"schema_version\":1}}]}"
+  let b = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"B\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]},{\"name\":\"A\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"A\",\"schema_version\":1}}]}"
+  assert_eq(@lib.generated_types(resolve_text(a)), @lib.generated_types(resolve_text(b)))
+}
+
+///|
+test "empty struct factory is valid" {
+  let text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"Empty\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"Empty\",\"schema_version\":1}}]}"
+  let generated = @lib.generated_types(resolve_text(text))
+  assert_true(generated.contains("pub fn Empty::new() -> Empty"))
+  assert_false(generated.contains("{" + " , }"))
+}
+
+///|
+fn types_error(schema : @lib.ResolvedSchema) -> Bool {
+  match @lib.generate_types_checked(schema) {
+    Ok(_) => false
+    Err(_) => true
+  }
+}
+
+///|
+test "duplicate source type names are rejected" {
+  let text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"User\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]},{\"name\":\"User\",\"schema_version\":2,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"User\",\"schema_version\":1}}]}"
+  assert_true(types_error(resolve_text(text)))
+}
+
+///|
+test "representation name collision is rejected" {
+  let text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"EventRepr\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]},{\"name\":\"Event\",\"schema_version\":1,\"parameters\":[],\"kind\":\"enum\",\"cases\":[{\"id\":1,\"name\":\"Ready\",\"payload\":{\"kind\":\"unit\"}}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"Event\",\"schema_version\":1}}]}"
+  assert_true(types_error(resolve_text(text)))
+}
+
+///|
+test "generic argument identity is exposed in registry" {
+  let text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"Secret\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]},{\"name\":\"Box\",\"schema_version\":1,\"parameters\":[\"T\"],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"value\",\"type\":{\"param\":\"T\"},\"reflect\":false}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"Box\",\"schema_version\":1},\"args\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"Secret\",\"schema_version\":1}}]}]}"
+  let resolved = resolve_text(text)
+  let register = @lib.generated_register(resolved)
+  assert_true(register.split("desc_").count() > 1)
+}
+
+///|
+test "namespace encoding is injective" {
+  let make = fn(ns : String) -> String {
+    let text = "{\"format_version\":1,\"namespace\":\"\{ns}\",\"declarations\":[{\"name\":\"T\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]}],\"roots\":[{\"named\":{\"namespace\":\"\{ns}\",\"name\":\"T\",\"schema_version\":1}}]}"
+    let resolved = resolve_text(text)
+    @lib.generated_reflect_refs(resolved)
+  }
+  assert_not_eq(make("a.b"), make("a_b"))
+}
+
+///|
+test "generated reflect source contains descriptors and registration" {
+  let text = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"User\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"id\",\"type\":{\"builtin\":\"Int\"},\"reflect\":true}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"User\",\"schema_version\":1}}]}"
+  let source = @lib.generated_reflect_source(resolve_text(text))
+  assert_true(source.contains("@core.TypeDesc::structure"))
+  assert_true(source.contains("pub fn register"))
+  assert_eq(@lib.generated_reflect_source(resolve_text(text)), source)
 }

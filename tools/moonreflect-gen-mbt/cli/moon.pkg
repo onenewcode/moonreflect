@@ -2,7 +2,7 @@ import {
   "moonbitlang/core/env",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/stdio",
-  "moonreflect/moonreflect/tools/moonreflect-gen-mbt/lib" @lib,
+  "moonreflect/moonreflect/tools/moonreflect-gen-mbt/lib",
 }
 
 supported_targets = "-all+native"

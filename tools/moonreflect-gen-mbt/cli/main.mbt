@@ -4,6 +4,8 @@ async fn main {
   let schemas : Array[String] = []
   let mut validate = false
   let mut emit_ir : String? = None
+  let mut out_dir : String? = None
+  let mut check = false
   let mut index = 1
   while index < args.length() {
     match args[index] {
@@ -16,6 +18,15 @@ async fn main {
         schemas.push(args[index])
       }
       "--validate" => validate = true
+      "--check" => check = true
+      "--out" => {
+        index = index + 1
+        if index >= args.length() {
+          @stdio.stderr.text.write("missing --out value\n")
+          @env.exit(2)
+        }
+        out_dir = Some(args[index])
+      }
       "--emit-ir" => {
         index = index + 1
         if index >= args.length() {
@@ -67,7 +78,10 @@ async fn main {
   }
   match emit_ir {
     Some(path) =>
-      @fs.write_text(path, @lib.normalized_ir(resolved).stringify(indent=2) + "\n") catch {
+      @fs.write_text(
+        path,
+        @lib.normalized_ir(resolved).stringify(indent=2) + "\n",
+      ) catch {
         err => {
           @stdio.stderr.text.write("cannot write \{path}: \{err}\n")
           @env.exit(2)
@@ -75,7 +89,35 @@ async fn main {
       }
     None => ()
   }
-  if validate || emit_ir is None {
+  match out_dir {
+    Some(path) =>
+      if check {
+        let drift = match @lib.check_output(path, resolved) {
+          Ok(value) => value
+          Err(err) => {
+            @stdio.stderr.text.write("cannot check output: \{err.to_string()}\n")
+            @env.exit(2)
+          }
+        }
+        if !drift.is_empty() {
+          @stdio.stderr.text.write("drift: " + drift.join(", ") + "\n")
+          @env.exit(1)
+        }
+        @stdio.stdout.text.write("check: PASS\n")
+      } else {
+        let written = @lib.write_output(path, resolved)
+        match written {
+          Ok(_) =>
+            @stdio.stdout.text.write("generate: PASS\n")
+          Err(err) => {
+            @stdio.stderr.text.write("cannot write output: \{err.to_string()}\n")
+            @env.exit(2)
+          }
+        }
+      }
+    None => ()
+  }
+  if validate || (emit_ir is None && out_dir is None) {
     @stdio.stdout.text.write(
       "schema: PASS declarations=\{resolved.declarations.length()} roots=\{resolved.roots.length()} instances=\{resolved.instances.length()}\n",
     )
