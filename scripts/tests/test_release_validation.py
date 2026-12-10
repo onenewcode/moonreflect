@@ -306,6 +306,43 @@ class ReleaseValidationTests(unittest.TestCase):
                 )
 
                 record["validation"] = [{"command": "tests", "exit_code": 0}]
+                record["findings"] = [{
+                    "severity": "P1", "title": "blocking", "resolved": False,
+                }]
+                record_path.write_text(json.dumps(record), encoding="utf-8")
+                receipt["record"]["sha256"] = gate.sha256(record_path)
+                receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+                self.assertEqual(
+                    gate.review_receipt(receipt_path, root, CANDIDATE, CONTRACT)["status"],
+                    "FAIL",
+                )
+
+                record["findings"] = []
+                record["validation"] = [{"command": "tests", "exit_code": 1}]
+                record_path.write_text(json.dumps(record), encoding="utf-8")
+                receipt["record"]["sha256"] = gate.sha256(record_path)
+                receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+                self.assertEqual(
+                    gate.review_receipt(receipt_path, root, CANDIDATE, CONTRACT)["status"],
+                    "FAIL",
+                )
+
+                record["validation"] = [{"command": "tests", "exit_code": 0}]
+                receipt["record"] = {
+                    "path": "review.json",
+                    "sha256": gate.sha256(receipt_path),
+                }
+                receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+                self.assertEqual(
+                    gate.review_receipt(receipt_path, root, CANDIDATE, CONTRACT)["status"],
+                    "FAIL",
+                )
+
+                record_path.write_text(json.dumps(record), encoding="utf-8")
+                receipt["record"] = {
+                    "path": "docs/delivery/reviews/review.json",
+                    "sha256": gate.sha256(record_path),
+                }
                 outside = root / "review.json.record"
                 outside.write_text(json.dumps(record), encoding="utf-8")
                 receipt["record"] = {
@@ -348,6 +385,29 @@ class ReleaseValidationTests(unittest.TestCase):
         data["results"][2]["exit_code"] = 0
         data["results"][0]["executed_tests"] = True
         self.assertEqual(gate.indexed(data), {})
+
+    def test_only_registered_compile_fail_scenarios_can_expect_nonzero_exit(self):
+        scenario = next(iter(gate.COMPILE_FAILURES))
+        compile_row = evidence_row(
+            scenario, exit_code=1, expected_compile_failure=True,
+        )
+        self.assertIn(scenario, gate.indexed({"results": [compile_row]}))
+
+        ordinary = evidence_row("unit-tests")
+        self.assertEqual(gate.indexed({
+            "results": [evidence_row(
+                "unit-tests", exit_code=9, expected_compile_failure=True,
+                executed_tests=1,
+            )],
+        }), {})
+        self.assertEqual(gate.indexed({
+            "results": [evidence_row(
+                scenario, exit_code=1, expected_compile_failure="fake",
+            )],
+        }), {})
+        self.assertEqual(gate.indexed({"results": [ordinary]}), {
+            "unit-tests": ordinary,
+        })
 
     def test_required_logs_enumerates_split_comparison_inputs(self):
         data = {"results": [

@@ -62,6 +62,31 @@ def current(data: dict, root: Path, candidate: str, contract: str) -> bool:
     )
 
 
+def _manifest_fixture_items(fixture: str) -> list[dict]:
+    try:
+        data = json.loads(
+            (
+                Path(__file__).resolve().parents[1]
+                / "spec/fixtures" / fixture / "compile-fail.json"
+            ).read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError, UnicodeError):
+        return []
+    return [item for item in data if isinstance(item, dict)] if isinstance(data, list) else []
+
+
+COMPILE_FAILURES = {
+    f"{backend}-{fixture}-{item['id']}"
+    for backend in BACKENDS
+    for fixture in FIXTURES
+    for item in _manifest_fixture_items(fixture)
+}
+
+
+def expected_compile_failure(name: str) -> bool:
+    return name in COMPILE_FAILURES
+
+
 def indexed(data: dict) -> dict[str, dict]:
     rows = data.get("results")
     if not isinstance(rows, list) or not rows:
@@ -77,14 +102,18 @@ def indexed(data: dict) -> dict[str, dict]:
         if name in COMPARISONS:
             if "exit_code" in row and code != 0:
                 return {}
-        elif row.get("expected_compile_failure"):
+        elif name in COMPILE_FAILURES:
             if type(code) is not int or code <= 0:
+                return {}
+            if row.get("expected_compile_failure") is not True:
                 return {}
         else:
             expected = EXPECTED_FAILURES.get(name, 0)
             if type(code) is not int or code != expected:
                 return {}
             if row.get("expected_exit_code", expected) != expected:
+                return {}
+            if "expected_compile_failure" in row:
                 return {}
         count = row.get("executed_tests", 0)
         if type(count) is not int or count < 0:
@@ -146,12 +175,13 @@ def suite_valid(name: str, data: dict, root: Path, candidate: str, contract: str
             for item in manifest:
                 if not isinstance(item, dict) or not isinstance(item.get("id"), str):
                     return False
-                row = rows.get(f"{backend}-{fixture}-{item['id']}", {})
+                scenario = f"{backend}-{fixture}-{item['id']}"
+                row = rows.get(scenario, {})
                 if (
                     row.get("status") != "PASS"
                     or type(row.get("exit_code")) is not int
                     or row["exit_code"] == 0
-                    or not row.get("expected_compile_failure")
+                    or row.get("expected_compile_failure") is not True
                 ):
                     return False
     return True
@@ -369,12 +399,27 @@ def review_receipt(path: Path, root: Path, candidate: str, contract: str) -> dic
             "contract_revision", "candidate_sha256", "independent", "blocking_findings",
             "reviewed_files",
         )
+        findings = recorded.get("findings")
+        validations = recorded.get("validation")
+        blocking = [
+            finding for finding in findings
+            if isinstance(finding, dict)
+            and str(finding.get("severity", "")).upper() in {"P0", "P1", "P2"}
+            and not finding.get("resolved")
+        ] if isinstance(findings, list) else []
         if not (
             record_path.suffix == ".json"
             and record_path.is_relative_to(root / "docs/delivery/reviews")
+            and record_path.resolve() != path.resolve()
             and all(key in recorded and recorded[key] == data.get(key) for key in header)
-            and isinstance(recorded.get("findings"), list)
-            and isinstance(recorded.get("validation"), list) and recorded["validation"]
+            and isinstance(findings, list) and not blocking
+            and isinstance(validations, list) and validations
+            and all(
+                isinstance(entry, dict)
+                and isinstance(entry.get("command"), str) and entry["command"].strip()
+                and entry.get("exit_code") == 0
+                for entry in validations
+            )
             and isinstance(recorded.get("limitations"), list)
         ):
             valid = False
