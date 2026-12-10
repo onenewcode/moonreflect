@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import re
 from typing import Any, Iterable
@@ -100,10 +101,7 @@ class SchemaError(Exception):
 
 def diagnostic_source(path: Path) -> str:
     """Name an input relative to the invocation directory without host paths."""
-    try:
-        return path.resolve().relative_to(Path.cwd().resolve()).as_posix()
-    except ValueError:
-        return path.name
+    return Path(os.path.relpath(path.resolve(), Path.cwd().resolve())).as_posix()
 
 
 @dataclass(frozen=True)

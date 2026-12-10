@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -79,6 +80,12 @@ class SchemaModelTests(unittest.TestCase):
         with self.assertRaises(SchemaError) as context:
             self.load(text)
         self.assertEqual(context.exception.code, code)
+
+    def assert_relative_source(self, error: SchemaError, path: Path):
+        expected = Path(os.path.relpath(path.resolve(), Path.cwd().resolve())).as_posix()
+        self.assertEqual(error.source, expected)
+        self.assertFalse(Path(error.source).is_absolute())
+        self.assertNotIn(f" at {path.resolve()}", str(error))
 
     def test_minimal_fixture_normalizes_deterministically(self):
         path = ROOT / "spec/fixtures/m4-schema/minimal.json"
@@ -364,19 +371,17 @@ class SchemaModelTests(unittest.TestCase):
         self.assertNotIn(str(self.directory), str(context.exception))
         with self.assertRaises(SchemaError) as context:
             load_schema_set([invalid.resolve()])
-        self.assertEqual(context.exception.source, "absolute.json")
-        self.assertNotIn(str(self.directory), str(context.exception))
+        self.assert_relative_source(context.exception, invalid)
         with self.assertRaises(SchemaError) as context:
             load_schema_set([self.directory / "missing.json"])
-        self.assertEqual(context.exception.source, "missing.json")
-        self.assertNotIn(str(self.directory), str(context.exception))
+        self.assert_relative_source(context.exception, self.directory / "missing.json")
 
     def test_multiple_input_diagnostics_keep_local_root_and_declaration_paths(self):
         first = self.write(self.schema([], [builtin("Int")]), "first.json")
         bad_root = self.write(self.schema([], [named("Missing")]), "bad-root.json")
         with self.assertRaises(SchemaError) as context:
             load_schema_set([first, bad_root])
-        self.assertEqual(context.exception.source, "bad-root.json")
+        self.assert_relative_source(context.exception, bad_root)
         self.assertEqual(context.exception.path, "roots[0]")
         bad_declaration = self.write(self.schema([{
             "name": "Holder", "schema_version": 1, "parameters": [],
@@ -384,8 +389,27 @@ class SchemaModelTests(unittest.TestCase):
         }], []), "bad-declaration.json")
         with self.assertRaises(SchemaError) as context:
             load_schema_set([first, bad_declaration])
-        self.assertEqual(context.exception.source, "bad-declaration.json")
+        self.assert_relative_source(context.exception, bad_declaration)
         self.assertEqual(context.exception.path, "declarations[0].fields[0].type")
+
+    def test_external_inputs_with_same_basename_keep_distinct_sources(self):
+        inputs = []
+        for name in ("one", "two"):
+            directory = self.directory / name
+            directory.mkdir()
+            path = directory / "same.json"
+            path.write_text(self.schema([], [named("Missing")]), encoding="utf-8")
+            inputs.append(path)
+        sources = []
+        for order in (inputs, list(reversed(inputs))):
+            with self.assertRaises(SchemaError) as context:
+                load_schema_set(order)
+            self.assert_relative_source(context.exception, order[0])
+            self.assertEqual(context.exception.path, "roots[0]")
+            sources.append(context.exception.source)
+        self.assertNotEqual(sources[0], sources[1])
+        self.assertTrue(sources[0].endswith("/one/same.json"))
+        self.assertTrue(sources[1].endswith("/two/same.json"))
 
     def test_json_failures_preserve_source_without_absolute_path(self):
         for text in (
@@ -398,8 +422,7 @@ class SchemaModelTests(unittest.TestCase):
                 path = self.write(text, "invalid-json.json")
                 with self.assertRaises(SchemaError) as context:
                     load_schema_set([path])
-                self.assertEqual(context.exception.source, "invalid-json.json")
-                self.assertNotIn(str(self.directory), str(context.exception))
+                self.assert_relative_source(context.exception, path)
 
     def test_expansion_failure_uses_the_expanding_declaration_source(self):
         first = self.write(self.schema([], [builtin("Int")]), "first.json")
@@ -408,7 +431,7 @@ class SchemaModelTests(unittest.TestCase):
         with self.assertRaises(SchemaError) as context:
             load_schema_set([first, second])
         self.assertEqual(context.exception.code, "LimitExceeded")
-        self.assertEqual(context.exception.source, "growing.json")
+        self.assert_relative_source(context.exception, second)
         self.assertTrue(context.exception.path.startswith("declarations[0]."))
 
     def test_duplicate_declarations_and_roots(self):
