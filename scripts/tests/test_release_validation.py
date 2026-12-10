@@ -306,20 +306,11 @@ class ReleaseValidationTests(unittest.TestCase):
                 )
 
                 record["validation"] = [{"command": "tests", "exit_code": 0}]
-                record["findings"] = [{
-                    "severity": "P1", "title": "blocking", "resolved": "false",
-                }]
-                record_path.write_text(json.dumps(record), encoding="utf-8")
-                receipt["record"]["sha256"] = gate.sha256(record_path)
-                receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
-                self.assertEqual(
-                    gate.review_receipt(receipt_path, root, CANDIDATE, CONTRACT)["status"],
-                    "FAIL",
-                )
-
-                for severity, resolved in (("P1 ", True), ("PX", True), ("P0", True)):
+                for severity, resolved in (
+                    ("P1", False), ("P1 ", True), ("PX", True), ("P0", True),
+                ):
                     record["findings"] = [{
-                        "severity": severity, "resolved": resolved,
+                        "severity": severity, "title": "blocking", "resolved": resolved,
                     }]
                     record_path.write_text(json.dumps(record), encoding="utf-8")
                     receipt["record"]["sha256"] = gate.sha256(record_path)

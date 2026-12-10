@@ -409,7 +409,7 @@ def review_receipt(path: Path, root: Path, candidate: str, contract: str) -> dic
             and isinstance(finding.get("severity"), str)
             and finding["severity"].upper() in known_severities
             and type(finding.get("resolved")) is bool
-            and (finding["severity"].upper() not in {"P0", "P1", "P2"} or finding["resolved"] is False)
+            and finding["severity"].upper() not in {"P0", "P1", "P2"}
             for finding in findings
         )
         if not (
