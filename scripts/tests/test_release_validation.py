@@ -79,7 +79,7 @@ def suite_reports() -> dict[str, dict]:
                 evidence_row(
                     f"{backend}-{fixture}-{item['id']}",
                     exit_code=1,
-                    expected_compile_failure=True,
+                    expected_compile_failure=item.get("diagnostic", "unexpected failure"),
                 )
                 for item in manifest
             )
@@ -307,7 +307,7 @@ class ReleaseValidationTests(unittest.TestCase):
 
                 record["validation"] = [{"command": "tests", "exit_code": 0}]
                 record["findings"] = [{
-                    "severity": "P1", "title": "blocking", "resolved": False,
+                    "severity": "P1", "title": "blocking", "resolved": "false",
                 }]
                 record_path.write_text(json.dumps(record), encoding="utf-8")
                 receipt["record"]["sha256"] = gate.sha256(record_path)
@@ -316,6 +316,18 @@ class ReleaseValidationTests(unittest.TestCase):
                     gate.review_receipt(receipt_path, root, CANDIDATE, CONTRACT)["status"],
                     "FAIL",
                 )
+
+                for severity, resolved in (("P1 ", True), ("PX", True), ("P0", True)):
+                    record["findings"] = [{
+                        "severity": severity, "resolved": resolved,
+                    }]
+                    record_path.write_text(json.dumps(record), encoding="utf-8")
+                    receipt["record"]["sha256"] = gate.sha256(record_path)
+                    receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+                    self.assertEqual(
+                        gate.review_receipt(receipt_path, root, CANDIDATE, CONTRACT)["status"],
+                        "FAIL",
+                    )
 
                 record["findings"] = []
                 record["validation"] = [{"command": "tests", "exit_code": 1}]
@@ -326,6 +338,16 @@ class ReleaseValidationTests(unittest.TestCase):
                     gate.review_receipt(receipt_path, root, CANDIDATE, CONTRACT)["status"],
                     "FAIL",
                 )
+
+                for exit_code in (False, 0.0, "0"):
+                    record["validation"] = [{"command": "tests", "exit_code": exit_code}]
+                    record_path.write_text(json.dumps(record), encoding="utf-8")
+                    receipt["record"]["sha256"] = gate.sha256(record_path)
+                    receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+                    self.assertEqual(
+                        gate.review_receipt(receipt_path, root, CANDIDATE, CONTRACT)["status"],
+                        "FAIL",
+                    )
 
                 record["validation"] = [{"command": "tests", "exit_code": 0}]
                 receipt["record"] = {
@@ -389,11 +411,12 @@ class ReleaseValidationTests(unittest.TestCase):
     def test_only_registered_compile_fail_scenarios_can_expect_nonzero_exit(self):
         scenario = next(iter(gate.COMPILE_FAILURES))
         compile_row = evidence_row(
-            scenario, exit_code=1, expected_compile_failure=True,
+            scenario, exit_code=1, expected_compile_failure="expected diagnostic",
         )
         self.assertIn(scenario, gate.indexed({"results": [compile_row]}))
 
         ordinary = evidence_row("unit-tests")
+        ordinary_null = evidence_row("unit-tests", expected_compile_failure=None)
         self.assertEqual(gate.indexed({
             "results": [evidence_row(
                 "unit-tests", exit_code=9, expected_compile_failure=True,
@@ -404,9 +427,12 @@ class ReleaseValidationTests(unittest.TestCase):
             "results": [evidence_row(
                 scenario, exit_code=1, expected_compile_failure="fake",
             )],
-        }), {})
+        }).keys(), {scenario})
         self.assertEqual(gate.indexed({"results": [ordinary]}), {
             "unit-tests": ordinary,
+        })
+        self.assertEqual(gate.indexed({"results": [ordinary_null]}), {
+            "unit-tests": ordinary_null,
         })
 
     def test_required_logs_enumerates_split_comparison_inputs(self):

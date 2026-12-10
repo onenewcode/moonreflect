@@ -99,13 +99,14 @@ def indexed(data: dict) -> dict[str, dict]:
         if name in result or row.get("status") != "PASS":
             return {}
         code = row.get("exit_code")
+        compile_failure = row.get("expected_compile_failure", False)
         if name in COMPARISONS:
             if "exit_code" in row and code != 0:
                 return {}
         elif name in COMPILE_FAILURES:
             if type(code) is not int or code <= 0:
                 return {}
-            if row.get("expected_compile_failure") is not True:
+            if not isinstance(compile_failure, str) or not compile_failure.strip():
                 return {}
         else:
             expected = EXPECTED_FAILURES.get(name, 0)
@@ -113,7 +114,7 @@ def indexed(data: dict) -> dict[str, dict]:
                 return {}
             if row.get("expected_exit_code", expected) != expected:
                 return {}
-            if "expected_compile_failure" in row:
+            if compile_failure is not False and compile_failure is not None:
                 return {}
         count = row.get("executed_tests", 0)
         if type(count) is not int or count < 0:
@@ -181,7 +182,8 @@ def suite_valid(name: str, data: dict, root: Path, candidate: str, contract: str
                     row.get("status") != "PASS"
                     or type(row.get("exit_code")) is not int
                     or row["exit_code"] == 0
-                    or row.get("expected_compile_failure") is not True
+                    or not isinstance(row.get("expected_compile_failure"), str)
+                    or not row["expected_compile_failure"].strip()
                 ):
                     return False
     return True
@@ -401,28 +403,27 @@ def review_receipt(path: Path, root: Path, candidate: str, contract: str) -> dic
         )
         findings = recorded.get("findings")
         validations = recorded.get("validation")
-        blocking = [
-            finding for finding in findings
-            if isinstance(finding, dict)
-            and str(finding.get("severity", "")).upper() in {"P0", "P1", "P2"}
-            and not finding.get("resolved")
-        ] if isinstance(findings, list) else []
+        known_severities = {"P0", "P1", "P2", "P3"}
+        findings_valid = isinstance(findings, list) and all(
+            isinstance(finding, dict)
+            and isinstance(finding.get("severity"), str)
+            and finding["severity"].upper() in known_severities
+            and type(finding.get("resolved")) is bool
+            and (finding["severity"].upper() not in {"P0", "P1", "P2"} or finding["resolved"] is False)
+            for finding in findings
+        )
         if not (
             record_path.suffix == ".json"
             and record_path.is_relative_to(root / "docs/delivery/reviews")
             and record_path.resolve() != path.resolve()
             and all(key in recorded and recorded[key] == data.get(key) for key in header)
-            and isinstance(findings, list) and not blocking
+            and findings_valid
             and isinstance(validations, list) and validations
             and all(
                 isinstance(entry, dict)
                 and isinstance(entry.get("command"), str) and entry["command"].strip()
-                and entry.get("exit_code") == 0
+                and type(entry.get("exit_code")) is int and entry["exit_code"] == 0
                 for entry in validations
-            )
-            and all(
-                isinstance(finding, dict)
-                for finding in findings
             )
             and isinstance(recorded.get("limitations"), list)
         ):
