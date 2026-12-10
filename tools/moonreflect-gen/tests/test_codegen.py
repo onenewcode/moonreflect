@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -495,9 +496,11 @@ class CodegenTests(unittest.TestCase):
         }, "reserved.json")
         with self.assertRaises(SchemaError) as context:
             Generator(load_schema_set([first, second]))
-        self.assertEqual(context.exception.source, "reserved.json")
+        expected = Path(os.path.relpath(second.resolve(), Path.cwd().resolve())).as_posix()
+        self.assertEqual(context.exception.source, expected)
         self.assertEqual(context.exception.path, "declarations[0]")
-        self.assertNotIn(str(self.directory), str(context.exception))
+        self.assertFalse(Path(context.exception.source).is_absolute())
+        self.assertNotIn(f" at {second.resolve()}", str(context.exception))
 
     def test_write_output_preserves_user_files_and_cleans_stale_generated(self):
         schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])
@@ -576,6 +579,39 @@ class CodegenTests(unittest.TestCase):
         self.assertEqual((output / "notes.txt").read_text(encoding="utf-8"), "keep")
         self.assertEqual(list(self.directory.glob(".moonreflect-*")), [])
         self.assertEqual(len(calls), 3)
+
+    def test_double_swap_failure_preserves_recoverable_original_backup(self):
+        schema = load_schema_set([ROOT / "spec/fixtures/m4-schema/minimal.json"])
+        files = Generator(schema).files()
+        output = self.directory / "generated"
+        write_output(output, files)
+        (output / "notes.txt").write_text("keep business notes", encoding="utf-8")
+        before = {path.name: path.read_bytes() for path in output.iterdir()}
+        real_replace = __import__("codegen").os.replace
+        calls = []
+
+        def failing_replace(source, destination):
+            calls.append((Path(source), Path(destination)))
+            if len(calls) in (2, 3):
+                raise OSError("injected replacement and rollback failure")
+            return real_replace(source, destination)
+
+        with patch("codegen.os.replace", side_effect=failing_replace):
+            with self.assertRaises(GenerationError) as context:
+                write_output(output, files)
+        self.assertFalse(output.exists())
+        backups = list(self.directory.glob(".moonreflect-backup-*"))
+        self.assertEqual(len(backups), 1)
+        backup = backups[0]
+        self.assertEqual(before, {
+            path.name: path.read_bytes() for path in backup.iterdir()
+        })
+        self.assertIn(backup.name, str(context.exception))
+        self.assertNotIn(f"preserved at {backup}", str(context.exception))
+        self.assertEqual(list(self.directory.glob(".moonreflect-staging-*")), [])
+        self.assertEqual(len(calls), 3)
+        real_replace(backup, output)
+        self.assertEqual((output / "notes.txt").read_text(encoding="utf-8"), "keep business notes")
 
     def test_cli_out_and_check_exit_codes(self):
         output = self.directory / "generated"

@@ -831,7 +831,14 @@ def write_output(out_dir: Path, files: dict[str, str]) -> None:
             try:
                 os.replace(staging, out_dir)
             except Exception:
-                os.replace(backup, out_dir)
+                try:
+                    os.replace(backup, out_dir)
+                except Exception as error:
+                    raise GenerationError(
+                        "output replacement and rollback failed; original files "
+                        f"preserved at {diagnostic_source(backup)}"
+                    ) from error
+                backup = None
                 raise
             shutil.rmtree(backup)
             backup = None
@@ -840,8 +847,6 @@ def write_output(out_dir: Path, files: dict[str, str]) -> None:
     finally:
         if staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
-        if backup is not None and backup.exists():
-            shutil.rmtree(backup, ignore_errors=True)
 
 
 def check_output(out_dir: Path, files: dict[str, str]) -> list[str]:
