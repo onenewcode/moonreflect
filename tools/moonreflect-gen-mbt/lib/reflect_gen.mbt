@@ -45,18 +45,7 @@ fn sorted_instances(schema : ResolvedSchema) -> Array[Instance] {
   for instance in schema.instances {
     values.push(instance)
   }
-  // Insertion sort by deterministic type key.
-  let mut i = 1
-  while i < values.length() {
-    let current = values[i]
-    let mut j = i
-    while j > 0 && type_ref_key(values[j - 1].type_ref) > type_ref_key(current.type_ref) {
-      values[j] = values[j - 1]
-      j = j - 1
-    }
-    values[j] = current
-    i = i + 1
-  }
+  values.sort_by(fn(a, b) { compare_type_refs(a.type_ref, b.type_ref) })
   values
 }
 

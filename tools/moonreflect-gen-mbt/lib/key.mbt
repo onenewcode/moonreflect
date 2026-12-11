@@ -2,7 +2,7 @@
 pub fn hex_of_char(ch : Char) -> String {
   let code = ch.to_int()
   let digits = "0123456789abcdef"
-  let a = (code / 16) % 16
+  let a = code / 16 % 16
   let b = code % 16
   digits[a].to_string() + digits[b].to_string()
 }
@@ -15,9 +15,9 @@ pub fn encode_name(name : String) -> String {
   let parts : Array[String] = []
   for ch in name {
     let code = ch.to_int()
-    let d3 = (code / 4096) % 16
-    let d2 = (code / 256) % 16
-    let d1 = (code / 16) % 16
+    let d3 = code / 4096 % 16
+    let d2 = code / 256 % 16
+    let d1 = code / 16 % 16
     let d0 = code % 16
     let digits = "0123456789abcdef"
     parts.push(digits[d3].to_string())
@@ -35,7 +35,12 @@ pub fn type_ref_key(value : TypeRef) -> String {
     parts.push("B" + encode_name(value.tag))
   } else {
     parts.push(
-      "N" + encode_name(value.ns) + "n" + encode_name(value.name) + "v" + value.schema_version.to_string(),
+      "N" +
+      encode_name(value.ns) +
+      "n" +
+      encode_name(value.name) +
+      "v" +
+      value.schema_version.to_string(),
     )
   }
   for arg in value.args {

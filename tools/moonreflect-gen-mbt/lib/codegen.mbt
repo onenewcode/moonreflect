@@ -2,7 +2,7 @@
 pub const GENERATOR_NAME : String = "moonreflect-gen-mbt"
 
 ///|
-pub const GENERATOR_VERSION : String = "0.1.0"
+pub const GENERATOR_VERSION : String = "native-1"
 
 ///|
 pub fn source_builtin(tag : String, args : Array[String]) -> String {
@@ -166,22 +166,49 @@ fn source_declaration(declaration : DeclarationExpr) -> String {
 }
 
 ///|
-fn declaration_sort_key(declaration : DeclarationExpr) -> String {
-  declaration.ns + ":" + declaration.name + ":" + declaration.schema_version.to_string()
-}
-
-///|
-pub fn validate_source_names(schema : ResolvedSchema) -> Result[Unit, SchemaError] {
+pub fn validate_source_names(
+  schema : ResolvedSchema,
+) -> Result[Unit, SchemaError] {
   let names : Map[String, Unit] = Map([])
   for declaration in schema.declarations {
+    if reserved_type_name(declaration.name) {
+      return Err(
+        error("InvalidSchema", declaration.path, "reserved generated type name").with_source(
+          declaration.source,
+        ),
+      )
+    }
+    for index, parameter in declaration.parameters {
+      if reserved_type_name(parameter) {
+        return Err(
+          error(
+            "InvalidSchema",
+            declaration.path + ".parameters[\{index}]",
+            "reserved type parameter",
+          ).with_source(declaration.source),
+        )
+      }
+    }
     if names.contains(declaration.name) {
-      return Err(error("DescriptorConflict", "declarations", "duplicate generated type name \{declaration.name}"))
+      return Err(
+        error(
+          "DescriptorConflict",
+          declaration.path,
+          "duplicate generated type name \{declaration.name}",
+        ).with_source(declaration.source),
+      )
     }
     names.set(declaration.name, ())
     if declaration.kind == "enum" {
       let repr = declaration.name + "Repr"
       if names.contains(repr) {
-        return Err(error("DescriptorConflict", "declarations", "generated repr name collision \{repr}"))
+        return Err(
+          error(
+            "DescriptorConflict",
+            declaration.path,
+            "generated repr name collision \{repr}",
+          ).with_source(declaration.source),
+        )
       }
       names.set(repr, ())
     }
@@ -190,7 +217,9 @@ pub fn validate_source_names(schema : ResolvedSchema) -> Result[Unit, SchemaErro
 }
 
 ///|
-pub fn generate_types_checked(schema : ResolvedSchema) -> Result[String, SchemaError] {
+pub fn generate_types_checked(
+  schema : ResolvedSchema,
+) -> Result[String, SchemaError] {
   match validate_source_names(schema) {
     Err(err) => return Err(err)
     Ok(_) => ()
@@ -212,17 +241,7 @@ fn generated_types_unchecked(schema : ResolvedSchema) -> String {
   for declaration in schema.declarations {
     ordered.push(declaration)
   }
-  let mut i = 1
-  while i < ordered.length() {
-    let current = ordered[i]
-    let mut j = i
-    while j > 0 && declaration_sort_key(ordered[j - 1]) > declaration_sort_key(current) {
-      ordered[j] = ordered[j - 1]
-      j = j - 1
-    }
-    ordered[j] = current
-    i = i + 1
-  }
+  ordered.sort_by(compare_declarations)
   for declaration in ordered {
     blocks.push(source_declaration(declaration))
   }
@@ -237,4 +256,37 @@ pub fn generated_moon_pkg() -> String {
 ///|
 pub fn generated_manifest(digest : String) -> String {
   "{\n  \"generator\": \"\{GENERATOR_NAME}\",\n  \"version\": \"\{GENERATOR_VERSION}\",\n  \"format_version\": 1,\n  \"schema_digest\": \"\{digest}\",\n  \"files\": [\"moon.pkg\", \"reflect.generated.mbt\", \"types.generated.mbt\"]\n}\n"
+}
+
+///|
+fn reserved_type_name(name : String) -> Bool {
+  match name {
+    "Unit"
+    | "Bool"
+    | "Int"
+    | "Int64"
+    | "Double"
+    | "String"
+    | "Array"
+    | "Option"
+    | "Result"
+    | "Value"
+    | "TypeRef"
+    | "TypeDesc"
+    | "FieldDesc"
+    | "CaseDesc"
+    | "CasePayload"
+    | "TypeKey"
+    | "TypeKind"
+    | "ErrorCode"
+    | "PathSegment"
+    | "ReflectError"
+    | "Adapter"
+    | "SnapshotSession"
+    | "SnapshotLimits"
+    | "Registry"
+    | "RegistryBuilder"
+    | "GraphLimits" => true
+    _ => false
+  }
 }

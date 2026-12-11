@@ -39,8 +39,25 @@ fn encode_fn_of(value : TypeRef) -> String {
 }
 
 ///|
+fn public_symbol_part(value : TypeRef) -> String {
+  let parts : Array[String] = []
+  if value.form == "builtin" {
+    parts.push("B_" + value.tag)
+  } else {
+    let ns = value.ns.replace(old=".", new="_")
+    parts.push(
+      "N_" + ns + "_" + value.name + "_" + value.schema_version.to_string(),
+    )
+  }
+  for arg in value.args {
+    parts.push(public_symbol_part(arg))
+  }
+  parts.join("_")
+}
+
+///|
 fn adapter_fn_of(value : TypeRef) -> String {
-  "adapter_" + type_ref_key(value)
+  "adapter_" + public_symbol_part(value)
 }
 
 ///|
@@ -60,7 +77,7 @@ fn encode_builtin(value : TypeRef) -> String {
     "fn \{encode_fn_of(value)}(value : Double, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.double(value)\n}\n"
   } else if tag == "Array" {
     let item = value.args[0]
-    "fn \{encode_fn_of(value)}(value : \{source_type_of_ref(value)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  let items : Array[@core.Value] = []\n  for i, item in value {\n    let child = match ctx.descend(@core.PathSegment::Index(i)) { Ok(v) => v, Err(e) => return Err(e) }\n    let encoded = match \{encode_fn_of(item)}(item, child) { Ok(v) => v, Err(e) => return Err(e) }\n    items.push(encoded)\n  }\n  ctx.array(\{ref_fn_of(value)}(), items)\n}\n"
+    "fn \{encode_fn_of(value)}(value : \{source_type_of_ref(value)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  match ctx.check_children(value.length()) { Ok(_) => (), Err(e) => return Err(e) }\n  let items : Array[@core.Value] = []\n  for i, item in value {\n    let child = match ctx.descend(@core.PathSegment::Index(i)) { Ok(v) => v, Err(e) => return Err(e) }\n    let encoded = match \{encode_fn_of(item)}(item, child) { Ok(v) => v, Err(e) => return Err(e) }\n    items.push(encoded)\n  }\n  ctx.array(\{ref_fn_of(value)}(), items)\n}\n"
   } else if tag == "Option" {
     let item = value.args[0]
     "fn \{encode_fn_of(value)}(value : \{source_type_of_ref(value)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  match value {\n    None => ctx.none(\{ref_fn_of(value)}())\n    Some(item) => {\n      let child = match ctx.descend(@core.PathSegment::Index(0)) { Ok(v) => v, Err(e) => return Err(e) }\n      let encoded = match \{encode_fn_of(item)}(item, child) { Ok(v) => v, Err(e) => return Err(e) }\n      ctx.some(\{ref_fn_of(value)}(), encoded)\n    }\n  }\n}\n"
@@ -76,7 +93,13 @@ fn encode_builtin(value : TypeRef) -> String {
 ///|
 fn encode_struct(instance : Instance) -> String {
   let lines : Array[String] = []
-  lines.push("fn \{encode_fn_of(instance.type_ref)}(value : \{source_type_of_ref(instance.type_ref)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {")
+  lines.push(
+    "fn \{encode_fn_of(instance.type_ref)}(value : \{source_type_of_ref(instance.type_ref)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {",
+  )
+  let child_count = instance.fields.filter(fn(f) { f.reflect }).length()
+  lines.push(
+    "  match ctx.check_children(\{child_count}) { Ok(_) => (), Err(e) => return Err(e) }",
+  )
   for field in instance.fields {
     if !field.reflect {
       lines.push("  ignore(value.\{field.name})")
@@ -84,8 +107,12 @@ fn encode_struct(instance : Instance) -> String {
   }
   for field in instance.fields {
     if field.reflect {
-      lines.push("  let c\{field.id.to_string()} = match ctx.descend(@core.PathSegment::Field(\{field.id.to_string()})) { Ok(v) => v, Err(e) => return Err(e) }")
-      lines.push("  let f\{field.id.to_string()} = match \{encode_fn_of(field.type_ref)}(value.\{field.name}, c\{field.id.to_string()}) { Ok(v) => v, Err(e) => return Err(e) }")
+      lines.push(
+        "  let c\{field.id.to_string()} = match ctx.descend(@core.PathSegment::Field(\{field.id.to_string()})) { Ok(v) => v, Err(e) => return Err(e) }",
+      )
+      lines.push(
+        "  let f\{field.id.to_string()} = match \{encode_fn_of(field.type_ref)}(value.\{field.name}, c\{field.id.to_string()}) { Ok(v) => v, Err(e) => return Err(e) }",
+      )
     }
   }
   let entries : Array[String] = []
@@ -94,7 +121,9 @@ fn encode_struct(instance : Instance) -> String {
       entries.push("(\{field.id.to_string()}, f\{field.id.to_string()})")
     }
   }
-  lines.push("  ctx.structure(\{desc_fn_of(instance.type_ref)}(), [\{entries.join(", ")}])")
+  lines.push(
+    "  ctx.structure(\{desc_fn_of(instance.type_ref)}(), [\{entries.join(", ")}])",
+  )
   lines.push("}")
   lines.join("\n") + "\n"
 }
@@ -103,13 +132,17 @@ fn encode_struct(instance : Instance) -> String {
 fn encode_enum(instance : Instance) -> String {
   let repr = instance.declaration.name + "Repr"
   let lines : Array[String] = []
-  lines.push("fn \{encode_fn_of(instance.type_ref)}(value : \{source_type_of_ref(instance.type_ref)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {")
+  lines.push(
+    "fn \{encode_fn_of(instance.type_ref)}(value : \{source_type_of_ref(instance.type_ref)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {",
+  )
   lines.push("  match value.repr {")
   for case_item in instance.cases {
     if !case_item.reflect {
       match case_item.payload {
         ResolvedPayload::Unit =>
-          lines.push("    \{repr}::\{case_item.name} => ctx.projection_unavailable()")
+          lines.push(
+            "    \{repr}::\{case_item.name} => ctx.projection_unavailable()",
+          )
         ResolvedPayload::Tuple(items) => {
           let names : Array[String] = []
           for i, _ in items {
@@ -139,22 +172,33 @@ fn encode_enum(instance : Instance) -> String {
     }
     match case_item.payload {
       ResolvedPayload::Unit =>
-        lines.push("    \{repr}::\{case_item.name} => ctx.enum_unit(\{desc_fn_of(instance.type_ref)}(), \{case_item.id.to_string()})")
+        lines.push(
+          "    \{repr}::\{case_item.name} => { match ctx.check_children(0) { Ok(_) => (), Err(e) => return Err(e) }; ctx.enum_unit(\{desc_fn_of(instance.type_ref)}(), \{case_item.id.to_string()}) }",
+        )
       ResolvedPayload::Tuple(items) => {
         let names : Array[String] = []
         for i, _ in items {
           names.push("v\{i.to_string()}")
         }
         lines.push("    \{repr}::\{case_item.name}(\{names.join(", ")}) => {")
+        lines.push(
+          "      match ctx.check_children(\{items.length()}) { Ok(_) => (), Err(e) => return Err(e) }",
+        )
         for i, item in items {
-          lines.push("      let c\{i.to_string()} = match ctx.case(\{case_item.id.to_string()}).descend(@core.PathSegment::Index(\{i.to_string()})) { Ok(v) => v, Err(e) => return Err(e) }")
-          lines.push("      let e\{i.to_string()} = match \{encode_fn_of(item)}(v\{i.to_string()}, c\{i.to_string()}) { Ok(v) => v, Err(e) => return Err(e) }")
+          lines.push(
+            "      let c\{i.to_string()} = match ctx.case(\{case_item.id.to_string()}).descend(@core.PathSegment::Index(\{i.to_string()})) { Ok(v) => v, Err(e) => return Err(e) }",
+          )
+          lines.push(
+            "      let e\{i.to_string()} = match \{encode_fn_of(item)}(v\{i.to_string()}, c\{i.to_string()}) { Ok(v) => v, Err(e) => return Err(e) }",
+          )
         }
         let values : Array[String] = []
         for i, _ in items {
           values.push("e\{i.to_string()}")
         }
-        lines.push("      ctx.enum_tuple(\{desc_fn_of(instance.type_ref)}(), \{case_item.id.to_string()}, [\{values.join(", ")}])")
+        lines.push(
+          "      ctx.enum_tuple(\{desc_fn_of(instance.type_ref)}(), \{case_item.id.to_string()}, [\{values.join(", ")}])",
+        )
         lines.push("    }")
       }
       ResolvedPayload::Named(fields) => {
@@ -163,15 +207,25 @@ fn encode_enum(instance : Instance) -> String {
           names.push(field.name)
         }
         lines.push("    \{repr}::\{case_item.name}(\{names.join(", ")}) => {")
+        let count = fields.filter(fn(f) { f.reflect }).length()
+        lines.push(
+          "      match ctx.check_children(\{count}) { Ok(_) => (), Err(e) => return Err(e) }",
+        )
         let entries : Array[String] = []
         for index, field in fields {
           if field.reflect {
-            lines.push("      let c\{index.to_string()} = match ctx.case(\{case_item.id.to_string()}).descend(@core.PathSegment::Field(\{field.id.to_string()})) { Ok(v) => v, Err(e) => return Err(e) }")
-            lines.push("      let e\{index.to_string()} = match \{encode_fn_of(field.type_ref)}(\{field.name}, c\{index.to_string()}) { Ok(v) => v, Err(e) => return Err(e) }")
+            lines.push(
+              "      let c\{index.to_string()} = match ctx.case(\{case_item.id.to_string()}).descend(@core.PathSegment::Field(\{field.id.to_string()})) { Ok(v) => v, Err(e) => return Err(e) }",
+            )
+            lines.push(
+              "      let e\{index.to_string()} = match \{encode_fn_of(field.type_ref)}(\{field.name}, c\{index.to_string()}) { Ok(v) => v, Err(e) => return Err(e) }",
+            )
             entries.push("(\{field.id.to_string()}, e\{index.to_string()})")
           }
         }
-        lines.push("      ctx.enum_named(\{desc_fn_of(instance.type_ref)}(), \{case_item.id.to_string()}, [\{entries.join(", ")}])")
+        lines.push(
+          "      ctx.enum_named(\{desc_fn_of(instance.type_ref)}(), \{case_item.id.to_string()}, [\{entries.join(", ")}])",
+        )
         lines.push("    }")
       }
     }
@@ -243,10 +297,35 @@ pub fn generated_encode_functions(schema : ResolvedSchema) -> String {
 ///|
 pub fn generated_adapters(schema : ResolvedSchema) -> String {
   let blocks : Array[String] = []
+  let seen : Map[String, Unit] = Map([])
   for value in schema.roots {
+    let name = adapter_fn_of(value)
+    if seen.contains(name) {
+      continue
+    }
+    seen.set(name, ())
     blocks.push(
-      "pub fn \{adapter_fn_of(value)}() -> @access.Adapter[\{source_type_of_ref(value)}] {\n  @access.Adapter::new(\{ref_fn_of(value)}(), \{encode_fn_of(value)})\n}\n",
+      "pub fn \{name}() -> @access.Adapter[\{source_type_of_ref(value)}] {\n  @access.Adapter::new(\{ref_fn_of(value)}(), \{encode_fn_of(value)})\n}\n",
     )
   }
   blocks.join("\n")
+}
+
+///|
+/// Rejects readable adapter-name collisions (for example namespaces `a.b` and
+/// `a_b`, which both sanitize to `a_b`) before any output is written.
+pub fn validate_public_symbols(
+  schema : ResolvedSchema,
+) -> Result[Unit, SchemaError] {
+  let seen : Map[String, Unit] = Map([])
+  for value in schema.roots {
+    let name = adapter_fn_of(value)
+    if seen.contains(name) {
+      return Err(
+        error("DescriptorConflict", "roots", "adapter name collision \{name}"),
+      )
+    }
+    seen.set(name, ())
+  }
+  Ok(())
 }

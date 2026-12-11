@@ -1,13 +1,18 @@
 ///|
 pub struct SchemaError {
   code : String
+  source : String
   path : String
   message : String
 }
 
 ///|
 pub fn SchemaError::to_string(self : SchemaError) -> String {
-  "\{self.code} at \{self.path}: \{self.message}"
+  if self.source.is_empty() {
+    "\{self.code} at \{self.path}: \{self.message}"
+  } else {
+    "\{self.code} in \{self.source} at \{self.path}: \{self.message}"
+  }
 }
 
 ///|
@@ -110,6 +115,8 @@ pub struct CaseExpr {
 
 ///|
 pub struct DeclarationExpr {
+  source : String
+  path : String
   ns : String
   name : String
   schema_version : Int32
@@ -155,6 +162,7 @@ fn upper_token_valid(name : String) -> Bool {
 fn type_args(
   fields : Map[String, @json.Json],
   path : String,
+  depth : Int32,
 ) -> Result[Array[TypeExpr], SchemaError] {
   let raw = match fields.get("args") {
     Some(value) =>
@@ -166,7 +174,7 @@ fn type_args(
   }
   let args : Array[TypeExpr] = []
   for index, item in raw {
-    match parse_type_expr(item, "\{path}.args[\{index}]") {
+    match parse_type_expr_at(item, "\{path}.args[\{index}]", depth + 1) {
       Ok(value) => args.push(value)
       Err(err) => return Err(err)
     }
@@ -179,6 +187,18 @@ pub fn parse_type_expr(
   value : @json.Json,
   path : String,
 ) -> Result[TypeExpr, SchemaError] {
+  parse_type_expr_at(value, path, 1)
+}
+
+///|
+fn parse_type_expr_at(
+  value : @json.Json,
+  path : String,
+  depth : Int32,
+) -> Result[TypeExpr, SchemaError] {
+  if depth > 64 {
+    return Err(error("LimitExceeded", path, "type expression depth exceeds 64"))
+  }
   let fields = match object_of(value, path) {
     Ok(value) => value
     Err(err) => return Err(err)
@@ -212,7 +232,7 @@ pub fn parse_type_expr(
       Ok(value) => value
       Err(err) => return Err(err)
     }
-    let args = match type_args(fields, path) {
+    let args = match type_args(fields, path, depth) {
       Ok(value) => value
       Err(err) => return Err(err)
     }
@@ -298,7 +318,7 @@ pub fn parse_type_expr(
       ),
     )
   }
-  let args = match type_args(fields, path) {
+  let args = match type_args(fields, path, depth) {
     Ok(value) => value
     Err(err) => return Err(err)
   }
@@ -315,7 +335,7 @@ pub fn parse_type_expr(
 
 ///|
 fn error(code : String, path : String, message : String) -> SchemaError {
-  { code, path, message, }
+  { code, source: "", path, message, }
 }
 
 ///|
@@ -529,16 +549,14 @@ pub fn parse_field_expr(
     Ok(value) if value > 0 => value
     Ok(_) =>
       return Err(
-        error("InvalidDescriptor", "\{path}.id", "field id must be positive"),
+        error("InvalidSchema", "\{path}.id", "field id must be positive"),
       )
     Err(err) => return Err(err)
   }
   let name = match string_of(fields.get("name").unwrap(), "\{path}.name") {
     Ok(value) if lower_token_valid(value) => value
     Ok(_) =>
-      return Err(
-        error("InvalidDescriptor", "\{path}.name", "invalid field name"),
-      )
+      return Err(error("InvalidSchema", "\{path}.name", "invalid field name"))
     Err(err) => return Err(err)
   }
   let type_expr = match
@@ -604,11 +622,7 @@ pub fn parse_payload_expr(
     }
     if raw.is_empty() {
       return Err(
-        error(
-          "InvalidDescriptor",
-          "\{path}.items",
-          "tuple payload cannot be empty",
-        ),
+        error("InvalidSchema", "\{path}.items", "tuple payload cannot be empty"),
       )
     }
     let items : Array[TypeExpr] = []
@@ -653,7 +667,7 @@ pub fn parse_payload_expr(
     }
     return Ok(Named(items))
   }
-  Err(error("InvalidDescriptor", "\{path}.kind", "unknown payload kind"))
+  Err(error("InvalidSchema", "\{path}.kind", "unknown payload kind"))
 }
 
 ///|
@@ -673,16 +687,14 @@ pub fn parse_case_expr(
     Ok(value) if value > 0 => value
     Ok(_) =>
       return Err(
-        error("InvalidDescriptor", "\{path}.id", "case id must be positive"),
+        error("InvalidSchema", "\{path}.id", "case id must be positive"),
       )
     Err(err) => return Err(err)
   }
   let name = match string_of(fields.get("name").unwrap(), "\{path}.name") {
     Ok(value) if upper_token_valid(value) => value
     Ok(_) =>
-      return Err(
-        error("InvalidDescriptor", "\{path}.name", "invalid case name"),
-      )
+      return Err(error("InvalidSchema", "\{path}.name", "invalid case name"))
     Err(err) => return Err(err)
   }
   let payload = match
@@ -718,7 +730,7 @@ pub fn parse_declaration_expr(
     Ok(value) if upper_token_valid(value) => value
     Ok(_) =>
       return Err(
-        error("InvalidDescriptor", "\{path}.name", "invalid declaration name"),
+        error("InvalidSchema", "\{path}.name", "invalid declaration name"),
       )
     Err(err) => return Err(err)
   }
@@ -814,6 +826,8 @@ pub fn parse_declaration_expr(
       }
     }
     return Ok({
+      source: "",
+      path,
       ns,
       name,
       schema_version,
@@ -838,11 +852,7 @@ pub fn parse_declaration_expr(
       array_of(fields.get("cases").unwrap(), "\{path}.cases") {
       Ok(value) if value.is_empty() =>
         return Err(
-          error(
-            "InvalidDescriptor",
-            "\{path}.cases",
-            "enum cases cannot be empty",
-          ),
+          error("InvalidSchema", "\{path}.cases", "enum cases cannot be empty"),
         )
       Ok(value) => value
       Err(err) => return Err(err)
@@ -875,6 +885,8 @@ pub fn parse_declaration_expr(
       }
     }
     return Ok({
+      source: "",
+      path,
       ns,
       name,
       schema_version,
@@ -889,18 +901,23 @@ pub fn parse_declaration_expr(
 
 ///|
 pub struct ParsedSchema {
+  source : String
   ns : String
   declarations : Array[DeclarationExpr]
   roots : Array[TypeExpr]
 }
 
 ///|
+#warnings("-deprecated-alert_visibility")
 pub fn parse_schema(text : String) -> Result[ParsedSchema, SchemaError] {
   let json = @json.parse(
     text,
+    max_nesting_depth=512,
     reject_duplicate_keys=true,
     preserve_number_repr=true,
   ) catch {
+    @json.DepthLimitExceeded =>
+      return Err(error("LimitExceeded", "", "JSON nesting exceeds 512"))
     _ => return Err(error("InvalidSchema", "", "invalid JSON"))
   }
   let fields = match object_of(json, "") {
@@ -989,6 +1006,7 @@ pub fn parse_schema(text : String) -> Result[ParsedSchema, SchemaError] {
     }
   }
   Ok({
+    source: "",
     ns: schema_namespace,
     declarations: parsed_declarations,
     roots: parsed_roots,
@@ -997,6 +1015,9 @@ pub fn parse_schema(text : String) -> Result[ParsedSchema, SchemaError] {
 
 ///|
 pub struct SchemaSet {
+  sources : Map[String, String]
+  root_sources : Array[String]
+  root_paths : Array[String]
   declarations : Array[DeclarationExpr]
   roots : Array[TypeExpr]
 }
@@ -1062,10 +1083,15 @@ pub fn validate_schema_set(schema : SchemaSet) -> Result[Unit, SchemaError] {
           field.type_expr,
           declaration.parameters,
           declarations,
-          "declarations.\{declaration.name}.fields[\{index}].type",
+          "\{declaration.path}.fields[\{index}].type",
         ) {
         Ok(_) => ()
-        Err(err) => return Err(err)
+        Err(err) =>
+          return Err(
+            err.with_source(
+              schema.sources.get(declaration_key(declaration)).unwrap_or(""),
+            ),
+          )
       }
     }
     for case_index, case in declaration.cases {
@@ -1078,10 +1104,17 @@ pub fn validate_schema_set(schema : SchemaSet) -> Result[Unit, SchemaError] {
                 item,
                 declaration.parameters,
                 declarations,
-                "declarations.\{declaration.name}.cases[\{case_index}].payload.items[\{index}]",
+                "\{declaration.path}.cases[\{case_index}].payload.items[\{index}]",
               ) {
               Ok(_) => ()
-              Err(err) => return Err(err)
+              Err(err) =>
+                return Err(
+                  err.with_source(
+                    schema.sources
+                    .get(declaration_key(declaration))
+                    .unwrap_or(""),
+                  ),
+                )
             }
           }
         Named(fields) =>
@@ -1091,19 +1124,27 @@ pub fn validate_schema_set(schema : SchemaSet) -> Result[Unit, SchemaError] {
                 field.type_expr,
                 declaration.parameters,
                 declarations,
-                "declarations.\{declaration.name}.cases[\{case_index}].payload.fields[\{index}].type",
+                "\{declaration.path}.cases[\{case_index}].payload.fields[\{index}].type",
               ) {
               Ok(_) => ()
-              Err(err) => return Err(err)
+              Err(err) =>
+                return Err(
+                  err.with_source(
+                    schema.sources
+                    .get(declaration_key(declaration))
+                    .unwrap_or(""),
+                  ),
+                )
             }
           }
       }
     }
   }
   for index, root in schema.roots {
-    match validate_type_references(root, [], declarations, "roots[\{index}]") {
+    match
+      validate_type_references(root, [], declarations, schema.root_paths[index]) {
       Ok(_) => ()
-      Err(err) => return Err(err)
+      Err(err) => return Err(err.with_source(schema.root_sources[index]))
     }
   }
   Ok(())
@@ -1115,6 +1156,9 @@ pub fn merge_schemas(
 ) -> Result[SchemaSet, SchemaError] {
   let declarations : Array[DeclarationExpr] = []
   let roots : Array[TypeExpr] = []
+  let sources : Map[String, String] = Map([])
+  let root_sources : Array[String] = []
+  let root_paths : Array[String] = []
   let seen : Map[String, Unit] = Map([])
   for schema in schemas {
     for declaration in schema.declarations {
@@ -1125,9 +1169,10 @@ pub fn merge_schemas(
             "DescriptorConflict",
             "declarations",
             "duplicate declaration \{key}",
-          ),
+          ).with_source(schema.source),
         )
       }
+      sources.set(key, schema.source)
       seen.set(key, ())
       if declarations.length() >= MAX_DECLARATIONS {
         return Err(
@@ -1136,16 +1181,192 @@ pub fn merge_schemas(
       }
       declarations.push(declaration)
     }
-    for root in schema.roots {
+    for index, root in schema.roots {
       roots.push(root)
+      root_sources.push(schema.source)
+      root_paths.push("roots[\{index}]")
     }
   }
   if roots.is_empty() {
     return Err(error("InvalidSchema", "roots", "at least one root is required"))
   }
-  let result = { declarations, roots, }
+  let result = { declarations, roots, sources, root_sources, root_paths, }
   match validate_schema_set(result) {
     Ok(_) => Ok(result)
     Err(err) => Err(err)
+  }
+}
+
+///|
+/// Maximum aggregate size of schema inputs in bytes, inclusive (8 MiB).
+pub const MAX_INPUT_BYTES : Int32 = 8388608
+
+///|
+/// Adds a safe input label to an error without changing its code or schema path.
+pub fn SchemaError::with_source(
+  self : SchemaError,
+  source : String,
+) -> SchemaError {
+  { code: self.code, source, path: self.path, message: self.message, }
+}
+
+///|
+/// Parses one schema and records its relative diagnostic source.
+/// The source must be a sanitized relative label, not an absolute user path.
+pub fn parse_schema_source(
+  text : String,
+  source : String,
+) -> Result[ParsedSchema, SchemaError] {
+  match parse_schema(text) {
+    Ok(schema) => {
+      let declarations = schema.declarations.map(fn(d) {
+        {
+          source,
+          path: d.path,
+          ns: d.ns,
+          name: d.name,
+          schema_version: d.schema_version,
+          parameters: d.parameters,
+          kind: d.kind,
+          fields: d.fields,
+          cases: d.cases,
+        }
+      })
+      Ok({ ns: schema.ns, declarations, roots: schema.roots, source, })
+    }
+    Err(err) => Err(err.with_source(source))
+  }
+}
+
+///|
+/// Loads explicit schema inputs, enforcing aggregate bytes before allocating read buffers.
+/// Each regular input is streamed through fixed-size buffers, so growth after stat cannot
+/// bypass the inclusive 8 MiB limit. Errors use relative source labels and do not include
+/// absolute filesystem paths. No output files are created.
+pub async fn load_schemas(
+  paths : Array[String],
+) -> Result[ResolvedSchema, SchemaError] {
+  let parsed : Array[ParsedSchema] = []
+  let mut total = 0
+  for path in paths {
+    let source = diagnostic_source(path)
+    let size = @fs.file_size(path) catch {
+      _ =>
+        return Err(
+          error("InvalidSchema", "", "cannot stat schema input").with_source(
+            source,
+          ),
+        )
+    }
+    if size > (MAX_INPUT_BYTES - total).to_int64() {
+      return Err(
+        error("LimitExceeded", "", "schema input exceeds 8 MiB").with_source(
+          source,
+        ),
+      )
+    }
+    let file = @fs.open(path, mode=ReadOnly) catch {
+      _ =>
+        return Err(
+          error("InvalidSchema", "", "cannot open schema input").with_source(
+            source,
+          ),
+        )
+    }
+    let chunks : Array[Bytes] = []
+    let buffer : Array[Byte] = Array::make(8192, 0)
+    let mut length = 0
+    while true {
+      let count = file.read_into(buffer.mut_view()) catch {
+        _ => {
+          file.close()
+          return Err(
+            error("InvalidSchema", "", "cannot read schema input").with_source(
+              source,
+            ),
+          )
+        }
+      }
+      if count == 0 {
+        break
+      }
+      if count > MAX_INPUT_BYTES - total {
+        file.close()
+        return Err(
+          error("LimitExceeded", "", "schema input exceeds 8 MiB").with_source(
+            source,
+          ),
+        )
+      }
+      total = total + count
+      length = length + count
+      chunks.push(Bytes::from_array(buffer[:count]))
+    }
+    file.close()
+    let bytes : Array[Byte] = Array::make(length, 0)
+    let mut offset = 0
+    for chunk in chunks {
+      for byte in chunk {
+        bytes[offset] = byte
+        offset = offset + 1
+      }
+    }
+    let text = @utf8.decode(Bytes::from_array(bytes)) catch {
+      _ =>
+        return Err(
+          error("InvalidSchema", "", "schema input is not UTF-8").with_source(
+            source,
+          ),
+        )
+    }
+    match parse_schema_source(text, source) {
+      Ok(value) => parsed.push(value)
+      Err(err) => return Err(err)
+    }
+  }
+  match merge_schemas(parsed) {
+    Ok(set) => resolve_schema(set)
+    Err(err) => Err(err)
+  }
+}
+
+///|
+/// Returns a lexical path relative to the invocation directory. Equal basenames
+/// in different directories remain distinct; no absolute host path is emitted.
+pub fn diagnostic_source(path : String) -> String {
+  let cwd = @env.current_dir().unwrap_or("/")
+  let absolute = if path.has_prefix("/") { path } else { cwd + "/" + path }
+  let target : Array[String] = []
+  for part in absolute.split("/") {
+    if part == ".." {
+      if !target.is_empty() {
+        target.pop() |> ignore
+      }
+    } else if part != "" && part != "." {
+      target.push(part.to_owned())
+    }
+  }
+  let base = cwd
+    .split("/")
+    .filter(fn(p) { p != "" && p != "." })
+    .map(fn(p) { p.to_owned() })
+    .collect()
+  let mut common = 0
+  while common < base.length() &&
+        common < target.length() &&
+        base[common] == target[common] {
+    common = common + 1
+  }
+  let parts : Array[String] = []
+  for _ in common..<base.length() {
+    parts.push("..")
+  }
+  for i in common..<target.length() {
+    parts.push(target[i])
+  }
+  if parts.is_empty() {
+    "."
+  } else {
+    parts.join("/")
   }
 }

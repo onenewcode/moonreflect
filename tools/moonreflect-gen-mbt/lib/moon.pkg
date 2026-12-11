@@ -1,4 +1,17 @@
 import {
   "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
   "moonbitlang/core/async/fs",
 }
+
+supported_targets = "-all+native"
+
+// Fault-injection tests mutate the process environment and must run serially.
+
+max_concurrent_tests = 1
+
+import {
+  "moonbitlang/core/async",
+} for "test"

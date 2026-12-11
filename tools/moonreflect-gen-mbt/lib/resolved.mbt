@@ -298,7 +298,7 @@ fn add_instance(
         field,
         environment,
         declarations,
-        "\{declaration.name}.fields[\{index}].type",
+        "\{declaration.path}.fields[\{index}].type",
       ) {
       Ok(value) => fields.push(value)
       Err(err) => return Err(err)
@@ -311,7 +311,7 @@ fn add_instance(
         case_item,
         environment,
         declarations,
-        "\{declaration.name}.cases[\{index}].payload",
+        "\{declaration.path}.cases[\{index}].payload",
       ) {
       Ok(value) => cases.push(value)
       Err(err) => return Err(err)
@@ -331,16 +331,29 @@ pub fn resolve_schema(
   let queue : Array[TypeRef] = []
   let roots : Array[TypeRef] = []
   for index, root in schema.roots {
-    match resolve_type_expr(root, Map([]), declarations, "roots[\{index}]", 1) {
+    match
+      resolve_type_expr(
+        root,
+        Map([]),
+        declarations,
+        schema.root_paths[index],
+        1,
+      ) {
       Ok(value) => roots.push(value)
-      Err(err) => return Err(err)
+      Err(err) => return Err(err.with_source(schema.root_sources[index]))
     }
   }
   for index, root in roots {
     match
-      add_instance(root, "roots[\{index}]", declarations, instances, queue) {
+      add_instance(
+        root,
+        schema.root_paths[index],
+        declarations,
+        instances,
+        queue,
+      ) {
       Ok(_) => ()
-      Err(err) => return Err(err)
+      Err(err) => return Err(err.with_source(schema.root_sources[index]))
     }
   }
   let mut cursor = 0
@@ -350,13 +363,20 @@ pub fn resolve_schema(
       match
         add_instance(
           field.type_ref,
-          "\{instance.declaration.name}.fields[\{index}].type",
+          "\{instance.declaration.path}.fields[\{index}].type",
           declarations,
           instances,
           queue,
         ) {
         Ok(_) => ()
-        Err(err) => return Err(err)
+        Err(err) =>
+          return Err(
+            err.with_source(
+              schema.sources
+              .get(declaration_key(instance.declaration))
+              .unwrap_or(""),
+            ),
+          )
       }
     }
     for case_index, case_item in instance.cases {
@@ -367,13 +387,20 @@ pub fn resolve_schema(
             match
               add_instance(
                 item,
-                "\{instance.declaration.name}.cases[\{case_index}].payload.items[\{index}]",
+                "\{instance.declaration.path}.cases[\{case_index}].payload.items[\{index}]",
                 declarations,
                 instances,
                 queue,
               ) {
               Ok(_) => ()
-              Err(err) => return Err(err)
+              Err(err) =>
+                return Err(
+                  err.with_source(
+                    schema.sources
+                    .get(declaration_key(instance.declaration))
+                    .unwrap_or(""),
+                  ),
+                )
             }
           }
         ResolvedPayload::Named(fields) =>
@@ -381,13 +408,20 @@ pub fn resolve_schema(
             match
               add_instance(
                 field.type_ref,
-                "\{instance.declaration.name}.cases[\{case_index}].payload.fields[\{index}].type",
+                "\{instance.declaration.path}.cases[\{case_index}].payload.fields[\{index}].type",
                 declarations,
                 instances,
                 queue,
               ) {
               Ok(_) => ()
-              Err(err) => return Err(err)
+              Err(err) =>
+                return Err(
+                  err.with_source(
+                    schema.sources
+                    .get(declaration_key(instance.declaration))
+                    .unwrap_or(""),
+                  ),
+                )
             }
           }
       }

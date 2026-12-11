@@ -46,30 +46,16 @@ async fn main {
     @stdio.stderr.text.write("at least one --schema is required\n")
     @env.exit(2)
   }
-  let parsed : Array[@lib.ParsedSchema] = []
-  for path in schemas {
-    let text = @fs.read_text(path) catch {
-      _ => {
-        @stdio.stderr.text.write("cannot read \{path}\n")
-        @env.exit(2)
-      }
-    }
-    match @lib.parse_schema(text) {
-      Ok(value) => parsed.push(value)
-      Err(err) => {
-        @stdio.stderr.text.write(err.to_string() + "\n")
-        @env.exit(2)
-      }
-    }
+  let modes = (if validate { 1 } else { 0 }) +
+    (if emit_ir is Some(_) { 1 } else { 0 }) +
+    (if out_dir is Some(_) { 1 } else { 0 })
+  if modes != 1 || (check && out_dir is None) {
+    @stdio.stderr.text.write(
+      "choose exactly one of --validate, --emit-ir or --out; --check requires --out\n",
+    )
+    @env.exit(2)
   }
-  let set = match @lib.merge_schemas(parsed) {
-    Ok(value) => value
-    Err(err) => {
-      @stdio.stderr.text.write(err.to_string() + "\n")
-      @env.exit(2)
-    }
-  }
-  let resolved = match @lib.resolve_schema(set) {
+  let resolved = match @lib.load_schemas(schemas) {
     Ok(value) => value
     Err(err) => {
       @stdio.stderr.text.write(err.to_string() + "\n")
@@ -78,12 +64,10 @@ async fn main {
   }
   match emit_ir {
     Some(path) =>
-      @fs.write_text(
-        path,
-        @lib.normalized_ir(resolved).stringify(indent=2) + "\n",
-      ) catch {
-        err => {
-          @stdio.stderr.text.write("cannot write \{path}: \{err}\n")
+      match @lib.write_ir(path, resolved) {
+        Ok(_) => ()
+        Err(err) => {
+          @stdio.stderr.text.write(err.to_string() + "\n")
           @env.exit(2)
         }
       }
@@ -95,7 +79,9 @@ async fn main {
         let drift = match @lib.check_output(path, resolved) {
           Ok(value) => value
           Err(err) => {
-            @stdio.stderr.text.write("cannot check output: \{err.to_string()}\n")
+            @stdio.stderr.text.write(
+              "cannot check output: \{err.to_string()}\n",
+            )
             @env.exit(2)
           }
         }
@@ -107,10 +93,11 @@ async fn main {
       } else {
         let written = @lib.write_output(path, resolved)
         match written {
-          Ok(_) =>
-            @stdio.stdout.text.write("generate: PASS\n")
+          Ok(_) => @stdio.stdout.text.write("generate: PASS\n")
           Err(err) => {
-            @stdio.stderr.text.write("cannot write output: \{err.to_string()}\n")
+            @stdio.stderr.text.write(
+              "cannot write output: \{err.to_string()}\n",
+            )
             @env.exit(2)
           }
         }

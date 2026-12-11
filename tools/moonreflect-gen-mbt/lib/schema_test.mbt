@@ -339,12 +339,12 @@ test "generated reflect refs and register are deterministic" {
   let set = @lib.merge_schemas([parsed]).unwrap()
   let resolved = @lib.resolve_schema(set).unwrap()
   let refs = @lib.generated_reflect_refs(resolved)
-  assert_true(
-    refs.contains("fn ref_") && refs.contains("User"),
-  )
+  assert_true(refs.contains("fn ref_") && refs.contains("User"))
   assert_true(refs.contains("@core.TypeRef::builtin(@core.BuiltinTag::Int"))
   let register = @lib.generated_register(resolved)
-  assert_true(register.contains("builder.add_batch([") && register.contains("desc_"))
+  assert_true(
+    register.contains("builder.add_batch([") && register.contains("desc_"),
+  )
 }
 
 ///|
@@ -378,7 +378,10 @@ test "hidden-only types are not registered" {
 test "declaration order does not change generated types" {
   let a = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"A\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]},{\"name\":\"B\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"A\",\"schema_version\":1}}]}"
   let b = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"B\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]},{\"name\":\"A\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"A\",\"schema_version\":1}}]}"
-  assert_eq(@lib.generated_types(resolve_text(a)), @lib.generated_types(resolve_text(b)))
+  assert_eq(
+    @lib.generated_types(resolve_text(a)),
+    @lib.generated_types(resolve_text(b)),
+  )
 }
 
 ///|
@@ -434,4 +437,242 @@ test "generated reflect source contains descriptors and registration" {
   assert_true(source.contains("@core.TypeDesc::structure"))
   assert_true(source.contains("pub fn register"))
   assert_eq(@lib.generated_reflect_source(resolve_text(text)), source)
+}
+
+///|
+test "SHA256 published vectors and exact UTF8 bytes" {
+  assert_eq(
+    @lib.sha256(""),
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  )
+  assert_eq(
+    @lib.sha256("abc"),
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+  )
+  assert_eq(
+    @lib.sha256("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+    "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+  )
+  assert_eq(
+    @lib.sha256("你好😀"),
+    "3fe21f1528f50ff70f66dcc897c54e682d482fb0b40155d0b6b3b90d5dd0c17f",
+  )
+  assert_eq(@lib.sha256_hex(b"abc"), @lib.sha256("abc"))
+  assert_not_eq(@lib.sha256("abc\n"), @lib.sha256("abc"))
+}
+
+///|
+test "canonical JSON sorts keys recursively and retains arrays" {
+  let json = parse_json("{\"z\":[2,1],\"a\":{\"y\":true,\"x\":\"你好\"}}")
+  assert_eq(
+    @lib.canonical_json(json),
+    "{\"a\":{\"x\":\"你好\",\"y\":true},\"z\":[2,1]}",
+  )
+}
+
+///|
+test "canonical complete model changes with hidden declaration semantics" {
+  let a = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"Secret\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]}],\"roots\":[{\"builtin\":\"Int\"}]}"
+  let b = a.replace(old="Secret", new="Other")
+  let text = @lib.canonical_ir_text(resolve_text(a))
+  assert_true(text.contains("\"declarations\""))
+  assert_true(text.contains("\"public_instances\""))
+  assert_not_eq(
+    @lib.sha256(text),
+    @lib.sha256(@lib.canonical_ir_text(resolve_text(b))),
+  )
+}
+
+///|
+test "type parsing enforces 64 node depth before recursion" {
+  let mut expr = "{\"builtin\":\"Int\"}"
+  for _ in 0..<63 {
+    expr = "{\"builtin\":\"Array\",\"args\":[" + expr + "]}"
+  }
+  assert_true(@lib.parse_type_expr(parse_json(expr), "root") is Ok(_))
+  expr = "{\"builtin\":\"Array\",\"args\":[" + expr + "]}"
+  match @lib.parse_type_expr(parse_json(expr), "root") {
+    Err(err) => {
+      assert_eq(err.code, "LimitExceeded")
+      assert_true(err.path.has_prefix("root.args[0]"))
+    }
+    Ok(_) => fail("depth 65 must fail")
+  }
+}
+
+///|
+test "source labels preserve relative paths and distinguish external basenames" {
+  assert_eq(@lib.diagnostic_source("fixtures/a.json"), "fixtures/a.json")
+  let a = @lib.diagnostic_source("/private/one/a.json")
+  let b = @lib.diagnostic_source("/private/two/a.json")
+  assert_not_eq(a, b)
+  assert_false(a.has_prefix("/"))
+  match @lib.parse_schema_source("{", "fixtures/a.json") {
+    Err(err) => {
+      assert_eq(err.source, "fixtures/a.json")
+      assert_eq(err.code, "InvalidSchema")
+      assert_true(err.to_string().contains("fixtures/a.json"))
+    }
+    Ok(_) => fail("invalid JSON must fail")
+  }
+}
+
+///|
+test "structural sorting uses builtin order and numeric schema versions" {
+  let schema = resolve_text(
+    "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"Box\",\"schema_version\":2,\"parameters\":[\"T\"],\"kind\":\"struct\",\"fields\":[]},{\"name\":\"Box\",\"schema_version\":10,\"parameters\":[\"T\"],\"kind\":\"struct\",\"fields\":[]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"Box\",\"schema_version\":10},\"args\":[{\"builtin\":\"Unit\"}]},{\"named\":{\"namespace\":\"example.model\",\"name\":\"Box\",\"schema_version\":2},\"args\":[{\"builtin\":\"Int\"}]},{\"named\":{\"namespace\":\"example.model\",\"name\":\"Box\",\"schema_version\":2},\"args\":[{\"builtin\":\"Unit\"}]}]}",
+  )
+  assert_true(@lib.compare_type_refs(schema.roots[2], schema.roots[0]) < 0)
+  assert_true(@lib.compare_type_refs(schema.roots[2], schema.roots[1]) < 0)
+  assert_eq(@lib.compare_type_refs(schema.roots[2], schema.roots[2]), 0)
+  let all = resolve_text(
+    "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[],\"roots\":[{\"builtin\":\"Result\",\"args\":[{\"builtin\":\"Int\"},{\"builtin\":\"Int\"}]},{\"builtin\":\"Option\",\"args\":[{\"builtin\":\"Int\"}]},{\"builtin\":\"Array\",\"args\":[{\"builtin\":\"Int\"}]},{\"builtin\":\"String\"},{\"builtin\":\"Double\"},{\"builtin\":\"Int64\"},{\"builtin\":\"Int\"},{\"builtin\":\"Bool\"},{\"builtin\":\"Unit\"}]}",
+  )
+  let refs = all.roots.copy()
+  refs.sort_by(@lib.compare_type_refs)
+  assert_eq(refs.map(fn(r) { r.tag }), [
+    "Unit", "Bool", "Int", "Int64", "Double", "String", "Array", "Option", "Result",
+  ])
+  let a = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"Box\",\"schema_version\":10,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]},{\"name\":\"Box\",\"schema_version\":2,\"parameters\":[],\"kind\":\"struct\",\"fields\":[]}],\"roots\":[{\"builtin\":\"String\"},{\"builtin\":\"Unit\"}]}"
+  let b = a
+    .replace(old="\"schema_version\":10", new="\"schema_version\":99")
+    .replace(old="\"schema_version\":2", new="\"schema_version\":10")
+    .replace(old="\"schema_version\":99", new="\"schema_version\":2")
+    .replace(
+      old="[{\"builtin\":\"String\"},{\"builtin\":\"Unit\"}]",
+      new="[{\"builtin\":\"Unit\"},{\"builtin\":\"String\"}]",
+    )
+  assert_eq(
+    @lib.canonical_ir_text(resolve_text(a)),
+    @lib.canonical_ir_text(resolve_text(b)),
+  )
+  let ir = @lib.normalized_ir(resolve_text(a))
+  match ir {
+    Object(fields) =>
+      match fields.get("declarations") {
+        Some(Array(decls)) => {
+          assert_true(
+            @lib.canonical_json(decls[0]).contains("\"schema_version\":2"),
+          )
+          assert_true(
+            @lib.canonical_json(decls[1]).contains("\"schema_version\":10"),
+          )
+        }
+        _ => fail("declarations missing")
+      }
+    _ => fail("IR object")
+  }
+}
+
+///|
+fn assert_schema_code(text : String, code : String) -> Unit raise {
+  let result = match @lib.parse_schema(text) {
+    Ok(p) =>
+      match @lib.merge_schemas([p]) {
+        Ok(s) => @lib.resolve_schema(s).map(fn(_) { () })
+        Err(e) => Err(e)
+      }
+    Err(e) => Err(e)
+  }
+  match result {
+    Err(e) => assert_eq(e.code, code)
+    Ok(_) => fail("expected " + code)
+  }
+}
+
+///|
+test "strict validation preserves error categories for invalid forms keys and members" {
+  let base = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[],\"roots\":[{\"builtin\":\"Int\"}]}"
+  assert_schema_code(
+    base.replace(
+      old="\"format_version\":1",
+      new="\"format_version\":1,\"extra\":true",
+    ),
+    "InvalidSchema",
+  )
+  for
+    raw in ["NaN", "Infinity", "-Infinity", "true", "1.0", "1e0", "2147483648"] {
+    assert_schema_code(
+      base.replace(old="\"format_version\":1", new="\"format_version\":" + raw),
+      "InvalidSchema",
+    )
+  }
+  assert_schema_code(
+    base.replace(old="\"builtin\":\"Int\"", new="\"builtin\":\"Map\""),
+    "UnsupportedType",
+  )
+  assert_schema_code(
+    base.replace(old="\"builtin\":\"Int\"", new="\"builtin\":\"Array\""),
+    "InvalidArity",
+  )
+  assert_schema_code(
+    base.replace(
+      old="\"builtin\":\"Int\"",
+      new="\"builtin\":\"Int\",\"param\":\"T\"",
+    ),
+    "InvalidSchema",
+  )
+  let struct_schema = "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[{\"name\":\"User\",\"schema_version\":1,\"parameters\":[],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"value\",\"type\":{\"builtin\":\"Int\"}}]}],\"roots\":[{\"named\":{\"namespace\":\"example.model\",\"name\":\"User\",\"schema_version\":1}}]}"
+  for id in ["true", "0", "-1", "1.0", "1e0", "2147483648"] {
+    assert_schema_code(
+      struct_schema.replace(old="\"id\":1", new="\"id\":" + id),
+      "InvalidSchema",
+    )
+  }
+  for name in ["match", "名字", "Upper", "a-b", ""] {
+    assert_schema_code(
+      struct_schema.replace(
+        old="\"name\":\"value\"",
+        new="\"name\":\"" + name + "\"",
+      ),
+      "InvalidSchema",
+    )
+  }
+  let field = "{\"id\":1,\"name\":\"value\",\"type\":{\"builtin\":\"Int\"}}"
+  assert_schema_code(
+    struct_schema.replace(
+      old=field,
+      new=field + "," + field.replace(old="value", new="other"),
+    ),
+    "DuplicateMember",
+  )
+}
+
+///|
+test "declaration and closed instance budgets accept exactly 10000 and reject 10001" {
+  let declarations : Array[String] = []
+  let roots : Array[String] = []
+  for i in 0..<10000 {
+    declarations.push(declaration_json("Type" + i.to_string()))
+    roots.push(
+      "{\"named\":{\"namespace\":\"example.model\",\"name\":\"Type\{i}\",\"schema_version\":1}}",
+    )
+  }
+  let make = fn(ds : Array[String], rs : Array[String]) {
+    "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[" +
+    ds.join(",") +
+    "],\"roots\":[" +
+    rs.join(",") +
+    "]}"
+  }
+  let exact = resolve_text(make(declarations, roots))
+  assert_eq(exact.declarations.length(), 10000)
+  assert_eq(exact.instances.length(), 10000)
+  declarations.push(declaration_json("Extra"))
+  assert_schema_code(make(declarations, roots), "LimitExceeded")
+  declarations.pop() |> ignore
+  declarations.pop() |> ignore
+  roots.pop() |> ignore
+  declarations.push(
+    "{\"name\":\"Box\",\"schema_version\":1,\"parameters\":[\"T\"],\"kind\":\"struct\",\"fields\":[{\"id\":1,\"name\":\"value\",\"type\":{\"param\":\"T\"}}]}",
+  )
+  let generic = fn(tag : String) {
+    "{\"named\":{\"namespace\":\"example.model\",\"name\":\"Box\",\"schema_version\":1},\"args\":[{\"builtin\":\"" +
+    tag +
+    "\"}]}"
+  }
+  roots.push(generic("Int"))
+  assert_eq(resolve_text(make(declarations, roots)).instances.length(), 10000)
+  roots.push(generic("String"))
+  assert_schema_code(make(declarations, roots), "LimitExceeded")
 }
