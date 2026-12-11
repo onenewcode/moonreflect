@@ -1,3 +1,0 @@
-pub fn forbidden() -> @core.ScalarPayload {
-  @core.ScalarPayload::ScalarInt(1)
-}

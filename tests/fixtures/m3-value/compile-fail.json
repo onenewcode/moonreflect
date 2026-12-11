@@ -1,7 +1,0 @@
-[
-  {
-    "id": "opaque-value",
-    "source": "tests/fixtures/m3-value/opaque-value.mbt.txt",
-    "diagnostic": "Error: \\[4028\\][\\s\\S]*is a abstract type and not a struct"
-  }
-]

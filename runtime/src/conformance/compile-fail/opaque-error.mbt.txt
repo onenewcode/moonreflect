@@ -1,3 +1,0 @@
-fn reject_error(error : @core.ReflectError) -> @core.ErrorCode {
-  error.code_value
-}

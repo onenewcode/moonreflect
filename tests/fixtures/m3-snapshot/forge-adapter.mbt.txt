@@ -1,9 +1,0 @@
-///|
-pub fn forbidden(type_ref : @core.TypeRef) -> @access.Adapter[Int] {
-  {
-    type_ref,
-    encode: fn(_value : Int, _ctx : @access.SnapshotSession) {
-      Ok(@core.Value::int(1))
-    },
-  }
-}

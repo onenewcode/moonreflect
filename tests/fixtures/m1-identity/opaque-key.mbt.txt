@@ -1,3 +1,0 @@
-pub fn forbidden(value : @core.TypeKey) -> Unit {
-  ignore(value.namespace_value)
-}

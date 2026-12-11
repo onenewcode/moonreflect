@@ -1,7 +1,0 @@
-///|
-fn[T] generated_ok(result : Result[T, @core.ReflectError]) -> T {
-  match result {
-    Ok(value) => value
-    Err(_) => abort("generated snapshot setup failed")
-  }
-}

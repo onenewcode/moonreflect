@@ -1,4 +1,6 @@
 members = [
   "./runtime",
-  "./tools/moonreflect-dev",
+  "./tools/gen",
+  "./tools/dev",
+  "./tests",
 ]

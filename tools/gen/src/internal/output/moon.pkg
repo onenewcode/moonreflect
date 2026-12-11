@@ -1,0 +1,20 @@
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
+  "moonreflect/gen/internal/schema",
+  "moonreflect/gen/internal/codegen",
+  "moonreflect/gen/internal/host",
+}
+
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+} for "test"
+
+supported_targets = "-all+native"
+
+// Fault injection changes the process environment; preserve serial execution.
+
+max_concurrent_tests = 1

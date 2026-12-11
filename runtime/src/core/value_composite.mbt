@@ -14,15 +14,16 @@ fn check_child(
   if child.type_ref_value != expected {
     return Err(composite_error(TypeMismatch, path))
   }
-  if child.depth_value >= 64 {
-    return Err(composite_error(LimitExceeded, path))
+  match
+    @summary.append_child(
+      node_count,
+      depth,
+      child.node_count_value,
+      child.depth_value,
+    ) {
+    @summary.Rejected => Err(composite_error(LimitExceeded, path))
+    @summary.Accepted(nodes, depth) => Ok((nodes, depth))
   }
-  if child.node_count_value > 100000 - node_count {
-    return Err(composite_error(LimitExceeded, path))
-  }
-  let next_node_count = node_count + child.node_count_value
-  let next_depth = depth.max(child.depth_value + 1)
-  Ok((next_node_count, next_depth))
 }
 
 ///|

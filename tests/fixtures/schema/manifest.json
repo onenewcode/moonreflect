@@ -1,0 +1,58 @@
+{
+  "format_version": 1,
+  "requirement_ids": [
+    "RF-GEN-01",
+    "RF-SAFE-01"
+  ],
+  "scenarios": [
+    {
+      "id": "minimal",
+      "source": "minimal.json",
+      "sha256": "57a95d7ccf54a6279b0d3b2b297222687812b6b224d4bbd38027625f43e0261a",
+      "expected_exit_code": 0,
+      "diagnostic": ""
+    },
+    {
+      "id": "recursive",
+      "source": "recursive.json",
+      "sha256": "26b1d430809ba6844261e5ac3d8bb5a283c46346c975129903f93f6179a5668a",
+      "expected_exit_code": 0,
+      "diagnostic": ""
+    },
+    {
+      "id": "enum",
+      "source": "enum.json",
+      "sha256": "17719b3d79a0ea0c7f231769677facd47151ab9f5cda1959f321840ac4466bee",
+      "expected_exit_code": 0,
+      "diagnostic": ""
+    },
+    {
+      "id": "generic-enum",
+      "source": "generic-enum.json",
+      "sha256": "376180b0c2f99f796796e1cc1d461b4d31dc56bb13adab9672a893a1d5ccd299",
+      "expected_exit_code": 0,
+      "diagnostic": ""
+    },
+    {
+      "id": "invalid-unresolved",
+      "source": "invalid-unresolved.json",
+      "sha256": "510e8ae33212947a3b6b22ba426089a0318e89f91c5c07b308c10b102c7f443c",
+      "expected_exit_code": 2,
+      "diagnostic": "UnresolvedType"
+    },
+    {
+      "id": "invalid-duplicate-key",
+      "source": "invalid-duplicate-key.json",
+      "sha256": "40e6360da10f3b1306e3d02bddb25e395fe8363891a8eb6ffe70ea845913e26c",
+      "expected_exit_code": 2,
+      "diagnostic": "duplicate"
+    },
+    {
+      "id": "infinite",
+      "source": "infinite.json",
+      "sha256": "f4b9abb09fc105a3a824e5e56e09d3154ddfae5f0ca45cafb3523b0af2ae0ed2",
+      "expected_exit_code": 2,
+      "diagnostic": "LimitExceeded"
+    }
+  ]
+}

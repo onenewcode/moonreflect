@@ -1,7 +1,0 @@
-pub fn forbidden() -> Unit {
-  let key = @core.TypeKey::new("consumer.negative", "Empty", 1).unwrap()
-  let type_ref = @core.TypeRef::named(key, []).unwrap()
-  let desc = @core.TypeDesc::structure(type_ref, 0, []).unwrap()
-  let value = @core.Value::structure(desc, []).unwrap()
-  ignore(value.payload)
-}

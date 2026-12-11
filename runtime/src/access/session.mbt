@@ -185,13 +185,14 @@ pub fn SnapshotSession::descend(
   segment : @core.PathSegment,
 ) -> Result[SnapshotSession, @core.ReflectError] {
   let path = path_with(self.path, segment)
-  if self.depth + 1 > self.context.max_depth() {
+  let depth = @budget.enter(self.depth, self.context.max_depth())
+  if depth < 0 {
     return Err(access_error(@core.LimitExceeded, path))
   }
   let child = snapshot_session_at(
     self.context,
     path,
-    self.depth + 1,
+    depth,
     self.positions,
     position_child(self.positions, self.position, segment),
   )

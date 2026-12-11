@@ -1,5 +1,0 @@
-import {
-  "moonreflect/moonreflect/registry",
-  "moonreflect/moonreflect/access",
-  "moonreflect/moonreflect/generated_generic",
-} for "test"

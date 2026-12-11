@@ -183,10 +183,11 @@ fn SnapshotContext::take_nodes(
   count : Int32,
   path : Array[@core.PathSegment],
 ) -> Result[Unit, @core.ReflectError] {
-  if count > self.limits.nodes - self.nodes_used {
+  let next = @budget.charge(self.nodes_used, count, self.limits.nodes)
+  if next < 0 {
     return Err(limit_error(@core.LimitExceeded, path))
   }
-  self.nodes_used = self.nodes_used + count
+  self.nodes_used = next
   Ok(())
 }
 
@@ -199,10 +200,11 @@ pub fn SnapshotContext::enter(
   self : SnapshotContext,
   path : Array[@core.PathSegment],
 ) -> Result[Unit, @core.ReflectError] {
-  if self.depth >= self.limits.depth {
+  let next = @budget.enter(self.depth, self.limits.depth)
+  if next < 0 {
     return Err(limit_error(@core.LimitExceeded, path))
   }
-  self.depth = self.depth + 1
+  self.depth = next
   Ok(())
 }
 
@@ -210,9 +212,7 @@ pub fn SnapshotContext::enter(
 /// Leave one successfully entered child, decreasing positive depth by one.
 /// At root depth 0 this is a no-op; it never refunds node charges.
 pub fn SnapshotContext::leave(self : SnapshotContext) -> Unit {
-  if self.depth > 0 {
-    self.depth = self.depth - 1
-  }
+  self.depth = @budget.leave(self.depth)
 }
 
 ///|
