@@ -1,0 +1,20 @@
+[
+  {
+    "id": "opaque-builder",
+    "source": "tests/fixtures/m2-registry/opaque-builder.mbt.txt",
+    "imports": ["moonreflect/moonreflect/registry"],
+    "diagnostic": "Error: \\[4028\\][\\s\\S]*is a abstract type and not a struct"
+  },
+  {
+    "id": "opaque-registry",
+    "source": "tests/fixtures/m2-registry/opaque-registry.mbt.txt",
+    "imports": ["moonreflect/moonreflect/registry"],
+    "diagnostic": "Error: \\[4028\\][\\s\\S]*is a abstract type and not a struct"
+  },
+  {
+    "id": "opaque-limits",
+    "source": "tests/fixtures/m2-registry/opaque-limits.mbt.txt",
+    "imports": ["moonreflect/moonreflect/registry"],
+    "diagnostic": "Error: \\[4028\\][\\s\\S]*is a abstract type and not a struct"
+  }
+]

@@ -1,0 +1,10 @@
+///|
+pub struct SnapshotModel {
+  priv secret : String
+  name : String
+}
+
+///|
+pub fn make() -> SnapshotModel {
+  { secret: "private-sentinel", name: "Ada", }
+}

@@ -1,8 +1,0 @@
-import {
-  "moonbitlang/core/env",
-  "moonreflect/moonreflect/tools/moonreflect-dev/lib",
-}
-
-supported_targets = "-all+native"
-
-pkgtype(kind: "executable")

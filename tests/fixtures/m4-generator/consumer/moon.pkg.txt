@@ -1,0 +1,9 @@
+import {
+  "moonreflect/moonreflect/core",
+  "moonreflect/moonreflect/registry",
+  "moonreflect/moonreflect/access",
+  "moonreflect/moonreflect/generated_minimal",
+  "moonreflect/moonreflect/generated_enum",
+  "moonreflect/moonreflect/generated_generic",
+  "moonreflect/moonreflect/generated_recursive",
+} for "test"

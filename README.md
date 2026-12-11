@@ -1,10 +1,28 @@
 # moonreflect：MoonBit 反射框架
 
-本仓库正在按 M1 → M5 分批实现 MoonBit 反射框架。当前已有 `core` 的结构化 TypeKey/TypeRef、错误类型、不可变描述符和 opaque Value（标量 + 结构体/枚举/Array/Option/Result 的受控构造与查询），`registry` 的原子注册、预算约束和冻结查询，以及 `access` 的 typed `Adapter[T]`、会话预算快照、冻结 registry 逐节点验证和通用 Value walker；完整 M1 接口、生成器和完整 M3/M5 验收尚未完成，也尚未发布反射库。设计规范与实际验收状态必须分开阅读。
+moonreflect 提供显式类型元数据、注册表、typed `Adapter[T]`、递归隔离的只读 `Value` 快照，以及 MoonBit native schema 生成器和验收工具。TypeKey 表示 schema 身份，不是类型强转证明。原地写入和动态调用尚未启用；当前发布状态为 **NOT READY**，执行通过与独立发布签收分别记录。
 
 首版建议采用：**显式 schema 身份与类型描述符 + 保留类型参数的适配器 + 只读值快照 + 开发期代码生成**。通过同一套元数据遍历结构体、枚举与容器，为校验器、调试工具、表单和序列化适配提供基础。原对象写入、动态调用和运行时对象句柄属于后续扩展。
 
-调研日期：2026-12-08。现场工具链：`moon 0.1.20261126 (ccd306a 2026-11-26)`，`moonc v1.0.0-rc1+3c0520448 (2026-11-26)`。这个版本是调研基线；发布时支持的版本须由实际 CI 结果确认。
+当前锁定工具链为 `moon 0.1.20261207`、`moonc v1.0.0-rc2+ca74ebe6d`，详见[工具链记录](docs/delivery/toolchain.md)。研究文档中的旧版只代表历史探针。仓库源码和执行链不依赖 Python；本轮实测宿主为 macOS，Windows/Linux 实机认证仍待执行。
+
+仓库根 `moon.work` 只登记 `runtime/` 和 `tools/moonreflect-dev/`。两成员均设置 `source = "src"`；runtime 模块保持 `moonreflect/moonreflect`，唯一 native 工具为 `moonreflect/dev`；schema、编译负例与消费者模板在源码根之外的 `tests/fixtures/`，保留原 milestone 分组。
+
+从仓库根运行：
+
+```sh
+moon fmt --check
+moon -C runtime check src/core src/registry src/access src/conformance src/benchmarks --target native --deny-warn
+moon -C runtime test src/core src/registry src/access src/conformance src/benchmarks --target native --deny-warn
+moon -C tools/moonreflect-dev test src --target native --deny-warn
+moon -C tools/moonreflect-dev run src --target native -- gen --schema ../../tests/fixtures/m4-schema/minimal.json --validate
+moon -C tools/moonreflect-dev run src --target native -- schema
+moon -C tools/moonreflect-dev run src --target native -- generator
+moon -C tools/moonreflect-dev run src --target native -- release
+moon -C tools/moonreflect-dev run src --target native -- clean-clone
+```
+
+`moon -C` 改变程序工作目录；`gen` 的相对输入和输出以工具成员目录为基准。工具使用编译器返回的真实 artifact 路径，不假定文件名或后缀。suite 自动定位仓库，证据汇总在根 `_build/evidence/`；完整迁移结果见 [DIR-GATE](docs/delivery/dir-gate.md)。
 
 推荐阅读顺序：
 
@@ -18,18 +36,18 @@
 
 后续开发 agent 的启动约定见 [AGENTS.md](AGENTS.md)。当前分工、接口边界与未完成门见 [M1 任务单](docs/delivery/m1-plan.md)，实际版本见[工具链记录](docs/delivery/toolchain.md)，独立审核见[审查记录](docs/delivery/m1-review.md)。
 
-统一原生验收入口为 `moon run tools/moonreflect-dev/cli --target native -- <suite>`。当前 suite 包括 `identity`、`metadata`、`registry`、`value`、`value-composite`、`snapshot`、`schema`、`generator`、`external-module`、`bench`、`release` 与 `clean-clone`；每个 suite 逐个执行适用后端的 check、debug/release test、release build 和隔离编译负例，并把命令、退出码、测试数与证据写入 `_build/evidence/<suite>/`。这些 suite 是可执行证据，不等于发布签收。
+统一原生验收入口为 `moon -C tools/moonreflect-dev run src --target native -- <suite>`。当前 suite 包括 `identity`、`metadata`、`registry`、`value`、`value-composite`、`snapshot`、`schema`、`generator`、`external-module`、`bench`、`release` 与 `clean-clone`；每个 suite 逐个执行适用后端的 check、debug/release test、release build 和隔离编译负例，并把命令、退出码、测试数与证据写入 `_build/evidence/<suite>/`。这些 suite 是可执行证据，不等于发布签收。
 
 规范优先级为：`spec/contract.md` 的 MUST/MUST NOT → 已接受 ADR → 架构说明 → 任务计划与示例。研究文档描述语言事实与证据，不自动构成框架承诺。冲突必须先修订规范，再同步实现和验收。
 
-Value 标量边界由 `value` suite 覆盖，包含身份/描述符/注册表回归及封装负例；证据写入 `_build/evidence/value/`，历史精简结果见 [Value handoff](spec/fixtures/m3-value/handoff.md)。本批保存 Unit/Bool/Int/Int64/Double/String，保留数值语义并限制字符串 UTF-8 预算；不代表可变业务对象的快照隔离已通过验收。
+Value 标量边界由 `value` suite 覆盖，保存 Unit/Bool/Int/Int64/Double/String，保留数值语义并限制 UTF-8 预算；历史记录见 [Value handoff](tests/fixtures/m3-value/handoff.md)。
 
-复合 Value 受控构造与查询由 `value-composite` suite 覆盖，在标量批次之上增加结构体、三种 enum payload、Array/Option/Result 的受控工厂、全部查询、错误优先级与结构化路径、输入/返回集合的深层隔离和固定兜底限额；证据写入 `_build/evidence/value-composite/`，历史精简结果见 [复合 Value handoff](spec/fixtures/m3-value-composite/handoff.md)。本批只建立不可变目标表示，不代表 snapshot、typed Adapter、会话预算或 walker 已实现。
+复合 Value 受控构造与查询由 `value-composite` suite 覆盖，包括 struct、三种 enum payload、Array/Option/Result、错误优先级与结构化路径，以及输入/返回集合的深层隔离；历史记录见 [复合 Value handoff](tests/fixtures/m3-value-composite/handoff.md)。
 
-typed Adapter 与只读快照由 `snapshot` suite 覆盖，包括 struct/enum unit/tuple/named、Array/Option/Result、泛型实例、合法递归、源数组与二维嵌套数组隔离、共享源数组、调用者限额、固定兜底限额、循环源预算终止、`ProjectionUnavailable`/`UnsupportedType`、冻结 registry 逐节点验证、walker 提前停止与独立预算，以及封装与跨类型编译负例；证据写入 `_build/evidence/snapshot/`，历史精简结果见 [snapshot handoff](spec/fixtures/m3-snapshot/handoff.md)。实现已按 `spec/contract.md` 的 M3-SNAPSHOT 章节完成；不代表完整 M1/M2/M3/M4/M5 或 MVP 已通过。
+typed Adapter 与只读快照由 `snapshot` suite 覆盖，包括源数组和二维数组隔离、共享源状态、预算终止、冻结 registry 验证、walker 及封装/跨类型负例；历史记录见 [snapshot handoff](tests/fixtures/m3-snapshot/handoff.md)。本轮目录调整不改变这些 API 和行为。
 
-M4 的严格 schema 解析、代码生成、生成包消费者和独立外部模块分别由 `schema`、`generator`、`external-module` suite 覆盖。再生成入口为 `moon run tools/moonreflect-gen-mbt/cli --target native -- --schema ... --out ...`，支持 `--validate`、`--emit-ir`、`--check` 漂移比较与锁定 `moon fmt`；普通消费 `moon build` 不运行生成器。证据写入 `_build/evidence/schema/`、`_build/evidence/generator/` 与 `_build/evidence/external-module/`。崩溃/断电一致性、完整跨版本历史迁移与发布签收仍未完成，详见 [M4 交付记录](docs/delivery/m4-plan.md)。
+M4 的严格 schema 解析、代码生成、生成包消费者和独立外部模块分别由 `schema`、`generator`、`external-module` suite 覆盖。再生成入口为 `moon -C tools/moonreflect-dev run src --target native -- gen --schema ... --out ...`，支持 `--validate`、`--emit-ir`、`--check` 漂移比较与锁定 `moon fmt`；普通消费 `moon build` 不运行生成器。证据写入 `_build/evidence/schema/`、`_build/evidence/generator/` 与 `_build/evidence/external-module/`。崩溃/断电一致性、完整跨版本历史迁移与发布签收仍未完成，详见 [M4 交付记录](docs/delivery/m4-plan.md)。
 
-M5 聚合入口为 `moon run tools/moonreflect-dev/cli --target native -- release`，干净目录复现入口为 `... -- clean-clone`，性能基线入口为 `... -- bench`。前者汇总全部可执行套件，后者从当前提交克隆并重跑关键链。当前发布状态为 **NOT READY**，剩余阻断是最终候选的独立审查与正式签收回执；详见 [M5 状态记录](docs/delivery/m5-status.md)。
+M5 聚合入口为 `moon -C tools/moonreflect-dev run src --target native -- release`，干净目录复现入口为 `... -- clean-clone`，性能基线入口为 `... -- bench`。前者汇总全部可执行套件，后者从当前提交克隆并重跑关键链。当前发布状态为 **NOT READY**，剩余阻断是最终候选的独立审查与正式签收回执；详见 [M5 状态记录](docs/delivery/m5-status.md)。
 
-`core/pkg.generated.mbti`、`registry/pkg.generated.mbti` 与 `access/pkg.generated.mbti` 是当前实际公共 API；架构文档中其余 API 与目录仍是待实现的设计。MoonBit 模块使用根 `moon.mod`，各职责包使用 `moon.pkg`：`core/` 不依赖 registry，`registry/` 仅依赖 core，`access/` 依赖 core 与 registry，`conformance/` 是独立公共 API 消费者；白盒测试使用 `*_wbtest.mbt`，消费者测试使用 `*_test.mbt`，封装编译负例在主模块外隔离运行。`spec/fixtures/m1-identity/`、`spec/fixtures/m2-metadata/`、`spec/fixtures/m2-registry/`、`spec/fixtures/m3-value/`、`spec/fixtures/m3-value-composite/`、`spec/fixtures/m3-snapshot/`、`spec/fixtures/m4-schema/` 和 `conformance/` 覆盖当前子集，不能将其通过推论为后续里程碑通过。
+实际公共 API 由 `runtime/src/{core,registry,access}/pkg.generated.mbti` 与源码共同定义。`core` 不依赖 registry，`registry` 仅依赖 core，`access` 依赖二者；公共消费者位于 `runtime/src/conformance/`，基准位于 `runtime/src/benchmarks/`。封装负例从 `tests/fixtures/` 物化到隔离模块。参与开发须遵循 [Git 工作流](docs/development/vcs-workflow.md)及[公共 API 文档与测试规则](docs/development/public-api-docs-and-tests.md)。

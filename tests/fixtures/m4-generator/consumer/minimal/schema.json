@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "namespace": "example.model",
+  "declarations": [
+    {
+      "name": "User",
+      "schema_version": 1,
+      "parameters": [],
+      "kind": "struct",
+      "fields": [
+        { "id": 1, "name": "id", "type": { "builtin": "Int" }, "reflect": true },
+        { "id": 2, "name": "name", "type": { "builtin": "String" }, "reflect": true },
+        { "id": 3, "name": "token", "type": { "builtin": "String" }, "reflect": false }
+      ]
+    },
+    {
+      "name": "Box",
+      "schema_version": 1,
+      "parameters": ["T"],
+      "kind": "struct",
+      "fields": [
+        { "id": 1, "name": "value", "type": { "param": "T" }, "reflect": true }
+      ]
+    }
+  ],
+  "roots": [
+    { "named": { "namespace": "example.model", "name": "User", "schema_version": 1 } },
+    {
+      "named": { "namespace": "example.model", "name": "Box", "schema_version": 1 },
+      "args": [{ "builtin": "Int" }]
+    }
+  ]
+}

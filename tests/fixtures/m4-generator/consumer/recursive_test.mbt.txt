@@ -1,0 +1,40 @@
+///|
+test "M4 generated recursive adapter snapshots and bounds deep chains" {
+  let builder = @registry.RegistryBuilder::new()
+  generated_ok(@generated_recursive.register(builder))
+  let registry = generated_ok(builder.freeze())
+  let adapter = @generated_recursive.adapter_N_example_recursive_Node_1()
+  let node = @generated_recursive.Node::new(
+    1,
+    Some(@generated_recursive.Node::new(2, None)),
+  )
+  let snapshot = generated_ok(
+    @access.snapshot(
+      adapter,
+      node,
+      registry,
+      @access.SnapshotLimits::default(),
+    ),
+  )
+  assert_eq(generated_ok(snapshot.get_field(1)).as_int(), Ok(1))
+  let next = generated_ok(snapshot.get_field(2))
+  let tail = match generated_ok(next.as_option()) {
+    Some(value) => value
+    None => abort("expected a tail node")
+  }
+  assert_eq(generated_ok(tail.get_field(1)).as_int(), Ok(2))
+  let mut deep = @generated_recursive.Node::new(0, None)
+  for i in 0..<40 {
+    deep = @generated_recursive.Node::new(i, Some(deep))
+  }
+  match
+    @access.snapshot(
+      adapter,
+      deep,
+      registry,
+      @access.SnapshotLimits::default(),
+    ) {
+    Err(error) => assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
+    Ok(_) => abort("deep generated chain must exceed the default depth budget")
+  }
+}

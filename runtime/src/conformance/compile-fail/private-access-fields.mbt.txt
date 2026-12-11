@@ -1,0 +1,23 @@
+fn reject_limits(limits : @access.SnapshotLimits) -> Int32 {
+  limits.depth
+}
+
+fn reject_context(context : @access.SnapshotContext) -> Int32 {
+  context.nodes_used
+}
+
+fn reject_session(session : @access.SnapshotSession) -> Int32 {
+  session.position
+}
+
+fn reject_adapter(adapter : @access.Adapter[Int32]) -> @core.TypeRef {
+  adapter.type_ref
+}
+
+fn reject_visitor(visitor : @access.ValueVisitor) -> Unit {
+  ignore(visitor.enter)
+}
+
+fn reject_walk_limits(limits : @access.WalkLimits) -> Int32 {
+  limits.max_visits
+}

@@ -1,0 +1,3 @@
+pub fn forbidden(value : @core.CaseDesc) -> Unit {
+  ignore(value.payload_value)
+}

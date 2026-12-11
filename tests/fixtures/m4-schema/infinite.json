@@ -1,0 +1,42 @@
+{
+  "format_version": 1,
+  "namespace": "example.infinite",
+  "declarations": [
+    {
+      "name": "Grow",
+      "schema_version": 1,
+      "parameters": ["T"],
+      "kind": "struct",
+      "fields": [
+        {
+          "id": 1,
+          "name": "next",
+          "type": {
+            "named": {
+              "namespace": "example.infinite",
+              "name": "Grow",
+              "schema_version": 1
+            },
+            "args": [
+              {
+                "builtin": "Array",
+                "args": [{ "param": "T" }]
+              }
+            ]
+          },
+          "reflect": true
+        }
+      ]
+    }
+  ],
+  "roots": [
+    {
+      "named": {
+        "namespace": "example.infinite",
+        "name": "Grow",
+        "schema_version": 1
+      },
+      "args": [{ "builtin": "Int" }]
+    }
+  ]
+}

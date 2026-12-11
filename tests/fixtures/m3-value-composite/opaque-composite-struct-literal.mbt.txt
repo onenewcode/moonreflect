@@ -1,0 +1,8 @@
+pub fn forbidden(type_ref : @core.TypeRef) -> @core.Value {
+  {
+    type_ref_value: type_ref,
+    payload: @core.ValuePayload::OptionNone,
+    node_count_value: 1,
+    depth_value: 0,
+  }
+}

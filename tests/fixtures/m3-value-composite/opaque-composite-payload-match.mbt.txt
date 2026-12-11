@@ -1,0 +1,6 @@
+pub fn forbidden(value : @core.Value) -> Bool {
+  match value.payload {
+    @core.ValuePayload::OptionNone => true
+    _ => false
+  }
+}

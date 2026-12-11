@@ -1,0 +1,5 @@
+import {
+  "moonreflect/moonreflect/registry",
+  "moonreflect/moonreflect/access",
+  "moonreflect/moonreflect/generated_recursive",
+} for "test"

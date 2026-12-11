@@ -1,0 +1,53 @@
+{
+  "format_version": 1,
+  "namespace": "example.events",
+  "declarations": [
+    {
+      "name": "Event",
+      "schema_version": 1,
+      "parameters": [],
+      "kind": "enum",
+      "cases": [
+        { "id": 1, "name": "Ready", "payload": { "kind": "unit" }, "reflect": true },
+        {
+          "id": 2,
+          "name": "Count",
+          "payload": {
+            "kind": "tuple",
+            "items": [{ "builtin": "Int" }]
+          },
+          "reflect": true
+        },
+        {
+          "id": 3,
+          "name": "Label",
+          "payload": {
+            "kind": "named",
+            "fields": [
+              { "id": 1, "name": "text", "type": { "builtin": "String" }, "reflect": true }
+            ]
+          },
+          "reflect": true
+        },
+        {
+          "id": 999,
+          "name": "Hidden",
+          "payload": {
+            "kind": "tuple",
+            "items": [{ "builtin": "String" }]
+          },
+          "reflect": false
+        }
+      ]
+    }
+  ],
+  "roots": [
+    {
+      "named": {
+        "namespace": "example.events",
+        "name": "Event",
+        "schema_version": 1
+      }
+    }
+  ]
+}

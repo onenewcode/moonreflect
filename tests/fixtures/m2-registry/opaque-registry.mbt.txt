@@ -1,0 +1,3 @@
+pub fn forbidden(value : @registry.Registry) -> Unit {
+  ignore(value.index)
+}
