@@ -1,10 +1,12 @@
 # moonreflect：MoonBit 反射框架
 
-moonreflect 提供显式类型元数据、注册表、typed `Adapter[T]`、递归隔离的只读 `Value` 快照，以及 MoonBit native schema 生成器和验收工具。TypeKey 表示 schema 身份，不是类型强转证明。原地写入和动态调用尚未启用；当前发布状态为 **NOT READY**，执行通过与独立发布签收分别记录。
+后续目录与产品边界重构见 [v2 重构方案](docs/refactoring-v2/README.md)。方案将库与用户生成 CLI 独立分发，并分层维护者工具、消费者测试、API 文档和原生证明；当前尚未迁移，下文命令仍描述已有实现。
+
+moonreflect 提供显式类型元数据、注册表、typed `Adapter[T]`、递归隔离的只读 `Value` 快照，以及 MoonBit native schema 生成器和验收工具。TypeKey 表示 schema 身份，不是类型强转证明。PY-GATE 历史结果已记录，DIR-01 可执行矩阵已通过；原生工具和已集成的公共 API 文档测试均有交付记录。M6-W/C 目前只有 DRAFT ADR，尚未实现；正式发布为 **NOT RUN**，M5 状态为 **NOT READY**。
 
 首版建议采用：**显式 schema 身份与类型描述符 + 保留类型参数的适配器 + 只读值快照 + 开发期代码生成**。通过同一套元数据遍历结构体、枚举与容器，为校验器、调试工具、表单和序列化适配提供基础。原对象写入、动态调用和运行时对象句柄属于后续扩展。
 
-当前锁定工具链为 `moon 0.1.20261207`、`moonc v1.0.0-rc2+ca74ebe6d`，详见[工具链记录](docs/delivery/toolchain.md)。研究文档中的旧版只代表历史探针。仓库源码和执行链不依赖 Python；本轮实测宿主为 macOS，Windows/Linux 实机认证仍待执行。
+当前锁定工具链为 `moon 0.1.20261207`、`moonc v1.0.0-rc2+ca74ebe6d`，详见[工具链记录](docs/delivery/toolchain.md)。研究文档中的旧版只代表历史探针。仓库源码和执行链不依赖 Python；本轮实测宿主为 macOS，Windows/Linux 实机认证仍待执行。阶段证据见 [PY-GATE](docs/delivery/py-gate.md)、[DIR-GATE](docs/delivery/dir-gate.md)、[公共 API 集成](docs/delivery/public-api-integration.md) 和 [M5 状态](docs/delivery/m5-status.md)。
 
 仓库根 `moon.work` 只登记 `runtime/` 和 `tools/moonreflect-dev/`。两成员均设置 `source = "src"`；runtime 模块保持 `moonreflect/moonreflect`，唯一 native 工具为 `moonreflect/dev`；schema、编译负例与消费者模板在源码根之外的 `tests/fixtures/`，保留原 milestone 分组。
 
