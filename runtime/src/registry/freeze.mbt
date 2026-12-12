@@ -70,19 +70,24 @@ pub fn RegistryBuilder::freeze(
   }
   let index : Map[@core.TypeRef, @core.TypeDesc] = Map([])
   let queue : Array[@core.TypeDesc] = []
+  let mut node_count : Int32 = 0
   for tag in [@core.BuiltinTag::Unit, Bool, Int, Int64, Double, String] {
-    if queue.length() >= self.limits.nodes {
+    let next_nodes = @transition.reserve_node(node_count, self.limits.nodes)
+    if next_nodes < 0 {
       return Err(error(@core.LimitExceeded))
     }
+    node_count = next_nodes
     let type_ref = @core.TypeRef::builtin(tag, []).unwrap()
     let desc = @core.TypeDesc::builtin(type_ref).unwrap()
     index.set(type_ref, desc)
     queue.push(desc)
   }
   for type_ref, desc in self.roots {
-    if queue.length() >= self.limits.nodes {
+    let next_nodes = @transition.reserve_node(node_count, self.limits.nodes)
+    if next_nodes < 0 {
       return Err(error(@core.LimitExceeded))
     }
+    node_count = next_nodes
     let key = type_ref.type_key().unwrap()
     match declaration_check(self.declarations.get(key).unwrap(), desc) {
       Err(e) => return Err(e)
@@ -98,21 +103,38 @@ pub fn RegistryBuilder::freeze(
       Ok(refs) => refs
       Err(e) => return Err(e)
     }
-    edges = edges + refs.length()
+    let next_edges = @transition.record_edges(
+      edges,
+      refs.length(),
+      self.limits.edges,
+    )
+    if next_edges < 0 {
+      return Err(error(@core.LimitExceeded))
+    }
+    edges = next_edges
     for type_ref in refs {
       if type_ref.type_key() is Some(key) {
-        if self.declarations.get(key) is Some(decl) {
-          if decl.declaration_arity() != type_ref.args().length() {
-            return Err(error(@core.InvalidArity))
-          }
+        let declaration = self.declarations.get(key)
+        let resolution = @transition.resolve_named(
+          declaration is Some(_),
+          match declaration {
+            Some(decl) => decl.declaration_arity() == type_ref.args().length()
+            None => true
+          },
+          index.contains(type_ref),
+        )
+        if resolution == -2 {
+          return Err(error(@core.InvalidArity))
         }
-        if !index.contains(type_ref) {
+        if resolution == -1 {
           return Err(error(@core.UnresolvedType))
         }
       } else if !index.contains(type_ref) {
-        if queue.length() >= self.limits.nodes {
+        let next_nodes = @transition.reserve_node(node_count, self.limits.nodes)
+        if next_nodes < 0 {
           return Err(error(@core.LimitExceeded))
         }
+        node_count = next_nodes
         let desc = @core.TypeDesc::builtin(type_ref).unwrap()
         index.set(type_ref, desc)
         queue.push(desc)
@@ -122,6 +144,9 @@ pub fn RegistryBuilder::freeze(
   }
   let memo : Map[(@core.TypeRef, @core.TypeRef), Int32] = Map([])
   queue.sort_by(fn(a, b) { compare_ref(a.type_ref(), b.type_ref(), memo) })
+  if !@transition.freeze_commit(self.frozen, true) {
+    return Err(error(@core.RegistryFrozen))
+  }
   self.frozen = true
   Ok({ index, ordered: queue, })
 }

@@ -1,3 +1,6 @@
+proof_enabled = true
+
 import {
   "moonreflect/gen/internal/schema",
+  "moonreflect/gen/internal/proof",
 }

@@ -205,7 +205,7 @@ pub fn compare_type_refs(a : TypeRef, b : TypeRef) -> Int32 {
     return form
   }
   if a.form == "builtin" {
-    let tag = builtin_rank(a.tag).compare(builtin_rank(b.tag))
+    let tag = @proof.compare_rank(builtin_rank(a.tag), builtin_rank(b.tag))
     if tag != 0 {
       return tag
     }

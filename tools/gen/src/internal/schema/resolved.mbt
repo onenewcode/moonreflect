@@ -302,7 +302,7 @@ fn add_instance(
   if instances.contains(value) {
     return Ok(())
   }
-  if instances.length() >= 10000 {
+  if @proof.admit_instance(instances.length(), 10000) < 0 {
     return Err(error("LimitExceeded", path, "instance budget exceeded"))
   }
   let environment : Map[String, TypeRef] = Map([])
@@ -448,7 +448,7 @@ pub fn resolve_schema(
           }
       }
     }
-    cursor = cursor + 1
+    cursor = @proof.advance_instance_cursor(cursor, queue.length())
   }
   let result : Array[Instance] = []
   for value in queue {

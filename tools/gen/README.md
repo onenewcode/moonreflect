@@ -5,8 +5,8 @@ runtime build dependency: generated imports target `moonreflect/moonreflect@0.1.
 The schema format and generated runtime API remain the `native-1` compatibility
 protocol. TypeKey is schema identity and never permits an unchecked cast.
 
-From the repository root, build the executable and use the native artifact path
-reported by the compiler (do not guess a suffix):
+From a repository checkout, build the executable from the repository root and use
+the native artifact path reported by the compiler (do not guess a suffix):
 
 ```sh
 moon -C tools/gen build src/cmd/main --target native --release --deny-warn --output-json
@@ -25,6 +25,9 @@ moon -C tools/gen run src/cmd/main --target native -- --schema ../../tests/fixtu
 
 Relative paths use the program's invocation directory. `moon -C tools/gen`
 changes that directory to the module, explaining the `../../` paths above.
+The checked-in example schema is `tests/fixtures/schema/minimal.json`; it is
+available only in the repository checkout, outside the `moonreflect/gen`
+module. Use an absolute or module-relative path to your own schema elsewhere.
 Inputs are explicit UTF-8 files, not stdin. `--schema FILE` is repeatable and at
 least one is required. Exactly one mode is required:
 
@@ -79,11 +82,12 @@ unchanged arguments, cwd, streams and exit code. It remains available in 0.1.0 a
 through at least the 0.2.0 notification period. No schema/codegen import library is
 promised: all implementation packages are compiler-enforced `internal` packages.
 The previous executable's generation declarations were test seams. Their scoped
-inventory and migration are in `evidence/legacy-public-seams.json` in the checkout;
-it covers the eight assigned generation source files, excludes template strings,
-and does not inventory the other old dev APIs.
+inventory and migration are recorded in `tools/gen/evidence/legacy-public-seams.json`
+in the repository checkout. The evidence directory is excluded from the published
+archive and is not required to build or run the CLI.
 
-All five packages must be selected when checking or testing:
+The source root is not itself a package. Select all five packages explicitly when
+checking or testing:
 
 ```sh
 moon -C tools/gen check src/internal/schema src/internal/codegen src/internal/host src/internal/output src/cmd/main --target native --deny-warn
@@ -95,8 +99,39 @@ v1.0.0-rc2+ca74ebe6d. Windows/Linux hosts and moonx installation are NOT RUN.
 No license is asserted until the repository's rights holder chooses one; a
 publication-ready licensed archive remains a separate integration gate.
 
+## Using an unpacked package
+
+`moon package` produces a ZIP containing the module root (`moon.mod`, `README.md`
+and `src/`), without the repository's `tools/gen/` prefix, root `moon.work`,
+repository tests or `evidence/`. After extracting that ZIP, run the CLI from the
+extracted module root. Supply a schema that you own or otherwise have permission
+to read; do not use the checkout-only `tests/fixtures/` path:
+
+```sh
+cd /path/to/unpacked-gen
+moon build src/cmd/main --target native --release --deny-warn --output-json
+moon run src/cmd/main --target native -- --schema /path/to/schema.json --validate
+moon run src/cmd/main --target native -- --schema /path/to/schema.json --out /path/to/generated-example
+moon run src/cmd/main --target native -- --schema /path/to/schema.json --out /path/to/generated-example --check
+```
+
+The first command reports the executable artifact path as JSON. The remaining
+commands invoke the same executable package through the module-local source tree;
+they do not need the repository workspace or `moonreflect/dev`. The generated
+package imports `moonreflect/moonreflect@0.1.0`, so compiling generated output
+requires that runtime package as a separate dependency. The generator itself has
+no runtime build dependency.
+
+To create and inspect a local archive from the extracted module's source checkout,
+use the path printed by `moon package`:
+
+```sh
+moon package --list
+moon package
+unzip /path/to/moonreflect-gen-0.1.0.zip -d /path/to/unpacked-gen
+```
+
 In the source checkout, `tools/gen/evidence/stage-two-handoff.md` records the
 executed generator and consumer checks, including generated declaration
-documentation, deterministic regeneration, drift and visibility cases. This checkout still uses
-`tests/fixtures/m4-schema`; the integration owner must update these examples when
-the fixture migration lands.
+documentation, deterministic regeneration, drift and visibility cases. These
+evidence files are checkout-only and are not part of the published module.

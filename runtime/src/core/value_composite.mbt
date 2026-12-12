@@ -11,17 +11,16 @@ fn check_child(
   node_count : Int32,
   depth : Int32,
 ) -> Result[(Int32, Int32), ReflectError] {
-  if child.type_ref_value != expected {
-    return Err(composite_error(TypeMismatch, path))
-  }
   match
-    @summary.append_child(
+    @summary.check_child(
+      child.type_ref_value == expected,
       node_count,
       depth,
       child.node_count_value,
       child.depth_value,
     ) {
-    @summary.Rejected => Err(composite_error(LimitExceeded, path))
+    @summary.TypeMismatch => Err(composite_error(TypeMismatch, path))
+    @summary.LimitExceeded => Err(composite_error(LimitExceeded, path))
     @summary.Accepted(nodes, depth) => Ok((nodes, depth))
   }
 }
@@ -337,7 +336,7 @@ pub fn Value::ok(
     Ok(args) => args
   }
   let (node_count, depth) = match
-    check_child(value, args[0], [Index(0)], 1, 0) {
+    check_child(value, args[@summary.result_slot(false)], [Index(0)], 1, 0) {
     Err(error) => return Err(error)
     Ok(result) => result
   }
@@ -363,7 +362,7 @@ pub fn Value::err(
     Ok(args) => args
   }
   let (node_count, depth) = match
-    check_child(value, args[1], [Index(0)], 1, 0) {
+    check_child(value, args[@summary.result_slot(true)], [Index(0)], 1, 0) {
     Err(error) => return Err(error)
     Ok(result) => result
   }

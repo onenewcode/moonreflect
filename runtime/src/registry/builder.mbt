@@ -178,12 +178,27 @@ pub fn RegistryBuilder::add_batch(
     staged.set(type_ref, desc)
     declarations.set(key, desc)
   }
+  let next_edges = @transition.commit_add(
+    self.frozen,
+    self.roots.length(),
+    self.edges,
+    staged.length(),
+    edge_count - self.edges,
+    self.limits.nodes,
+    self.limits.edges,
+  )
+  if next_edges == -2 {
+    return Err(error(@core.RegistryFrozen))
+  }
+  if next_edges == -1 {
+    return Err(error(@core.LimitExceeded))
+  }
   for type_ref, desc in staged {
     self.roots.set(type_ref, desc)
   }
   for key, desc in declarations {
     self.declarations.set(key, desc)
   }
-  self.edges = edge_count
+  self.edges = next_edges
   Ok(())
 }

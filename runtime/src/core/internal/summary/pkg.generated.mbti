@@ -8,9 +8,24 @@ import {
 // Values
 pub fn append_child(Int32, Int32, Int32, Int32) -> ChildSummary
 
+pub fn builtin_arity(Bool, Bool) -> Int32
+
+pub fn check_child(Bool, Int32, Int32, Int32, Int32) -> ChildCheck
+
+pub fn label_family_equal(Bool, Bool) -> Bool
+
+pub fn result_slot(Bool) -> Int32
+
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum ChildCheck {
+  TypeMismatch
+  LimitExceeded
+  Accepted(Int32, Int32)
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum ChildSummary {
   Rejected

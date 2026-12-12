@@ -123,3 +123,36 @@ test "shared node reservations are idempotent and bounded by the session" {
   assert_eq(root.context.nodes_used(), before)
   assert_eq(root.positions.length(), 4)
 }
+
+///|
+test "public budget transitions preserve counters on inclusive failures" {
+  let limits = SnapshotLimits::new(1, 2, 1, 4).unwrap()
+  let context = SnapshotContext::new(limits)
+  assert_eq(context.nodes_used(), 0)
+  assert_eq(context.remaining_nodes(), 2)
+
+  context.take_node([]).unwrap()
+  assert_eq(context.nodes_used(), 1)
+  assert_eq(context.remaining_nodes(), 1)
+  context.take_node([@core.PathSegment::Index(0)]).unwrap()
+  assert_eq(context.nodes_used(), 2)
+  assert_eq(context.remaining_nodes(), 0)
+
+  match context.take_node([@core.PathSegment::Index(1)]) {
+    Err(error) => assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
+    Ok(_) => abort("node charge beyond the inclusive bound must fail")
+  }
+  assert_eq(context.nodes_used(), 2)
+  assert_eq(context.remaining_nodes(), 0)
+
+  context.enter([@core.PathSegment::Index(0)]).unwrap()
+  assert_eq(context.depth(), 1)
+  match context.enter([@core.PathSegment::Index(1)]) {
+    Err(error) => assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
+    Ok(_) => abort("recursive entry beyond the inclusive bound must fail")
+  }
+  assert_eq(context.depth(), 1)
+  context.leave()
+  context.leave()
+  assert_eq(context.depth(), 0)
+}

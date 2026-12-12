@@ -166,6 +166,15 @@ struct TypeRef {
 /// Compare the full label and ordered argument graph structurally. Shared
 /// subexpressions do not change equality or require exponential expansion.
 pub impl Eq for TypeRef with fn equal(self, other) {
+  let self_builtin = match self.repr {
+    Builtin(_) => true
+    Named(_) => false
+  }
+  let other_builtin = match other.repr {
+    Builtin(_) => true
+    Named(_) => false
+  }
+  @summary.label_family_equal(self_builtin, other_builtin) &&
   self.canonical == other.canonical
 }
 
@@ -178,11 +187,12 @@ pub impl Hash for TypeRef with fn hash_combine(self, hasher) {
 
 ///|
 fn arity(tag : BuiltinTag) -> Int32 {
-  match tag {
-    Array | Option => 1
-    Result => 2
-    _ => 0
+  let is_unary = match tag {
+    Array | Option => true
+    _ => false
   }
+  let is_binary = tag == Result
+  @summary.builtin_arity(is_unary, is_binary)
 }
 
 ///|

@@ -109,7 +109,7 @@ pub fn generated_reflect_refs(schema : @schema.ResolvedSchema) -> String {
   let mut cursor = 0
   while cursor < queue.length() {
     let value = queue[cursor]
-    cursor = cursor + 1
+    cursor = @proof.advance_render_cursor(cursor, queue.length())
     let key = @schema.type_ref_key(value)
     if seen.contains(key) {
       continue
