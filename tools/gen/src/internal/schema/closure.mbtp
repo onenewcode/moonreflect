@@ -1,0 +1,37 @@
+predicate[Key : Eq] visit_resolved(keys : ReadOnlyArray[Key], visit : Visit[Key]) {
+  match visit {
+    Drained(owner) => -1 <= owner && owner < keys.length()
+    Reference(owner, target, key) =>
+      -1 <= owner && owner < keys.length() && 0 <= target && target < keys.length() && keys[target] == key
+  }
+}
+
+predicate[Key : Eq] visits_resolved(keys : ReadOnlyArray[Key], trace : ReadOnlyArray[Visit[Key]], stop : Int32) {
+  ∀ index : Int32, 0 <= index && index < stop → visit_resolved(keys, trace[index])
+}
+
+predicate[Key] closed_selection(trace : ReadOnlyArray[Visit[Key]], selected : ReadOnlyArray[Bool]) {
+  ∀ index : Int32, 0 <= index && index < trace.length() →
+    match trace[index] {
+      Drained(_) => true
+      Reference(owner, target, _) => (owner == -1 || selected[owner]) → selected[target]
+    }
+}
+
+predicate[Key] generated_prefix(trace : ReadOnlyArray[Visit[Key]], count : Int32, seen : Int32) {
+  ∀ selected : ReadOnlyArray[Bool], selected.length() == count && closed_selection(trace, selected) →
+    (∀ slot : Int32, 0 <= slot && slot < seen → selected[slot])
+}
+
+predicate[Key] drained_prefix(trace : ReadOnlyArray[Visit[Key]], stop : Int32, owner : Int32) {
+  ∀ prior : Int32, -1 <= prior && prior < owner →
+    (∃ index : Int32, 0 <= index && index < stop && (match trace[index] {
+      Drained(slot) => slot == prior
+      Reference(_owner, _target, _key) => false
+    }))
+}
+
+predicate[Key : Eq] instance_closure(keys : ReadOnlyArray[Key], trace : ReadOnlyArray[Visit[Key]]) {
+  keys.length() <= 10000 && visits_resolved(keys, trace, trace.length()) &&
+  generated_prefix(trace, keys.length(), keys.length()) && drained_prefix(trace, trace.length(), keys.length())
+}

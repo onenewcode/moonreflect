@@ -71,14 +71,13 @@ async fn run_generator(
 ///|
 async fn schema_suite(report : @evidence.Report) -> Unit {
   ensure_generator(report)
+  let packages = member_packages(report.root(), "tools/gen")
   ignore(
     report.run(
       "unit-tests",
-      [
-        "moon", "-C", "tools/gen", "test", "src/internal/schema", "src/internal/codegen",
-        "src/internal/output", "src/internal/host", "src/cmd/main", "--target", "native",
-        "--deny-warn",
-      ],
+      ["moon", "-C", "tools/gen", "test"] +
+      packages +
+      ["--target", "native", "--deny-warn"],
       tests=true,
     ),
   )
@@ -220,14 +219,13 @@ async fn generated_matrix(
 async fn generator_suite(report : @evidence.Report) -> Unit {
   toolchain_suite(report)
   ensure_generator(report)
+  let packages = member_packages(report.root(), "tools/gen")
   ignore(
     report.run(
       "unit-tests",
-      [
-        "moon", "-C", "tools/gen", "test", "src/internal/schema", "src/internal/codegen",
-        "src/internal/output", "src/internal/host", "src/cmd/main", "--target", "native",
-        "--deny-warn",
-      ],
+      ["moon", "-C", "tools/gen", "test"] +
+      packages +
+      ["--target", "native", "--deny-warn"],
       tests=true,
     ),
   )
@@ -330,5 +328,6 @@ async fn generator_suite(report : @evidence.Report) -> Unit {
   report.compare(
     "deterministic-generation", deterministic, "all generated directory names and file bytes equal",
   )
+  check_root_normalization(report, temporary)
   @fs.remove(temporary, recursive=true)
 }

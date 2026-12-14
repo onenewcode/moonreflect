@@ -11,6 +11,16 @@ pub fn leave(Int32) -> Int32
 // Errors
 
 // Types and methods
+pub struct Counters {
+  // private fields
+}
+pub fn Counters::depth(Self) -> Int32
+pub fn Counters::enter(Self, Int32, Int32) -> Bool
+pub fn Counters::leave(Self, Int32, Int32) -> Unit
+pub fn Counters::new(Int32, Int32) -> Self
+pub fn Counters::nodes(Self) -> Int32
+pub fn Counters::remaining(Self) -> Int32
+pub fn Counters::take(Self, Int32, Int32, Int32) -> Bool
 
 // Type aliases
 

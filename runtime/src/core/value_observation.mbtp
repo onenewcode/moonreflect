@@ -1,0 +1,44 @@
+predicate[T] unchanged(left : T, right : T) {
+  ∀ observer : (T) -> Int32, observer(left) == observer(right)
+}
+
+predicate stored_value(value : Value, type_ref : TypeRef, payload : ValuePayload, nodes : Int32, depth : Int32) {
+  unchanged(value.type_ref_value, type_ref) && unchanged(value.payload, payload) &&
+  value.node_count_value == nodes && value.depth_value == depth
+}
+
+predicate scalar_identity(payload : ScalarPayload, tag : BuiltinTag) {
+  match (payload, tag) {
+    (ScalarUnit, Unit) => true
+    (ScalarBool(_), Bool) => true
+    (ScalarInt(_), Int) => true
+    (ScalarInt64(_), Int64) => true
+    (ScalarDouble(_), Double) => true
+    (ScalarString(_), String) => true
+    _ => false
+  }
+}
+
+predicate observed_kind(payload : ValuePayload, kind : TypeKind) {
+  match (payload, kind) {
+    (Scalar(_), Scalar) => true
+    (Structure(_), Struct) => true
+    (Enumeration(_id, _payload), Enum) => true
+    (ArrayItems(_), Array) => true
+    (OptionNone, Option) => true
+    (OptionSome(_), Option) => true
+    (ResultOk(_), Result) => true
+    (ResultErr(_), Result) => true
+    _ => false
+  }
+}
+
+predicate field_visible(fields : ReadOnlyArray[(Int32, Value)], id : Int32, selection : Option[Value]) {
+  match selection {
+    Some(found) => ∃ index : Int32, 0 <= index && index < fields.length() &&
+      field_id_at(fields, index) == id &&
+      (∀ prior : Int32, (0 <= prior && prior < index) → field_id_at(fields, prior) != id) &&
+      (match fields[index] { (_, child) => unchanged(found, child) })
+    None => ∀ index : Int32, (0 <= index && index < fields.length()) → field_id_at(fields, index) != id
+  }
+}

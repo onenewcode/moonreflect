@@ -66,6 +66,49 @@ async test "domain manifests preserve templates rejection points support and con
 }
 
 ///|
+async test "required checks find nested packages only within selected member source" {
+  let temporary = @fs.tmpdir(prefix="moonreflect-package-selection ")
+  for
+    relative in [
+      "runtime/src/core", "runtime/src/registry", "runtime/src/registry/internal/transition",
+      "runtime/src/without-manifest/nested", "runtime/_build/fake", "runtime/src/_build/fake",
+      "runtime/.agents/worktrees/fake", "tests/src/foreign", "runtime/src/.hidden/fake",
+    ] {
+    @fs.mkdir(temporary + "/" + relative, recursive=true, allow_existing=true)
+    if !relative.contains("without-manifest") {
+      @fs.write_text(temporary + "/" + relative + "/moon.pkg", "")
+    }
+  }
+  @fs.write_text(
+    temporary + "/runtime/src/without-manifest/nested/moon.pkg",
+    "",
+  )
+  assert_eq(member_packages(temporary, "runtime"), [
+    "src/core", "src/registry", "src/registry/internal/transition", "src/without-manifest/nested",
+  ])
+  @fs.symlink(
+    target=temporary + "/tests/src/foreign",
+    temporary + "/runtime/src/linked-package",
+  )
+  let rejected = try {
+    ignore(member_packages(temporary, "runtime"))
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(rejected)
+  @fs.remove(temporary, recursive=true)
+  let root = repository_root(@env.current_dir().unwrap_or("."))
+  let runtime = member_packages(root, "runtime")
+  assert_true(runtime.contains("src/core/internal/summary"))
+  assert_true(runtime.contains("src/registry/internal/transition"))
+  assert_true(runtime.contains("src/access/internal/budget"))
+  let generator = member_packages(root, "tools/gen")
+  assert_true(generator.contains("src/internal/proof"))
+  assert_true(generator.contains("src/cmd/main"))
+}
+
+///|
 test "relocated candidate evidence rejects stale reports and altered manifests" {
   let paths = [
     "runtime/src/core/moon.pkg", "tests/fixtures/schema/minimal.json", "tools/dev/src/cmd/main/main.mbt",

@@ -76,6 +76,61 @@ test "RF-REG-01 empty registry core scalars and absent containers" {
 }
 
 ///|
+test "RF-REG-01 shared DAG keeps discovery slots independent of canonical order" {
+  let missing = reg_ref("Leaf", [])
+  let shared = expect_ok(@core.TypeRef::builtin(@core.Option, [missing]))
+  let left = expect_ok(@core.TypeRef::builtin(@core.Array, [shared]))
+  let right = expect_ok(@core.TypeRef::builtin(@core.Result, [shared, shared]))
+  let root = reg_ref("Root", [])
+  let parent = reg_struct(root, [
+    reg_field(1, "right", right),
+    reg_field(2, "left", left),
+    reg_field(3, "again", right),
+  ])
+  let leaf = reg_struct(missing, [])
+  let builder = reg_limits(11, 7)
+  let other = builder
+  expect_ok(builder.add_batch([parent, parent]))
+  assert_true(reg_error(other.freeze(), @core.UnresolvedType))
+  expect_ok(other.add_batch([leaf]))
+  let registry = expect_ok(builder.freeze())
+  let ordered = registry.descriptors()
+  assert_eq(ordered.length(), 11)
+  for offset, identity in [left, shared, right, missing, root] {
+    let desc = expect_ok(registry.lookup(identity))
+    assert_true(desc.type_ref() == identity)
+    assert_true(desc == ordered[offset + 6])
+  }
+  assert_true(reg_error(other.add_batch([]), @core.RegistryFrozen))
+  assert_true(reg_error(other.freeze(), @core.RegistryFrozen))
+  for limits in [(10, 7), (11, 6)] {
+    let limited = reg_limits(limits.0, limits.1)
+    expect_ok(limited.add_batch([leaf, parent]))
+    assert_true(reg_error(limited.freeze(), @core.LimitExceeded))
+    expect_ok(limited.add_batch([parent]))
+  }
+}
+
+///|
+test "RF-REG-01 only registered roots survive rejection of excess roots" {
+  let single = reg_struct(reg_ref("Single", []), [])
+  let builder = reg_limits(7, 0)
+  let too_many = Array::makei(8, fn(index) {
+    reg_struct(reg_ref("Extra\{index}", []), [])
+  })
+  assert_true(reg_error(builder.add_batch(too_many), @core.LimitExceeded))
+  expect_ok(builder.add_batch([single]))
+  let registry = expect_ok(builder.freeze())
+  assert_eq(registry.descriptors().length(), 7)
+  assert_true(expect_ok(registry.lookup(single.type_ref())) == single)
+  for rejected in too_many {
+    assert_true(
+      reg_error(registry.lookup(rejected.type_ref()), @core.UnknownType),
+    )
+  }
+}
+
+///|
 test "RF-REG-01 add idempotence conflicts and atomic rollback" {
   let a = reg_ref("A", [])
   let b = reg_ref("B", [])
@@ -110,6 +165,114 @@ test "RF-REG-01 add idempotence conflicts and atomic rollback" {
     ),
   )
   assert_eq(expect_ok(fresh.freeze()).descriptors().length(), 6)
+}
+
+///|
+test "RF-REG-01 rebuilt enum instances compare payload order before charging" {
+  fn make_variant(
+    first : @core.TypeRef,
+    second : @core.TypeRef,
+  ) -> @core.TypeDesc {
+    let identity = reg_ref("Ordered", [int_ref()])
+    let payload = expect_ok(@core.CasePayload::tuple([first, second]))
+    let choice = expect_ok(@core.CaseDesc::new(3, "Pair", payload))
+    expect_ok(@core.TypeDesc::enumeration(identity, 1, [choice]))
+  }
+
+  let text = expect_ok(@core.TypeRef::builtin(@core.String, []))
+  let original = make_variant(int_ref(), text)
+  let rebuilt = make_variant(int_ref(), text)
+  let reordered = make_variant(text, int_ref())
+  let extra = reg_struct(reg_ref("Temporary", []), [])
+  let builder = reg_limits(7, 3)
+  let builder_alias = builder
+  expect_ok(builder.add_batch([original, rebuilt]))
+  expect_ok(builder_alias.add_batch([rebuilt]))
+  assert_true(
+    reg_error(
+      builder_alias.add_batch([extra, rebuilt, reordered]),
+      @core.DescriptorConflict,
+    ),
+  )
+  let registry = expect_ok(builder.freeze())
+  assert_eq(registry.descriptors().length(), 7)
+  let accepted = expect_ok(registry.lookup(rebuilt.type_ref()))
+  assert_true(accepted == original)
+  assert_true(accepted != reordered)
+  assert_true(reg_error(registry.lookup(extra.type_ref()), @core.UnknownType))
+  assert_true(
+    reg_error(builder_alias.add_batch([reordered]), @core.RegistryFrozen),
+  )
+}
+
+///|
+test "RF-REG-01 a staged conflict preserves prior roots and permits repair" {
+  let a = reg_ref("Committed", [])
+  let b = reg_ref("Staged", [])
+  let committed = reg_struct(a, [])
+  let conflict = reg_struct(a, [reg_field(1, "value", int_ref())])
+  let staged = reg_struct(b, [])
+
+  let rollback = @registry.RegistryBuilder::new()
+  expect_ok(rollback.add_batch([committed]))
+  assert_true(
+    reg_error(
+      rollback.add_batch([staged, conflict]),
+      @core.ErrorCode::DescriptorConflict,
+    ),
+  )
+  let unchanged = expect_ok(rollback.freeze())
+  assert_true(expect_ok(unchanged.lookup(a)) == committed)
+  assert_true(reg_error(unchanged.lookup(b), @core.ErrorCode::UnknownType))
+
+  let retry = @registry.RegistryBuilder::new()
+  let builder_alias = retry
+  expect_ok(retry.add_batch([committed]))
+  assert_true(
+    reg_error(
+      builder_alias.add_batch([staged, conflict]),
+      @core.ErrorCode::DescriptorConflict,
+    ),
+  )
+  expect_ok(builder_alias.add_batch([staged]))
+  let frozen = expect_ok(retry.freeze())
+  assert_true(expect_ok(frozen.lookup(a)) == committed)
+  assert_true(expect_ok(frozen.lookup(b)) == staged)
+  assert_true(
+    reg_error(
+      builder_alias.add_batch([staged]),
+      @core.ErrorCode::RegistryFrozen,
+    ),
+  )
+}
+
+///|
+test "RF-REG-01 a failed staged declaration and its edges do not survive retry" {
+  let root = reg_ref("Submitted", [])
+  let pending = reg_ref("Unresolved", [])
+  let unrelated = reg_ref("Unresolved", [int_ref()])
+  let root_desc = reg_struct(root, [reg_field(1, "missing", pending)])
+  let wrong_root = reg_struct(root, [])
+  let staged = reg_struct(unrelated, [])
+  let repair = reg_struct(pending, [reg_field(1, "back", root)])
+  let builder = reg_limits(8, 2)
+  let builder_alias = builder
+  expect_ok(builder.add_batch([root_desc]))
+  assert_true(
+    reg_error(
+      builder_alias.add_batch([staged, wrong_root]),
+      @core.DescriptorConflict,
+    ),
+  )
+  assert_true(reg_error(builder.freeze(), @core.UnresolvedType))
+  expect_ok(builder_alias.add_batch([repair, repair, root_desc]))
+  let frozen = expect_ok(builder.freeze())
+  assert_eq(frozen.descriptors().length(), 8)
+  assert_true(expect_ok(frozen.lookup(root)) == root_desc)
+  assert_true(expect_ok(frozen.lookup(pending)) == repair)
+  assert_true(reg_error(frozen.lookup(unrelated), @core.UnknownType))
+  assert_true(reg_error(builder_alias.freeze(), @core.RegistryFrozen))
+  assert_true(reg_error(builder.add_batch([root_desc]), @core.RegistryFrozen))
 }
 
 ///|
@@ -164,6 +327,110 @@ test "RF-REG-01 finite self recursion and builtin closure" {
   for ref_value in [node, array, option, result] {
     assert_true(expect_ok(registry.lookup(ref_value)).type_ref() == ref_value)
   }
+}
+
+///|
+test "RF-META-01 mutually recursive generic roots have exact builtin closure" {
+  let entry = reg_ref("Entry", [int_ref()])
+  let peer = reg_ref("Peer", [])
+  let children = expect_ok(@core.TypeRef::builtin(@core.Array, [peer]))
+  let maybe_children = expect_ok(
+    @core.TypeRef::builtin(@core.Option, [children]),
+  )
+  let result = expect_ok(
+    @core.TypeRef::builtin(@core.Result, [maybe_children, peer]),
+  )
+  let other_array = expect_ok(@core.TypeRef::builtin(@core.Array, [int_ref()]))
+  let entry_desc = reg_struct(entry, [reg_field(1, "children", result)])
+  let peer_desc = expect_ok(
+    @core.TypeDesc::enumeration(peer, 0, [
+      metadata_case(
+        1,
+        "Back",
+        expect_ok(@core.CasePayload::named([reg_field(1, "entry", entry)])),
+      ),
+      metadata_case(
+        2,
+        "Shared",
+        expect_ok(@core.CasePayload::tuple([children, children])),
+      ),
+    ]),
+  )
+  let exact = reg_limits(11, 9)
+  expect_ok(exact.add_batch([entry_desc]))
+  assert_true(reg_error(exact.freeze(), @core.UnresolvedType))
+  expect_ok(exact.add_batch([peer_desc]))
+  let registry = expect_ok(exact.freeze())
+  let scalars = [@core.BuiltinTag::Unit, Bool, Int, Int64, Double, String]
+  let expected = scalars.map(fn(tag) {
+    expect_ok(@core.TypeRef::builtin(tag, []))
+  })
+  for type_ref in [children, maybe_children, result, entry, peer] {
+    expected.push(type_ref)
+  }
+  let observed = registry.descriptors().map(fn(desc) { desc.type_ref() })
+  assert_true(observed == expected)
+  assert_true(expect_ok(registry.lookup(entry)) == entry_desc)
+  assert_true(expect_ok(registry.lookup(peer)) == peer_desc)
+  assert_true(reg_error(registry.lookup(other_array), @core.UnknownType))
+  for over_budget in [reg_limits(10, 9), reg_limits(11, 8)] {
+    expect_ok(over_budget.add_batch([peer_desc, entry_desc]))
+    assert_true(reg_error(over_budget.freeze(), @core.LimitExceeded))
+    expect_ok(over_budget.add_batch([entry_desc, peer_desc]))
+    assert_true(reg_error(over_budget.freeze(), @core.LimitExceeded))
+  }
+}
+
+///|
+test "RF-META-01 empty payload groups preserve every following reference" {
+  let root = reg_ref("Grouped", [])
+  let tail = reg_ref("Tail", [])
+  let array = expect_ok(@core.TypeRef::builtin(@core.Array, [int_ref()]))
+  let empty = expect_ok(@core.CasePayload::named([]))
+  let tuple = expect_ok(@core.CasePayload::tuple([array, array]))
+  let last = expect_ok(@core.CasePayload::named([reg_field(1, "tail", tail)]))
+  let desc = expect_ok(
+    @core.TypeDesc::enumeration(root, 0, [
+      metadata_case(1, "Lead", empty),
+      metadata_case(2, "Pair", tuple),
+      metadata_case(3, "Vacant", @core.CasePayload::unit()),
+      metadata_case(4, "Gap", empty),
+      metadata_case(5, "Last", last),
+      metadata_case(6, "End", empty),
+    ]),
+  )
+  let repair = reg_struct(tail, [])
+  let too_few_direct = reg_limits(9, 2)
+  assert_true(reg_error(too_few_direct.add_batch([desc]), @core.LimitExceeded))
+  assert_eq(expect_ok(too_few_direct.freeze()).descriptors().length(), 6)
+  let too_few_total = reg_limits(9, 3)
+  expect_ok(too_few_total.add_batch([desc, repair]))
+  assert_true(reg_error(too_few_total.freeze(), @core.LimitExceeded))
+  let exact = reg_limits(9, 4)
+  expect_ok(exact.add_batch([desc]))
+  assert_true(reg_error(exact.freeze(), @core.UnresolvedType))
+  expect_ok(exact.add_batch([repair]))
+  let registry = expect_ok(exact.freeze())
+  assert_eq(registry.descriptors().length(), 9)
+  assert_true(expect_ok(registry.lookup(root)) == desc)
+  assert_true(expect_ok(registry.lookup(tail)) == repair)
+  assert_true(expect_ok(registry.lookup(array)).type_ref() == array)
+}
+
+///|
+test "RF-REG-01 empty named payloads and units consume zero edges" {
+  let root = reg_ref("NoEdges", [])
+  let desc = expect_ok(
+    @core.TypeDesc::enumeration(root, 0, [
+      metadata_case(1, "Empty", expect_ok(@core.CasePayload::named([]))),
+      metadata_case(2, "Unit", @core.CasePayload::unit()),
+    ]),
+  )
+  let builder = reg_limits(7, 0)
+  expect_ok(builder.add_batch([desc]))
+  let registry = expect_ok(builder.freeze())
+  assert_eq(registry.descriptors().length(), 7)
+  assert_true(expect_ok(registry.lookup(root)) == desc)
 }
 
 ///|

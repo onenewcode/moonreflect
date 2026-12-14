@@ -1,20 +1,51 @@
 ///|
-/// Implement per-collection budget checks before appending any references.
+fn[Member] collect_group(
+  members : Array[Member],
+  project : (Member) -> @core.TypeRef,
+  used : Int32,
+  budget : Int32,
+  groups : Array[ReadOnlyArray[@core.TypeRef]]?,
+) -> Int32 {
+  let next = @transition.record_edges(used, members.length(), budget)
+  if next >= 0 && groups is Some(output) {
+    output.push(
+      ReadOnlyArray::makei(members.length(), fn(index) {
+        project(members[index])
+      }),
+    )
+  }
+  next
+}
+
+///|
+/// Check each collection before projecting it. Staging needs just the count.
+/// Freeze also retains the admitted groups in declaration order.
 fn references(
   desc : @core.TypeDesc,
   budget : Int32,
-) -> Result[Array[@core.TypeRef], @core.ReflectError] {
-  let refs = desc.type_ref().args()
-  if refs.length() > budget {
+  groups : Array[ReadOnlyArray[@core.TypeRef]]?,
+) -> Result[Int32, @core.ReflectError] {
+  let mut count = collect_group(
+    desc.type_ref().args(),
+    fn(item) { item },
+    0,
+    budget,
+    groups,
+  )
+  if count < 0 {
     return Err(error(@core.LimitExceeded))
   }
   match desc.fields() {
     Ok(fields) => {
-      if fields.length() > budget - refs.length() {
+      count = collect_group(
+        fields,
+        @core.FieldDesc::type_ref,
+        count,
+        budget,
+        groups,
+      )
+      if count < 0 {
         return Err(error(@core.LimitExceeded))
-      }
-      for field in fields {
-        refs.push(field.type_ref())
       }
     }
     Err(_) =>
@@ -23,32 +54,35 @@ fn references(
           for case in cases {
             let payload = case.payload()
             match payload.items() {
-              Ok(items) => {
-                if items.length() > budget - refs.length() {
-                  return Err(error(@core.LimitExceeded))
-                }
-                for item in items {
-                  refs.push(item)
-                }
-              }
+              Ok(items) =>
+                count = collect_group(
+                  items,
+                  fn(item) { item },
+                  count,
+                  budget,
+                  groups,
+                )
               Err(_) =>
                 match payload.fields() {
-                  Ok(fields) => {
-                    if fields.length() > budget - refs.length() {
-                      return Err(error(@core.LimitExceeded))
-                    }
-                    for field in fields {
-                      refs.push(field.type_ref())
-                    }
-                  }
+                  Ok(fields) =>
+                    count = collect_group(
+                      fields,
+                      @core.FieldDesc::type_ref,
+                      count,
+                      budget,
+                      groups,
+                    )
                   Err(_) => ()
                 }
+            }
+            if count < 0 {
+              return Err(error(@core.LimitExceeded))
             }
           }
         Err(_) => ()
       }
   }
-  Ok(refs)
+  Ok(count)
 }
 
 ///|
@@ -68,51 +102,63 @@ pub fn RegistryBuilder::freeze(
   if self.frozen {
     return Err(error(@core.RegistryFrozen))
   }
-  let index : Map[@core.TypeRef, @core.TypeDesc] = Map([])
+  let registry = self.registration.freeze(self.limits)
+  let prior = @transition.Open(self.registration)
+  match prior.seal(registry is Ok(_)) {
+    Open(_) => ()
+    Frozen => self.frozen = true
+  }
+  registry
+}
+
+///|
+fn Registration::freeze(
+  self : Registration,
+  limits : GraphLimits,
+) -> Result[Registry, @core.ReflectError] {
+  let index : Map[@core.TypeRef, Int32] = Map([])
   let queue : Array[@core.TypeDesc] = []
-  let mut node_count : Int32 = 0
+  let occurrences : Array[@transition.Occurrence[@core.TypeRef]] = []
+  let mut progress = @transition.GraphProgress::new(limits.nodes, limits.edges)
   for tag in [@core.BuiltinTag::Unit, Bool, Int, Int64, Double, String] {
-    let next_nodes = @transition.reserve_node(node_count, self.limits.nodes)
-    if next_nodes < 0 {
-      return Err(error(@core.LimitExceeded))
+    progress = match progress.reserve() {
+      Some(next) => next
+      None => return Err(error(@core.LimitExceeded))
     }
-    node_count = next_nodes
     let type_ref = @core.TypeRef::builtin(tag, []).unwrap()
     let desc = @core.TypeDesc::builtin(type_ref).unwrap()
-    index.set(type_ref, desc)
+    index.set(type_ref, queue.length())
     queue.push(desc)
   }
-  for type_ref, desc in self.roots {
-    let next_nodes = @transition.reserve_node(node_count, self.limits.nodes)
-    if next_nodes < 0 {
-      return Err(error(@core.LimitExceeded))
+  for type_ref, desc in self.roots.iter2() {
+    progress = match progress.reserve() {
+      Some(next) => next
+      None => return Err(error(@core.LimitExceeded))
     }
-    node_count = next_nodes
     let key = type_ref.type_key().unwrap()
     match declaration_check(self.declarations.get(key).unwrap(), desc) {
       Err(e) => return Err(e)
       Ok(_) => ()
     }
-    index.set(type_ref, desc)
+    index.set(type_ref, queue.length())
     queue.push(desc)
   }
-  let mut cursor = 0
-  let mut edges = 0
-  while cursor < queue.length() {
-    let refs = match references(queue[cursor], self.limits.edges - edges) {
-      Ok(refs) => refs
+  while progress.pending_index() is Some(cursor) {
+    let admitted = []
+    let count = match
+      references(queue[cursor], progress.remaining_edges(), Some(admitted)) {
+      Ok(count) => count
       Err(e) => return Err(e)
     }
-    let next_edges = @transition.record_edges(
-      edges,
-      refs.length(),
-      self.limits.edges,
-    )
-    if next_edges < 0 {
-      return Err(error(@core.LimitExceeded))
+    progress = match progress.charge(count) {
+      Some(next) => next
+      None => return Err(error(@core.LimitExceeded))
     }
-    edges = next_edges
-    for type_ref in refs {
+    let groups = ReadOnlyArray::from_array(admitted)
+    let mut position = @transition.first_reference(groups)
+    while position is Some(edge) {
+      let type_ref = groups[edge.group][edge.offset]
+      let known = index.get(type_ref)
       if type_ref.type_key() is Some(key) {
         let declaration = self.declarations.get(key)
         let resolution = @transition.resolve_named(
@@ -121,7 +167,7 @@ pub fn RegistryBuilder::freeze(
             Some(decl) => decl.declaration_arity() == type_ref.args().length()
             None => true
           },
-          index.contains(type_ref),
+          known is Some(_),
         )
         if resolution == -2 {
           return Err(error(@core.InvalidArity))
@@ -129,24 +175,46 @@ pub fn RegistryBuilder::freeze(
         if resolution == -1 {
           return Err(error(@core.UnresolvedType))
         }
-      } else if !index.contains(type_ref) {
-        let next_nodes = @transition.reserve_node(node_count, self.limits.nodes)
-        if next_nodes < 0 {
-          return Err(error(@core.LimitExceeded))
-        }
-        node_count = next_nodes
-        let desc = @core.TypeDesc::builtin(type_ref).unwrap()
-        index.set(type_ref, desc)
-        queue.push(desc)
       }
+      let target = match known {
+        Some(slot) => slot
+        None => {
+          progress = match progress.reserve() {
+            Some(next) => next
+            None => return Err(error(@core.LimitExceeded))
+          }
+          let slot = queue.length()
+          let desc = @core.TypeDesc::builtin(type_ref).unwrap()
+          index.set(type_ref, slot)
+          queue.push(desc)
+          slot
+        }
+      }
+      occurrences.push({ owner: cursor, target, reference: type_ref, })
+      position = edge.next(groups)
     }
-    cursor = cursor + 1
+    progress = progress.complete()
+  }
+  let nodes = ReadOnlyArray::from_array(queue)
+  let vertices : ReadOnlyArray[@transition.Vertex[@core.TypeRef]] = ReadOnlyArray::makei(
+    nodes.length(),
+    fn(slot) {
+      let identity = nodes[slot].type_ref()
+      {
+        identity,
+        slot: index.get(identity).unwrap_or(-1),
+        named: identity.type_key() is Some(_),
+      }
+    },
+  )
+  if !progress.verify_closure(
+      vertices,
+      6 + self.nodes,
+      ReadOnlyArray::from_array(occurrences),
+    ) {
+    return Err(error(@core.DescriptorConflict))
   }
   let memo : Map[(@core.TypeRef, @core.TypeRef), Int32] = Map([])
   queue.sort_by(fn(a, b) { compare_ref(a.type_ref(), b.type_ref(), memo) })
-  if !@transition.freeze_commit(self.frozen, true) {
-    return Err(error(@core.RegistryFrozen))
-  }
-  self.frozen = true
-  Ok({ index, ordered: queue, })
+  Ok({ index, nodes, ordered: queue, })
 }

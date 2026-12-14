@@ -239,3 +239,39 @@ test "canonical hashing matches equality across sharing histories" {
   assert_eq(index.get(a), Some(9))
   assert_eq(index.get(named(key("Other"), [leaf, leaf])), None)
 }
+
+///|
+test "ordered edge translation rejects forward references and holes" {
+  let translation : FixedArray[Int32] = [2, 0, 1, -1]
+  let source : ReadOnlyArray[Int32] = [2, 0, 1, 2]
+  let result = translated_edges(source, 3, translation, 3).unwrap()
+  assert_eq(result, [1, 2, 0, 1])
+  result[0] = 99
+  assert_eq(translation, [2, 0, 1, -1])
+  assert_true(translated_edges([-1], 3, translation, 3) is None)
+  assert_true(translated_edges([2], 2, translation, 3) is None)
+  assert_true(translated_edges([4], 5, translation, 3) is None)
+  assert_true(translated_edges([3], 4, translation, 3) is None)
+  assert_true(translated_edges([1, 0], 2, translation, 2) is None)
+  assert_eq(translated_edges([], 0, [], 0).unwrap().length(), 0)
+}
+
+///|
+test "normalization preflight records the first rejection and exact work" {
+  let leaf = builtin(Int, [])
+  let pair = builtin(Result, [leaf, leaf])
+  let args : ReadOnlyArray[TypeRef] = [leaf, pair, leaf]
+  let profile = FixedArray::make(3, -1)
+  assert_true(prepare_arguments(args, profile) is Prepared(2))
+  assert_eq(profile, [999995, 999991, 999990])
+  let wide = named(key("Wide"), Array::make(10000, leaf))
+  let many = ReadOnlyArray::from_array(Array::make(100, wide))
+  let charges = FixedArray::make(100, -1)
+  assert_true(prepare_arguments(many, charges) is AtLimit(99))
+  assert_eq(charges[98], 9701)
+  assert_eq(charges[99], -1)
+  assert_eq(edges_after_insert(9999, 99999, 1), Some(100000))
+  assert_eq(edges_after_insert(10000, 0, 0), None)
+  assert_eq(edges_after_insert(9999, 100000, 1), None)
+  assert_eq(edges_after_insert(1, 1, 2147483647), None)
+}

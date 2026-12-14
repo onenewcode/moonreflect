@@ -1,38 +1,8 @@
 ///|
-fn source_builtin_type(tag : String, args : Array[String]) -> String {
-  match tag {
-    "Unit" => "Unit"
-    "Bool" => "Bool"
-    "Int" => "Int32"
-    "Int64" => "Int64"
-    "Double" => "Double"
-    "String" => "String"
-    "Array" => "Array[" + args[0] + "]"
-    "Option" => "Option[" + args[0] + "]"
-    "Result" => "Result[" + args[0] + ", " + args[1] + "]"
-    _ => "Unsupported"
-  }
-}
-
-///|
 /// Renders the concrete source type expected by an encoder or typed adapter.
 /// Argument order is preserved and no input graph is mutated.
 pub fn source_type_of_ref(value : @schema.TypeRef) -> String {
-  if value.form == "builtin" {
-    let args : Array[String] = []
-    for arg in value.args {
-      args.push(source_type_of_ref(arg))
-    }
-    source_builtin_type(value.tag, args)
-  } else if value.args.is_empty() {
-    value.name
-  } else {
-    let args : Array[String] = []
-    for arg in value.args {
-      args.push(source_type_of_ref(arg))
-    }
-    value.name + "[" + args.join(", ") + "]"
-  }
+  source_type_ref(value)
 }
 
 ///|
@@ -208,8 +178,14 @@ fn encode_enum(instance : @schema.Instance) -> String {
       }
       @schema.ResolvedPayload::Named(fields) => {
         let names : Array[String] = []
-        for field in fields {
-          names.push(field.name)
+        for index, field in fields {
+          names.push(
+            if field.reflect {
+              field.name
+            } else {
+              "_hidden_\{index}"
+            },
+          )
         }
         lines.push("    \{repr}::\{case_item.name}(\{names.join(", ")}) => {")
         let count = fields.filter(fn(f) { f.reflect }).length()
@@ -226,6 +202,8 @@ fn encode_enum(instance : @schema.Instance) -> String {
               "      let e\{index.to_string()} = match \{encode_fn_of(field.type_ref)}(\{field.name}, c\{index.to_string()}) { Ok(v) => v, Err(e) => return Err(e) }",
             )
             entries.push("(\{field.id.to_string()}, e\{index.to_string()})")
+          } else {
+            lines.push("      ignore(\{names[index]})")
           }
         }
         lines.push(
@@ -245,54 +223,22 @@ fn encode_enum(instance : @schema.Instance) -> String {
 /// Generated code checks child/depth/node budgets before traversal and leaves hidden
 /// members unavailable to reflection. The function itself performs no host effects.
 pub fn generated_encode_functions(schema : @schema.ResolvedSchema) -> String {
+  let instances = public_graph(schema)
+  encoder_blocks(instances, render_references(schema.ordered_roots, instances))
+}
+
+///|
+fn encoder_blocks(
+  instances : ReadOnlyArray[@schema.Instance],
+  references : ReadOnlyArray[@schema.TypeRef],
+) -> String {
   let blocks : Array[String] = []
-  let seen : Map[String, Unit] = Map([])
-  let queue : Array[@schema.TypeRef] = []
-  for value in schema.roots {
-    queue.push(value)
-  }
-  for instance in @schema.public_instances(schema) {
-    queue.push(instance.type_ref)
-    for field in instance.fields {
-      if field.reflect {
-        queue.push(field.type_ref)
-      }
-    }
-    for case_item in instance.cases {
-      if case_item.reflect {
-        match case_item.payload {
-          @schema.ResolvedPayload::Unit => ()
-          @schema.ResolvedPayload::Tuple(items) =>
-            for item in items {
-              queue.push(item)
-            }
-          @schema.ResolvedPayload::Named(fields) =>
-            for field in fields {
-              if field.reflect {
-                queue.push(field.type_ref)
-              }
-            }
-        }
-      }
-    }
-  }
-  let mut cursor = 0
-  while cursor < queue.length() {
-    let value = queue[cursor]
-    cursor = cursor + 1
-    let key = @schema.type_ref_key(value)
-    if seen.contains(key) {
-      continue
-    }
-    seen.set(key, ())
-    for arg in value.args {
-      queue.push(arg)
-    }
+  for value in references {
     if value.form == "builtin" {
       blocks.push(encode_builtin(value))
     }
   }
-  for instance in @schema.public_instances(schema) {
+  for instance in instances {
     if instance.declaration.kind == "struct" {
       blocks.push(encode_struct(instance))
     } else {
@@ -303,17 +249,13 @@ pub fn generated_encode_functions(schema : @schema.ResolvedSchema) -> String {
 }
 
 ///|
-/// Renders public typed root adapter factories, retaining root order and suppressing
-/// duplicate symbols. Factories capture type identity and encoder code, never source objects.
+/// Renders one typed adapter factory per distinct root in canonical identity order.
+/// The caller checks public symbol collisions first. Factories capture type
+/// identity and encoder code, never source objects.
 pub fn generated_adapters(schema : @schema.ResolvedSchema) -> String {
   let blocks : Array[String] = []
-  let seen : Map[String, Unit] = Map([])
-  for value in schema.roots {
+  for value in schema.ordered_roots {
     let name = adapter_fn_of(value)
-    if seen.contains(name) {
-      continue
-    }
-    seen.set(name, ())
     blocks.push(
       "///|\n/// Returns the typed snapshot adapter for `\{source_type_of_ref(value)}`.\n/// Its TypeRef is schema identity, never proof permitting a cast. Register this schema\n/// and freeze the registry before calling runtime snapshot with explicit limits.\n/// Snapshot recursively copies authorized projected values and retains no source object;\n/// source mutable state must remain stable during the call. Hidden cases return\n/// ProjectionUnavailable; other structured errors and paths follow the runtime API.\n/// The factory captures only identity and encoder code and is reusable across snapshots.\npub fn \{name}() -> @access.Adapter[\{source_type_of_ref(value)}] {\n  @access.Adapter::new(\{@schema.ref_fn_of(value)}(), \{encode_fn_of(value)})\n}\n",
     )
@@ -322,13 +264,14 @@ pub fn generated_adapters(schema : @schema.ResolvedSchema) -> String {
 }
 
 ///|
-/// Rejects readable adapter-name collisions (for example namespaces `a.b` and
-/// `a_b`, which both sanitize to `a_b`) before any output is written.
+/// Rejects distinct roots that produce one readable adapter name with
+/// `DescriptorConflict` at `roots`. Repeated occurrences of the same root
+/// are already coalesced. No output or input is modified.
 pub fn validate_public_symbols(
   schema : @schema.ResolvedSchema,
 ) -> Result[Unit, @schema.SchemaError] {
   let seen : Map[String, Unit] = Map([])
-  for value in schema.roots {
+  for value in schema.ordered_roots {
     let name = adapter_fn_of(value)
     if seen.contains(name) {
       return Err(

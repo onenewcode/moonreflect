@@ -8,17 +8,8 @@ fn check_child(
   child : Value,
   expected : TypeRef,
   path : Array[PathSegment],
-  node_count : Int32,
-  depth : Int32,
 ) -> Result[(Int32, Int32), ReflectError] {
-  match
-    @summary.check_child(
-      child.type_ref_value == expected,
-      node_count,
-      depth,
-      child.node_count_value,
-      child.depth_value,
-    ) {
+  match check_value_child(child, expected, 1, 0) {
     @summary.TypeMismatch => Err(composite_error(TypeMismatch, path))
     @summary.LimitExceeded => Err(composite_error(LimitExceeded, path))
     @summary.Accepted(nodes, depth) => Ok((nodes, depth))
@@ -29,9 +20,9 @@ fn check_child(
 fn check_ref(
   type_ref : TypeRef,
   tag : BuiltinTag,
-) -> Result[Array[TypeRef], ReflectError] {
+) -> Result[ReadOnlyArray[TypeRef], ReflectError] {
   match type_ref.builtin_tag() {
-    Some(actual) if actual == tag => Ok(type_ref.arguments.copy())
+    Some(actual) if actual == tag => Ok(type_ref.arguments)
     _ => Err(composite_error(KindMismatch, []))
   }
 }
@@ -43,7 +34,8 @@ fn check_ref(
 /// (`KindMismatch`), then count/ID order (`TypeMismatch`), all at []. For each
 /// child in order, check full TypeRef (`TypeMismatch`), resulting depth <=64 and
 /// total logical nodes <=100000 (`LimitExceeded`), at [Field(id)]. No partial
-/// Value is returned. Immutable child sharing is safe and counted per occurrence;
+/// Value is returned. Copying starts only after all children pass these checks.
+/// Immutable child sharing is safe and counted per occurrence;
 /// copied input/returned arrays cannot mutate this Value. No registry is checked.
 ///
 /// ```mbt check
@@ -63,59 +55,7 @@ pub fn Value::structure(
   desc : TypeDesc,
   fields : Array[(Int32, Value)],
 ) -> Result[Value, ReflectError] {
-  if fields.length() > 10000 {
-    return Err(composite_error(LimitExceeded, []))
-  }
-  match desc.repr {
-    Structure(expected_fields) => {
-      if fields.length() != expected_fields.length() {
-        return Err(composite_error(TypeMismatch, []))
-      }
-      for i, (id, _) in fields {
-        if id != expected_fields[i].id_value {
-          return Err(composite_error(TypeMismatch, []))
-        }
-      }
-      let mut node_count : Int32 = 1
-      let mut depth : Int32 = 0
-      for i, (id, child) in fields {
-        let expected = expected_fields[i]
-        match
-          check_child(child, expected.ref_value, [Field(id)], node_count, depth) {
-          Err(error) => return Err(error)
-          Ok((next_nodes, next_depth)) => {
-            node_count = next_nodes
-            depth = next_depth
-          }
-        }
-      }
-      Ok({
-        type_ref_value: desc.ref_value,
-        payload: Structure(fields.copy()),
-        node_count_value: node_count,
-        depth_value: depth,
-      })
-    }
-    _ => Err(composite_error(KindMismatch, []))
-  }
-}
-
-///|
-fn enum_desc_case(
-  desc : TypeDesc,
-  case_id : Int32,
-) -> Result[CaseDesc, ReflectError] {
-  match desc.repr {
-    Enumeration(cases) => {
-      for case in cases {
-        if case.id_value == case_id {
-          return Ok(case)
-        }
-      }
-      Err(composite_error(UnknownCase, []))
-    }
-    _ => Err(composite_error(KindMismatch, []))
-  }
+  project_fields(desc, None, fields)
 }
 
 ///|
@@ -127,17 +67,12 @@ pub fn Value::enum_unit(
   desc : TypeDesc,
   case_id : Int32,
 ) -> Result[Value, ReflectError] {
-  match enum_desc_case(desc, case_id) {
+  match desc.lookup_case(case_id) {
     Err(error) => return Err(error)
     Ok(case) =>
       match case.payload_value.repr {
         UnitPayload =>
-          Ok({
-            type_ref_value: desc.ref_value,
-            payload: Enumeration(case_id, EnumUnit),
-            node_count_value: 1,
-            depth_value: 0,
-          })
+          Ok(store_value(desc.ref_value, Enumeration(case_id, EnumUnit), 1, 0))
         _ => Err(composite_error(TypeMismatch, [Case(case_id)]))
       }
   }
@@ -150,44 +85,14 @@ pub fn Value::enum_unit(
 /// errors have path [], shape/count uses [Case(id)]. In order, each child must
 /// match its full TypeRef, then depth <=64 and cumulative nodes <=100000;
 /// errors use [Case(id), Index(i)]. Inputs remain unchanged on failure and no
-/// partial Value escapes. Child sharing counts every logical occurrence.
+/// partial Value escapes. Copy only after all children pass. Child sharing
+/// counts every logical occurrence.
 pub fn Value::enum_tuple(
   desc : TypeDesc,
   case_id : Int32,
   items : Array[Value],
 ) -> Result[Value, ReflectError] {
-  if items.length() > 10000 {
-    return Err(composite_error(LimitExceeded, []))
-  }
-  let case = match enum_desc_case(desc, case_id) {
-    Err(error) => return Err(error)
-    Ok(case) => case
-  }
-  let expected = match case.payload_value.repr {
-    TuplePayload(types) => types
-    _ => return Err(composite_error(TypeMismatch, [Case(case_id)]))
-  }
-  if items.length() != expected.length() {
-    return Err(composite_error(TypeMismatch, [Case(case_id)]))
-  }
-  let mut node_count : Int32 = 1
-  let mut depth : Int32 = 0
-  for i, child in items {
-    let path = [Case(case_id), Index(i)]
-    match check_child(child, expected[i], path, node_count, depth) {
-      Err(error) => return Err(error)
-      Ok((next_nodes, next_depth)) => {
-        node_count = next_nodes
-        depth = next_depth
-      }
-    }
-  }
-  Ok({
-    type_ref_value: desc.ref_value,
-    payload: Enumeration(case_id, EnumTuple(items.copy())),
-    node_count_value: node_count,
-    depth_value: depth,
-  })
+  project_items(TupleInput(desc, case_id), items)
 }
 
 ///|
@@ -197,50 +102,14 @@ pub fn Value::enum_tuple(
 /// Errors are `LimitExceeded`/`KindMismatch`/`UnknownCase` at [] for the initial
 /// checks, `TypeMismatch` at [Case(id)] for shape/count/order, and `TypeMismatch`
 /// or `LimitExceeded` at [Case(id), Field(field_id)] for children. No partial
-/// Value or mutable alias is exposed; the factory does not consult a registry.
+/// Value or mutable alias is exposed. Copy only after all children pass.
+/// The factory does not consult a registry.
 pub fn Value::enum_named(
   desc : TypeDesc,
   case_id : Int32,
   fields : Array[(Int32, Value)],
 ) -> Result[Value, ReflectError] {
-  if fields.length() > 10000 {
-    return Err(composite_error(LimitExceeded, []))
-  }
-  let case = match enum_desc_case(desc, case_id) {
-    Err(error) => return Err(error)
-    Ok(case) => case
-  }
-  let expected = match case.payload_value.repr {
-    NamedPayload(fields) => fields
-    _ => return Err(composite_error(TypeMismatch, [Case(case_id)]))
-  }
-  if fields.length() != expected.length() {
-    return Err(composite_error(TypeMismatch, [Case(case_id)]))
-  }
-  let mut node_count : Int32 = 1
-  let mut depth : Int32 = 0
-  for i, (id, _) in fields {
-    if id != expected[i].id_value {
-      return Err(composite_error(TypeMismatch, [Case(case_id)]))
-    }
-  }
-  for i, (id, child) in fields {
-    let declaration = expected[i]
-    let path = [Case(case_id), Field(id)]
-    match check_child(child, declaration.ref_value, path, node_count, depth) {
-      Err(error) => return Err(error)
-      Ok((next_nodes, next_depth)) => {
-        node_count = next_nodes
-        depth = next_depth
-      }
-    }
-  }
-  Ok({
-    type_ref_value: desc.ref_value,
-    payload: Enumeration(case_id, EnumNamed(fields.copy())),
-    node_count_value: node_count,
-    depth_value: depth,
-  })
+  project_fields(desc, Some(case_id), fields)
 }
 
 ///|
@@ -249,35 +118,13 @@ pub fn Value::enum_named(
 /// Check each child's complete element TypeRef before depth <=64 and cumulative
 /// nodes <=100000, reporting `TypeMismatch` or `LimitExceeded` at [Index(i)].
 /// Shared immutable children count at every occurrence; failure returns no partial
-/// Value. Mutating input or nested query arrays cannot change the result.
+/// Value. Copy only after all children pass. Mutating input or nested query
+/// arrays cannot change the result.
 pub fn Value::array(
   type_ref : TypeRef,
   items : Array[Value],
 ) -> Result[Value, ReflectError] {
-  if items.length() > 10000 {
-    return Err(composite_error(LimitExceeded, []))
-  }
-  let args = match check_ref(type_ref, Array) {
-    Err(error) => return Err(error)
-    Ok(args) => args
-  }
-  let mut node_count : Int32 = 1
-  let mut depth : Int32 = 0
-  for i, child in items {
-    match check_child(child, args[0], [Index(i)], node_count, depth) {
-      Err(error) => return Err(error)
-      Ok((next_nodes, next_depth)) => {
-        node_count = next_nodes
-        depth = next_depth
-      }
-    }
-  }
-  Ok({
-    type_ref_value: type_ref,
-    payload: ArrayItems(items.copy()),
-    node_count_value: node_count,
-    depth_value: depth,
-  })
+  project_items(ArrayInput(type_ref), items)
 }
 
 ///|
@@ -286,13 +133,7 @@ pub fn Value::array(
 pub fn Value::none(type_ref : TypeRef) -> Result[Value, ReflectError] {
   match check_ref(type_ref, Option) {
     Err(error) => Err(error)
-    Ok(_) =>
-      Ok({
-        type_ref_value: type_ref,
-        payload: OptionNone,
-        node_count_value: 1,
-        depth_value: 0,
-      })
+    Ok(_) => Ok(store_value(type_ref, OptionNone, 1, 0))
   }
 }
 
@@ -309,17 +150,11 @@ pub fn Value::some(
     Err(error) => return Err(error)
     Ok(args) => args
   }
-  let (node_count, depth) = match
-    check_child(value, args[0], [Index(0)], 1, 0) {
+  let (node_count, depth) = match check_child(value, args[0], [Index(0)]) {
     Err(error) => return Err(error)
     Ok(result) => result
   }
-  Ok({
-    type_ref_value: type_ref,
-    payload: OptionSome(value),
-    node_count_value: node_count,
-    depth_value: depth,
-  })
+  Ok(store_value(type_ref, OptionSome(value), node_count, depth))
 }
 
 ///|
@@ -336,16 +171,11 @@ pub fn Value::ok(
     Ok(args) => args
   }
   let (node_count, depth) = match
-    check_child(value, args[@summary.result_slot(false)], [Index(0)], 1, 0) {
+    check_child(value, args[@summary.result_slot(false)], [Index(0)]) {
     Err(error) => return Err(error)
     Ok(result) => result
   }
-  Ok({
-    type_ref_value: type_ref,
-    payload: ResultOk(value),
-    node_count_value: node_count,
-    depth_value: depth,
-  })
+  Ok(store_value(type_ref, ResultOk(value), node_count, depth))
 }
 
 ///|
@@ -362,30 +192,78 @@ pub fn Value::err(
     Ok(args) => args
   }
   let (node_count, depth) = match
-    check_child(value, args[@summary.result_slot(true)], [Index(0)], 1, 0) {
+    check_child(value, args[@summary.result_slot(true)], [Index(0)]) {
     Err(error) => return Err(error)
     Ok(result) => result
   }
-  Ok({
-    type_ref_value: type_ref,
-    payload: ResultErr(value),
-    node_count_value: node_count,
-    depth_value: depth,
-  })
+  Ok(store_value(type_ref, ResultErr(value), node_count, depth))
 }
 
 ///|
 /// Return cached logical subtree nodes, including this root and every occurrence
 /// of a shared child. Completed Values contain at most 100000 nodes.
-pub fn Value::node_count(self : Value) -> Int32 {
+pub fn Value::node_count(
+  self : Value,
+) -> Int32 where {
+  proof_ensure: result => result == self.node_count_value,
+} {
   self.node_count_value
 }
 
 ///|
 /// Return cached maximum Value depth, root 0, at most 64. Case/payload wrappers
 /// do not add depth; their actual child Values do.
-pub fn Value::depth(self : Value) -> Int32 {
+pub fn Value::depth(
+  self : Value,
+) -> Int32 where {
+  proof_ensure: result => result == self.depth_value,
+} {
   self.depth_value
+}
+
+///|
+fn projected_fields(
+  value : Value,
+) -> ReadOnlyArray[(Int32, Value)]? where {
+  proof_ensure: result => {
+    match (value.payload, result) {
+      (Structure(fields), Some(found)) => unchanged(found, fields)
+      (Enumeration(_, EnumNamed(fields)), Some(found)) =>
+        unchanged(found, fields)
+      (Structure(_), None) => false
+      (Enumeration(_, EnumNamed(_)), None) => false
+      (_, Some(_)) => false
+      (_, None) => true
+    }
+  },
+} {
+  match value.payload {
+    Structure(fields) => Some(fields)
+    Enumeration(_, EnumNamed(fields)) => Some(fields)
+    _ => None
+  }
+}
+
+///|
+fn projected_items(
+  value : Value,
+) -> ReadOnlyArray[Value]? where {
+  proof_ensure: result => {
+    match (value.payload, result) {
+      (ArrayItems(items), Some(found)) => unchanged(found, items)
+      (Enumeration(_, EnumTuple(items)), Some(found)) => unchanged(found, items)
+      (ArrayItems(_), None) => false
+      (Enumeration(_, EnumTuple(_)), None) => false
+      (_, Some(_)) => false
+      (_, None) => true
+    }
+  },
+} {
+  match value.payload {
+    ArrayItems(items) => Some(items)
+    Enumeration(_, EnumTuple(items)) => Some(items)
+    _ => None
+  }
 }
 
 ///|
@@ -395,10 +273,9 @@ pub fn Value::depth(self : Value) -> Int32 {
 pub fn Value::fields(
   self : Value,
 ) -> Result[Array[(Int32, Value)], ReflectError] {
-  match self.payload {
-    Structure(fields) => Ok(fields.copy())
-    Enumeration(_, EnumNamed(fields)) => Ok(fields.copy())
-    _ => Err(composite_error(KindMismatch, []))
+  match projected_fields(self) {
+    Some(fields) => Ok(copy_collection(fields))
+    None => Err(composite_error(KindMismatch, []))
   }
 }
 
@@ -407,10 +284,59 @@ pub fn Value::fields(
 /// shapes return `KindMismatch` at []. Nested getters copy arrays too, so no
 /// mutable alias into this Value is returned.
 pub fn Value::items(self : Value) -> Result[Array[Value], ReflectError] {
-  match self.payload {
-    ArrayItems(items) => Ok(items.copy())
-    Enumeration(_, EnumTuple(items)) => Ok(items.copy())
-    _ => Err(composite_error(KindMismatch, []))
+  match projected_items(self) {
+    Some(items) => Ok(copy_collection(items))
+    None => Err(composite_error(KindMismatch, []))
+  }
+}
+
+///|
+fn read_field(
+  fields : ReadOnlyArray[(Int32, Value)],
+  id : Int32,
+) -> Value? where {
+  proof_ensure: result => field_visible(fields, id, result),
+} {
+  for index = 0; index < fields.length(); index = index + 1 {
+    let (field_id, child) = fields[index]
+    if field_id == id {
+      break Some(child)
+    }
+  } nobreak {
+    None
+  } where {
+    proof_invariant: 0 <= index && index <= fields.length(),
+    proof_invariant: ∀ prior : Int32,
+      0 <= prior && prior < index → field_id_at(fields, prior) != id,
+    proof_yield: result => field_visible(fields, id, result),
+  }
+}
+
+///|
+fn read_index(
+  items : ReadOnlyArray[Value],
+  index : Int32,
+) -> Value? where {
+  proof_ensure: result => {
+    match result {
+      Some(child) =>
+        0 <= index && index < items.length() && unchanged(child, items[index])
+      None => index < 0 || items.length() <= index
+    }
+  },
+} {
+  if index < 0 || index >= items.length() {
+    None
+  } else {
+    Some(items[index])
+  }
+}
+
+///|
+fn query_path(value : Value, segment : PathSegment) -> Array[PathSegment] {
+  match selected_case(value) {
+    Some(case_id) => [Case(case_id), segment]
+    None => [segment]
   }
 }
 
@@ -423,24 +349,13 @@ pub fn Value::get_field(
   self : Value,
   id : Int32,
 ) -> Result[Value, ReflectError] {
-  match self.payload {
-    Structure(fields) => {
-      for (field_id, value) in fields {
-        if field_id == id {
-          return Ok(value)
-        }
+  match projected_fields(self) {
+    None => Err(composite_error(KindMismatch, []))
+    Some(fields) =>
+      match read_field(fields, id) {
+        Some(child) => Ok(child)
+        None => Err(composite_error(UnknownField, query_path(self, Field(id))))
       }
-      Err(composite_error(UnknownField, [Field(id)]))
-    }
-    Enumeration(case_id, EnumNamed(fields)) => {
-      for (field_id, value) in fields {
-        if field_id == id {
-          return Ok(value)
-        }
-      }
-      Err(composite_error(UnknownField, [Case(case_id), Field(id)]))
-    }
-    _ => Err(composite_error(KindMismatch, []))
   }
 }
 
@@ -453,31 +368,42 @@ pub fn Value::get_index(
   self : Value,
   index : Int32,
 ) -> Result[Value, ReflectError] {
+  match projected_items(self) {
+    None => Err(composite_error(KindMismatch, []))
+    Some(items) =>
+      match read_index(items, index) {
+        Some(child) => Ok(child)
+        None =>
+          Err(composite_error(IndexOutOfBounds, query_path(self, Index(index))))
+      }
+  }
+}
+
+///|
+fn selected_case(
+  self : Value,
+) -> Int32? where {
+  proof_ensure: result => {
+    match (self.payload, result) {
+      (Enumeration(id, _), Some(found)) => id == found
+      (Enumeration(_, _), None) => false
+      (_, Some(_)) => false
+      (_, None) => true
+    }
+  },
+} {
   match self.payload {
-    ArrayItems(items) => {
-      if index < 0 || index >= items.length() {
-        return Err(composite_error(IndexOutOfBounds, [Index(index)]))
-      }
-      Ok(items[index])
-    }
-    Enumeration(case_id, EnumTuple(items)) => {
-      if index < 0 || index >= items.length() {
-        return Err(
-          composite_error(IndexOutOfBounds, [Case(case_id), Index(index)]),
-        )
-      }
-      Ok(items[index])
-    }
-    _ => Err(composite_error(KindMismatch, []))
+    Enumeration(case_id, _) => Some(case_id)
+    _ => None
   }
 }
 
 ///|
 /// Read the selected public enum CaseId; other kinds return `KindMismatch` at [].
 pub fn Value::case_id(self : Value) -> Result[Int32, ReflectError] {
-  match self.payload {
-    Enumeration(case_id, _) => Ok(case_id)
-    _ => Err(composite_error(KindMismatch, []))
+  match selected_case(self) {
+    Some(case_id) => Ok(case_id)
+    None => Err(composite_error(KindMismatch, []))
   }
 }
 
@@ -489,10 +415,10 @@ pub fn Value::get_case(
   self : Value,
   case_id : Int32,
 ) -> Result[Value, ReflectError] {
-  match self.payload {
-    Enumeration(selected, _) if selected == case_id => Ok(self)
-    Enumeration(_, _) => Err(composite_error(UnknownCase, [Case(case_id)]))
-    _ => Err(composite_error(KindMismatch, []))
+  match selected_case(self) {
+    Some(selected) if selected == case_id => Ok(self)
+    Some(_) => Err(composite_error(UnknownCase, [Case(case_id)]))
+    None => Err(composite_error(KindMismatch, []))
   }
 }
 

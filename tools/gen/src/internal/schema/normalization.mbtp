@@ -1,0 +1,23 @@
+predicate[Item] same_item(left : Item, right : Item) {
+  ∀ observe : (Item) -> Int32, observe(left) == observe(right)
+}
+
+predicate[Atom : Eq] identical_token(left : Atom, right : Atom) {
+  left == right
+}
+
+predicate[Key : Compare] increasing_sources(keys : ReadOnlyArray[Key], order : ReadOnlyArray[Int32], stop : Int32) {
+  ∀ index : Int32, 0 <= index && index < stop →
+    0 <= order[index] && order[index] < keys.length() &&
+    (index == 0 || keys[order[index - 1]] < keys[order[index]])
+}
+
+predicate[Key : Compare] covered_sources(keys : ReadOnlyArray[Key], order : ReadOnlyArray[Int32], positions : ReadOnlyArray[Int32], stop : Int32) {
+  ∀ index : Int32, 0 <= index && index < stop →
+    0 <= positions[index] && positions[index] < order.length() && keys[order[positions[index]]] == keys[index]
+}
+
+predicate[Key : Compare] canonical_order(keys : ReadOnlyArray[Key], order : ReadOnlyArray[Int32], positions : ReadOnlyArray[Int32]) {
+  positions.length() == keys.length() && order.length() <= keys.length() &&
+    increasing_sources(keys, order, order.length()) && covered_sources(keys, order, positions, keys.length())
+}

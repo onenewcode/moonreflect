@@ -2,7 +2,7 @@
 
 moonreflect 提供显式类型元数据、注册表、typed `Adapter[T]` 和递归隔离的只读 `Value` 快照。TypeKey 表示 schema 身份，不是类型强转证明。框架采用显式接入与开发期生成，不发现任意对象的字段，不依赖布局、FFI 或后端属性扫描。
 
-v2 按**四个 workspace 成员、两个对外产品**组织；这里的 v2 是重构方案版本，不是库的 2.0 版本。runtime、独立 gen/dev、tests 与 API 指南已有提交，根 workspace 已切换，旧资产已按清单清理，最终验收仍保留未关闭门。逐项候选与证据见 [v2 实施台账](docs/refactoring-v2/07-implementation-status.md)；最终候选、执行结果和未关闭门由 [v2 集成记录](docs/delivery/v2-integration.md)登记，本页命令说明四成员入口，不是本次文档任务的执行回执。
+v2 重构方案按**四个 workspace 成员、两个对外产品**组织。组合候选含 21 个源码包，分别为 runtime 6、gen 9、dev 4、tests 2。`2ae0ea0` 的七项形式化验证义务均在[证明台账](spec/verification.md)所列假设下通过。许可证仍待权利人授权，公开发布 **NOT READY**。各门、精确候选和实际结果见[验收表](docs/refactoring-v2/09-acceptance-status.md)。[实施台账](docs/refactoring-v2/07-implementation-status.md)和[历史一致性审计](docs/refactoring-v2/08-alignment-audit.md)保留先前候选记录。
 
 | 成员 | 角色与导航 | 对外分发 |
 | --- | --- | --- |
@@ -13,16 +13,16 @@ v2 按**四个 workspace 成员、两个对外产品**组织；这里的 v2 是�
 
 四成员均使用 `source = "src"`；runtime 公共包身份保持 `moonreflect/moonreflect/{core,registry,access}`。`core` 不依赖 registry，`registry` 只依赖 core，`access` 依赖二者。runtime 不依赖 gen/dev；gen 的实现包和 dev 的维护包位于各自受编译器限制的 `internal/` 中。
 
-锁定工具链为 `moon 0.1.20261207`、`moonc v1.0.0-rc2+ca74ebe6d`，详见[工具链记录](docs/delivery/toolchain.md)。研究文档中的旧版仅代表历史探针。已记录宿主为 macOS；Windows/Linux 实机、moonx 安装和实际发布保持 **NOT RUN**，不能从三后端结果推定三操作系统支持。M6-W/C 只有 DRAFT ADR；最终发布签收仍为 **NOT READY**。
+锁定工具链为 `moon 0.1.20261207`、`moonc v1.0.0-rc2+ca74ebe6d`，详见[工具链记录](docs/delivery/toolchain.md)。从仓库根执行 `moon -C runtime doc` 构建声明文档。许可证尚待权利人授权，完整 V2-PACK 与正式发布仍受阻。Windows 宿主认证、registry/moonx 安装和实际发布保持 **NOT RUN**。M6-W/C 只有 DRAFT ADR。
 
 当前四成员 workspace 从仓库根执行以下入口；逐次结果以对应候选报告为准：
 
 ```sh
 moon fmt --check
-moon -C runtime check src/core src/core/internal/summary src/registry src/access src/access/internal/budget --target native --deny-warn
-moon -C runtime test src/core src/core/internal/summary src/registry src/access src/access/internal/budget --target native --deny-warn
+moon -C runtime check src/core src/core/internal/summary src/registry src/registry/internal/transition src/access src/access/internal/budget --target native --deny-warn
+moon -C runtime test src/core src/core/internal/summary src/registry src/registry/internal/transition src/access src/access/internal/budget --target native --deny-warn
 moon -C tests test src/conformance src/benchmarks --target native --deny-warn
-moon -C tools/gen check src/internal/schema src/internal/codegen src/internal/host src/internal/output src/cmd/main --target native --deny-warn
+moon -C tools/gen check src/cmd/main src/internal/codegen src/internal/codegen/internal/render src/internal/host src/internal/output src/internal/proof src/internal/schema src/internal/schema/identity src/internal/schema/internal/measure --target native --deny-warn
 moon -C tools/dev test src/internal/host src/internal/evidence src/internal/verify src/cmd/main --target native --deny-warn
 moon -C tools/gen run src/cmd/main --target native -- --schema ../../tests/fixtures/schema/minimal.json --validate
 moon -C tools/dev run src/cmd/main --target native -- snapshot
@@ -30,7 +30,7 @@ moon -C tools/dev run src/cmd/main --target native -- schema
 moon -C tools/dev run src/cmd/main --target native -- generator
 ```
 
-锁定 workspace 的命令应显式选择包；不能用旧 `test src` 假定递归覆盖所有内部包。上面的 native 命令是入口示例；公共 API、身份、可见性、Value 或生成器变更的完整 `wasm-gc/js/native` 矩阵见[开发验收规范](docs/acceptance/01-development-acceptance.md)。
+锁定 workspace 的命令应显式选择包。上面的 native 命令是入口示例。`python3 tools/dev/evidence/validate.py matrix` 动态选择四个成员的全部源码包，执行 runtime/tests 的 `wasm-gc/js/native` 矩阵和两个工具的 native 矩阵。验证要求见[开发验收规范](docs/acceptance/01-development-acceptance.md)。
 
 用户再生成直接调用 gen，参数前没有 `gen` 子命令：
 
@@ -50,7 +50,7 @@ moon -C tools/gen run src/cmd/main --target native -- --schema ../../tests/fixtu
 1. [库使用指南](runtime/README.md)和[公共 API 导航](docs/api/README.md)：身份与 Value、注册冻结、typed 取样和遍历。
 2. [生成 CLI](tools/gen/README.md)和[schema 格式](spec/schema-format.md)：显式生成、输出所有权和漂移检查。
 3. [架构总览](docs/architecture/01-overview.md)、[类型、值与注册表](docs/architecture/02-type-value-registry.md)、[生成器与后端](docs/architecture/03-generation-and-backends.md)：实现边界与设计依据。
-4. [v2 方案](docs/refactoring-v2/README.md)、[实施台账](docs/refactoring-v2/07-implementation-status.md)和[集成记录](docs/delivery/v2-integration.md)：任务、精确候选、已执行证据与剩余完成门。
+4. [v2 方案](docs/refactoring-v2/README.md)、[一致性审计](docs/refactoring-v2/08-alignment-audit.md)、[实施台账](docs/refactoring-v2/07-implementation-status.md)和[集成记录](docs/delivery/v2-integration.md)：当前状态、精确候选、已执行证据与剩余完成门。
 5. [多 agent 协作计划](docs/architecture/04-agent-delivery-plan.md)、[开发验收](docs/acceptance/01-development-acceptance.md)和[发布签收模板](docs/acceptance/02-release-checklist.md)：所有权、验证与签收。
 6. [MoonBit 可行性研究](docs/research/02-moonbit-feasibility.md)、[主流语言研究](docs/research/01-mainstream-reflection.md)和[ADR-0001](docs/adr/0001-reflection-boundary.md)：语言事实、探针与架构取舍。
 

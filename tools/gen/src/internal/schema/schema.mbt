@@ -81,8 +81,8 @@ fn is_keyword(name : String) -> Bool {
 ///|
 /// Validated structural schema type expression. form selects builtin, named or
 /// parameter; tag, ns/name/schema_version, or parameter is meaningful accordingly.
-/// args preserves argument order. Arrays remain internal working data: consumers
-/// must read them without mutation while validation or generation is running.
+/// The read-only `args` recursively preserve argument order and share no mutable
+/// containers with the input JSON.
 pub struct TypeExpr {
   form : String
   tag : String
@@ -90,7 +90,7 @@ pub struct TypeExpr {
   name : String
   schema_version : Int32
   parameter : String
-  args : Array[TypeExpr]
+  args : ReadOnlyArray[TypeExpr]
 }
 
 ///|
@@ -116,12 +116,12 @@ pub struct PayloadFieldExpr {
 
 ///|
 /// Validated enum payload shape: Unit has no children, Tuple keeps ordered type
-/// expressions, and Named keeps ordered id/name/type/reflect fields. Non-unit
-/// payload arrays are nonempty and remain internal read-only working data.
+/// expressions, and Named keeps ordered id/name/type/reflect fields. Tuple
+/// payloads are nonempty. Both collections own their read-only storage.
 pub enum PayloadExpr {
   Unit
-  Tuple(Array[TypeExpr])
-  Named(Array[PayloadFieldExpr])
+  Tuple(ReadOnlyArray[TypeExpr])
+  Named(ReadOnlyArray[PayloadFieldExpr])
 }
 
 ///|
@@ -137,18 +137,18 @@ pub struct CaseExpr {
 ///|
 /// Schema-owned declaration with safe source label and local diagnostic path.
 /// ns/name/schema_version are identity; parameters preserve generic argument order;
-/// kind selects struct fields or enum cases. Arrays are internal working data and
-/// must not be mutated during resolution or rendering.
+/// kind selects struct fields or enum cases. All collections are read-only and
+/// retain the input order through resolution and rendering.
 pub struct DeclarationExpr {
   source : String
   path : String
   ns : String
   name : String
   schema_version : Int32
-  parameters : Array[String]
+  parameters : ReadOnlyArray[String]
   kind : String
-  fields : Array[FieldExpr]
-  cases : Array[CaseExpr]
+  fields : ReadOnlyArray[FieldExpr]
+  cases : ReadOnlyArray[CaseExpr]
 }
 
 ///|
@@ -190,7 +190,7 @@ fn type_args(
   fields : Map[String, @json.Json],
   path : String,
   depth : Int32,
-) -> Result[Array[TypeExpr], SchemaError] {
+) -> Result[ReadOnlyArray[TypeExpr], SchemaError] {
   let raw = match fields.get("args") {
     Some(value) =>
       match array_of(value, "\{path}.args") {
@@ -206,7 +206,7 @@ fn type_args(
       Err(err) => return Err(err)
     }
   }
-  Ok(args)
+  Ok(ReadOnlyArray::from_array(args[:]))
 }
 
 ///|
@@ -669,7 +669,7 @@ pub fn parse_payload_expr(
         Err(err) => return Err(err)
       }
     }
-    return Ok(Tuple(items))
+    return Ok(Tuple(ReadOnlyArray::from_array(items[:])))
   }
   if kind == "named" {
     match exact_keys(fields, path, ["kind", "fields"], []) {
@@ -702,7 +702,7 @@ pub fn parse_payload_expr(
         Err(err) => return Err(err)
       }
     }
-    return Ok(Named(items))
+    return Ok(Named(ReadOnlyArray::from_array(items[:])))
   }
   Err(error("InvalidSchema", "\{path}.kind", "unknown payload kind"))
 }
@@ -873,9 +873,9 @@ pub fn parse_declaration_expr(
       ns,
       name,
       schema_version,
-      parameters,
+      parameters: ReadOnlyArray::from_array(parameters[:]),
       kind,
-      fields: parsed,
+      fields: ReadOnlyArray::from_array(parsed[:]),
       cases: [],
     })
   }
@@ -932,10 +932,10 @@ pub fn parse_declaration_expr(
       ns,
       name,
       schema_version,
-      parameters,
+      parameters: ReadOnlyArray::from_array(parameters[:]),
       kind,
       fields: [],
-      cases: parsed,
+      cases: ReadOnlyArray::from_array(parsed[:]),
     })
   }
   Err(error("InvalidSchema", "\{path}.kind", "unknown declaration kind"))
@@ -944,12 +944,12 @@ pub fn parse_declaration_expr(
 ///|
 /// One parsed input: source is a safe relative label, ns the default namespace,
 /// declarations retain input member order, and roots may be empty until merging.
-/// The arrays are internal working data, not a public stable import API.
+/// The declaration and root collections are read-only throughout the graph.
 pub struct ParsedSchema {
   source : String
   ns : String
-  declarations : Array[DeclarationExpr]
-  roots : Array[TypeExpr]
+  declarations : ReadOnlyArray[DeclarationExpr]
+  roots : ReadOnlyArray[TypeExpr]
 }
 
 ///|
@@ -1056,21 +1056,20 @@ pub fn parse_schema(text : String) -> Result[ParsedSchema, SchemaError] {
   Ok({
     source: "",
     ns: schema_namespace,
-    declarations: parsed_declarations,
-    roots: parsed_roots,
+    declarations: ReadOnlyArray::from_array(parsed_declarations[:]),
+    roots: ReadOnlyArray::from_array(parsed_roots[:]),
   })
 }
 
 ///|
-/// Merged validated inputs. declarations and roots retain input order; sources
-/// maps declaration identity to relative origin, while root_sources/root_paths
-/// align with roots for local diagnostics. Arrays/maps must not be mutated by readers.
+/// Merged validated inputs with read-only `declarations` and `roots` in input
+/// order. Each declaration retains its own relative origin. `root_sources` and
+/// `root_paths` align with the roots for diagnostics across multiple files.
 pub struct SchemaSet {
-  sources : Map[String, String]
-  root_sources : Array[String]
-  root_paths : Array[String]
-  declarations : Array[DeclarationExpr]
-  roots : Array[TypeExpr]
+  root_sources : ReadOnlyArray[String]
+  root_paths : ReadOnlyArray[String]
+  declarations : ReadOnlyArray[DeclarationExpr]
+  roots : ReadOnlyArray[TypeExpr]
 }
 
 ///|
@@ -1081,7 +1080,7 @@ fn declaration_key(declaration : DeclarationExpr) -> String {
 ///|
 fn validate_type_references(
   expr : TypeExpr,
-  parameters : Array[String],
+  parameters : ReadOnlyArray[String],
   declarations : Map[String, DeclarationExpr],
   path : String,
 ) -> Result[Unit, SchemaError] {
@@ -1140,12 +1139,7 @@ pub fn validate_schema_set(schema : SchemaSet) -> Result[Unit, SchemaError] {
           "\{declaration.path}.fields[\{index}].type",
         ) {
         Ok(_) => ()
-        Err(err) =>
-          return Err(
-            err.with_source(
-              schema.sources.get(declaration_key(declaration)).unwrap_or(""),
-            ),
-          )
+        Err(err) => return Err(err.with_source(declaration.source))
       }
     }
     for case_index, case in declaration.cases {
@@ -1161,14 +1155,7 @@ pub fn validate_schema_set(schema : SchemaSet) -> Result[Unit, SchemaError] {
                 "\{declaration.path}.cases[\{case_index}].payload.items[\{index}]",
               ) {
               Ok(_) => ()
-              Err(err) =>
-                return Err(
-                  err.with_source(
-                    schema.sources
-                    .get(declaration_key(declaration))
-                    .unwrap_or(""),
-                  ),
-                )
+              Err(err) => return Err(err.with_source(declaration.source))
             }
           }
         Named(fields) =>
@@ -1181,14 +1168,7 @@ pub fn validate_schema_set(schema : SchemaSet) -> Result[Unit, SchemaError] {
                 "\{declaration.path}.cases[\{case_index}].payload.fields[\{index}].type",
               ) {
               Ok(_) => ()
-              Err(err) =>
-                return Err(
-                  err.with_source(
-                    schema.sources
-                    .get(declaration_key(declaration))
-                    .unwrap_or(""),
-                  ),
-                )
+              Err(err) => return Err(err.with_source(declaration.source))
             }
           }
       }
@@ -1213,7 +1193,6 @@ pub fn merge_schemas(
 ) -> Result[SchemaSet, SchemaError] {
   let declarations : Array[DeclarationExpr] = []
   let roots : Array[TypeExpr] = []
-  let sources : Map[String, String] = Map([])
   let root_sources : Array[String] = []
   let root_paths : Array[String] = []
   let seen : Map[String, Unit] = Map([])
@@ -1229,7 +1208,6 @@ pub fn merge_schemas(
           ).with_source(schema.source),
         )
       }
-      sources.set(key, schema.source)
       seen.set(key, ())
       if declarations.length() >= MAX_DECLARATIONS {
         return Err(
@@ -1247,7 +1225,12 @@ pub fn merge_schemas(
   if roots.is_empty() {
     return Err(error("InvalidSchema", "roots", "at least one root is required"))
   }
-  let result = { declarations, roots, sources, root_sources, root_paths, }
+  let result : SchemaSet = {
+    declarations: ReadOnlyArray::from_array(declarations[:]),
+    roots: ReadOnlyArray::from_array(roots[:]),
+    root_sources: ReadOnlyArray::from_array(root_sources[:]),
+    root_paths: ReadOnlyArray::from_array(root_paths[:]),
+  }
   match validate_schema_set(result) {
     Ok(_) => Ok(result)
     Err(err) => Err(err)

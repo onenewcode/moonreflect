@@ -1,21 +1,11 @@
 ///|
-/// Closed structural identity. form chooses builtin tag or named ns/name/version;
-/// args keeps generic argument order. Derived Eq and Hash include every field and
-/// ordered argument. Internal clients must keep these arrays stable once used as keys;
-/// this identity is never a cast witness.
-#derive(Eq, Hash)
-pub struct TypeRef {
-  form : String
-  tag : String
-  ns : String
-  name : String
-  schema_version : Int32
-  args : Array[TypeRef]
-}
+/// Closed builtin or named identity. All fields and recursively ordered, read-only
+/// arguments contribute to equality and hashing. This key cannot authorize a cast.
+pub using @identity {type TypeRef}
 
 ///|
 /// Closed field with positive id, source name, concrete type_ref and reflect flag.
-/// Readers do not mutate its internal type-argument arrays.
+/// Its type reference shares immutable arguments with the resolved graph.
 pub struct ResolvedField {
   id : Int32
   name : String
@@ -25,11 +15,12 @@ pub struct ResolvedField {
 
 ///|
 /// Closed payload: Unit, ordered Tuple type references, or Named resolved fields.
-/// Projection flags remain attached to named fields; source-only data is retained.
+/// Projection flags remain attached to named fields. Both collections retain
+/// source-only data in read-only declaration order.
 pub enum ResolvedPayload {
   Unit
-  Tuple(Array[TypeRef])
-  Named(Array[ResolvedField])
+  Tuple(ReadOnlyArray[TypeRef])
+  Named(ReadOnlyArray[ResolvedField])
 }
 
 ///|
@@ -44,44 +35,32 @@ pub struct ResolvedCase {
 
 ///|
 /// One closed named type_ref, its originating declaration and concrete fields/cases.
-/// The instance graph keeps all source members; public projection is computed separately.
+/// The read-only instance graph keeps all source members in declaration order.
+/// Public projection is computed separately.
 pub struct Instance {
   type_ref : TypeRef
   declaration : DeclarationExpr
-  fields : Array[ResolvedField]
-  cases : Array[ResolvedCase]
+  fields : ReadOnlyArray[ResolvedField]
+  cases : ReadOnlyArray[ResolvedCase]
 }
 
 ///|
 /// Resolved declarations, requested root types and finite closed named instances.
-/// Collections are internal working data: consumers may copy and sort outer arrays
-/// but must not mutate the shared graph during deterministic generation.
+/// `roots` preserves every input occurrence for diagnostics and counts.
+/// `ordered_roots` contains one representative of each structural identity in
+/// canonical order for both IR and generation. All collections are read-only.
 pub struct ResolvedSchema {
-  declarations : Array[DeclarationExpr]
-  roots : Array[TypeRef]
-  instances : Array[Instance]
-}
-
-///|
-fn ref_depth(value : TypeRef) -> Int32 {
-  let mut depth = 0
-  for arg in value.args {
-    let child = ref_depth(arg)
-    if child > depth {
-      depth = child
-    }
-  }
-  if value.args.is_empty() {
-    0
-  } else {
-    depth + 1
-  }
+  declarations : ReadOnlyArray[DeclarationExpr]
+  roots : ReadOnlyArray[TypeRef]
+  ordered_roots : ReadOnlyArray[TypeRef]
+  instances : ReadOnlyArray[Instance]
 }
 
 ///|
 /// Closes an expression under environment using declarations and the local path.
 /// Rejects missing parameters, unknown types, arity mismatches or depth beyond 64.
-/// Reads environment/maps and returns new argument arrays without changing inputs.
+/// Shares already closed parameters. Copies new argument lists into read-only
+/// arrays without changing the environment or declarations.
 pub fn resolve_type_expr(
   expr : TypeExpr,
   environment : Map[String, TypeRef],
@@ -107,21 +86,14 @@ pub fn resolve_type_expr(
         environment,
         declarations,
         "\{path}.args[\{index}]",
-        depth + 1,
+        @measure.advance_type_depth(depth),
       ) {
       Ok(value) => args.push(value)
       Err(err) => return Err(err)
     }
   }
   if expr.form == "builtin" {
-    return Ok({
-      form: "builtin",
-      tag: expr.tag,
-      ns: "",
-      name: "",
-      schema_version: 0,
-      args,
-    })
+    return Ok(@identity.builtin(expr.tag, args))
   }
   let key = "\{expr.ns}:\{expr.name}:\{expr.schema_version.to_string()}"
   let declaration = match declarations.get(key) {
@@ -134,14 +106,7 @@ pub fn resolve_type_expr(
   if args.length() != declaration.parameters.length() {
     return Err(error("InvalidArity", path, "named arity mismatch"))
   }
-  Ok({
-    form: "named",
-    tag: "",
-    ns: expr.ns,
-    name: expr.name,
-    schema_version: expr.schema_version,
-    args,
-  })
+  Ok(@identity.named(expr.ns, expr.name, expr.schema_version, args))
 }
 
 ///|
@@ -206,7 +171,7 @@ fn resolve_case(
           Err(err) => return Err(err)
         }
       }
-      Ok(ResolvedPayload::Tuple(resolved))
+      Ok(ResolvedPayload::Tuple(ReadOnlyArray::from_array(resolved[:])))
     }
     PayloadExpr::Named(fields) => {
       let resolved : Array[ResolvedField] = []
@@ -222,7 +187,7 @@ fn resolve_case(
           Err(err) => return Err(err)
         }
       }
-      Ok(ResolvedPayload::Named(resolved))
+      Ok(ResolvedPayload::Named(ReadOnlyArray::from_array(resolved[:])))
     }
   }
   match payload {
@@ -239,7 +204,7 @@ fn resolve_case(
 
 ///|
 fn declaration_map(
-  declarations : Array[DeclarationExpr],
+  declarations : ReadOnlyArray[DeclarationExpr],
 ) -> Map[String, DeclarationExpr] {
   let result : Map[String, DeclarationExpr] = Map([])
   for declaration in declarations {
@@ -253,10 +218,12 @@ fn add_instance(
   value : TypeRef,
   path : String,
   declarations : Map[String, DeclarationExpr],
-  instances : Map[TypeRef, Instance],
-  queue : Array[TypeRef],
+  slots : Map[TypeRef, Int32],
+  queue : Array[Instance],
+  trace : Array[Visit[TypeRef]],
+  owner : Int32,
 ) -> Result[Unit, SchemaError] {
-  if ref_depth(value) > 64 {
+  if !@identity.is_within_depth_limit(value) {
     return Err(error("LimitExceeded", path, "type depth exceeds 64"))
   }
   if value.form == "builtin" {
@@ -266,8 +233,10 @@ fn add_instance(
           arg,
           "\{path}.args[\{index}]",
           declarations,
-          instances,
+          slots,
           queue,
+          trace,
+          owner,
         ) {
         Ok(_) => ()
         Err(err) => return Err(err)
@@ -292,18 +261,23 @@ fn add_instance(
         arg,
         "\{path}.args[\{index}]",
         declarations,
-        instances,
+        slots,
         queue,
+        trace,
+        owner,
       ) {
       Ok(_) => ()
       Err(err) => return Err(err)
     }
   }
-  if instances.contains(value) {
-    return Ok(())
-  }
-  if @proof.admit_instance(instances.length(), 10000) < 0 {
-    return Err(error("LimitExceeded", path, "instance budget exceeded"))
+  let slot = match instance_action(queue.length(), slots.get(value)) {
+    Reuse(previous) => {
+      trace.push(Reference(owner, previous, value))
+      return Ok(())
+    }
+    Append(slot) => slot
+    Exhausted =>
+      return Err(error("LimitExceeded", path, "instance budget exceeded"))
   }
   let environment : Map[String, TypeRef] = Map([])
   for index, parameter in declaration.parameters {
@@ -335,22 +309,31 @@ fn add_instance(
       Err(err) => return Err(err)
     }
   }
-  instances.set(value, { type_ref: value, declaration, fields, cases, })
-  queue.push(value)
+  slots.set(value, slot)
+  queue.push({
+    type_ref: value,
+    declaration,
+    fields: ReadOnlyArray::from_array(fields[:]),
+    cases: ReadOnlyArray::from_array(cases[:]),
+  })
+  trace.push(Reference(owner, slot, value))
   Ok(())
 }
 
 ///|
 /// Instantiates the finite closure of requested roots. Existing instances break
-/// recursive cycles; nesting beyond 64 and more than 10,000 instances are rejected
-/// as LimitExceeded with safe source/local path. Unbounded generic expansion is
-/// rejected rather than recursively generating forever. Inputs are read without mutation.
+/// cycles. Each closed identity is checked for at most 64 argument edges before
+/// resolving its references or arity, including after parameter substitution.
+/// Excess depth or more than 10,000 distinct named instances returns LimitExceeded
+/// with the originating source and local path. Failure discards partial results
+/// without changing inputs, so the schema can be retried.
 pub fn resolve_schema(
   schema : SchemaSet,
 ) -> Result[ResolvedSchema, SchemaError] {
   let declarations = declaration_map(schema.declarations)
-  let instances : Map[TypeRef, Instance] = Map([])
-  let queue : Array[TypeRef] = []
+  let slots : Map[TypeRef, Int32] = Map([])
+  let queue : Array[Instance] = []
+  let trace : Array[Visit[TypeRef]] = []
   let roots : Array[TypeRef] = []
   for index, root in schema.roots {
     match
@@ -371,34 +354,32 @@ pub fn resolve_schema(
         root,
         schema.root_paths[index],
         declarations,
-        instances,
+        slots,
         queue,
+        trace,
+        -1,
       ) {
       Ok(_) => ()
       Err(err) => return Err(err.with_source(schema.root_sources[index]))
     }
   }
+  trace.push(Drained(-1))
   let mut cursor = 0
-  while cursor < queue.length() {
-    let instance = instances.get(queue[cursor]).unwrap()
+  while cursor < queue.length() && cursor < 10000 {
+    let instance = queue[cursor]
     for index, field in instance.fields {
       match
         add_instance(
           field.type_ref,
           "\{instance.declaration.path}.fields[\{index}].type",
           declarations,
-          instances,
+          slots,
           queue,
+          trace,
+          cursor,
         ) {
         Ok(_) => ()
-        Err(err) =>
-          return Err(
-            err.with_source(
-              schema.sources
-              .get(declaration_key(instance.declaration))
-              .unwrap_or(""),
-            ),
-          )
+        Err(err) => return Err(err.with_source(instance.declaration.source))
       }
     }
     for case_index, case_item in instance.cases {
@@ -411,18 +392,14 @@ pub fn resolve_schema(
                 item,
                 "\{instance.declaration.path}.cases[\{case_index}].payload.items[\{index}]",
                 declarations,
-                instances,
+                slots,
                 queue,
+                trace,
+                cursor,
               ) {
               Ok(_) => ()
               Err(err) =>
-                return Err(
-                  err.with_source(
-                    schema.sources
-                    .get(declaration_key(instance.declaration))
-                    .unwrap_or(""),
-                  ),
-                )
+                return Err(err.with_source(instance.declaration.source))
             }
           }
         ResolvedPayload::Named(fields) =>
@@ -432,27 +409,33 @@ pub fn resolve_schema(
                 field.type_ref,
                 "\{instance.declaration.path}.cases[\{case_index}].payload.fields[\{index}].type",
                 declarations,
-                instances,
+                slots,
                 queue,
+                trace,
+                cursor,
               ) {
               Ok(_) => ()
               Err(err) =>
-                return Err(
-                  err.with_source(
-                    schema.sources
-                    .get(declaration_key(instance.declaration))
-                    .unwrap_or(""),
-                  ),
-                )
+                return Err(err.with_source(instance.declaration.source))
             }
           }
       }
     }
-    cursor = @proof.advance_instance_cursor(cursor, queue.length())
+    trace.push(Drained(cursor))
+    cursor = @measure.advance_instance_cursor(cursor, queue.length())
   }
-  let result : Array[Instance] = []
-  for value in queue {
-    result.push(instances.get(value).unwrap())
+  let keys = queue.map(fn(instance) { instance.type_ref })
+  if !closed_worklist(
+      ReadOnlyArray::from_array(keys[:]),
+      ReadOnlyArray::from_array(trace[:]),
+    ) {
+    return Err(error("InvalidSchema", "roots", "inconsistent instance closure"))
   }
-  Ok({ declarations: schema.declarations, roots, instances: result, })
+  let requested = ReadOnlyArray::from_array(roots[:])
+  Ok({
+    declarations: schema.declarations,
+    roots: requested,
+    ordered_roots: distinct_roots(requested),
+    instances: ReadOnlyArray::from_array(queue[:]),
+  })
 }

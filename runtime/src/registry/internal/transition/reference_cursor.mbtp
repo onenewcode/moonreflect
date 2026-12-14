@@ -1,0 +1,32 @@
+///|
+predicate[Item] cursor_in_bounds(groups : ReadOnlyArray[ReadOnlyArray[Item]], cursor : ReferenceCursor) {
+  0 <= cursor.group && cursor.group < groups.length() &&
+  0 <= cursor.offset && cursor.offset < groups[cursor.group].length()
+}
+
+///|
+predicate[Item] skipped_groups_empty(groups : ReadOnlyArray[ReadOnlyArray[Item]], first : Int32, stop : Int32) {
+  ∀ index : Int32, (first <= index && index < stop) → groups[index].length() == 0
+}
+
+///|
+predicate[Item] first_occupied_group(groups : ReadOnlyArray[ReadOnlyArray[Item]], first : Int32, result : Option[ReferenceCursor]) {
+  match result {
+    None => skipped_groups_empty(groups, first, groups.length())
+    Some(cursor) => cursor_in_bounds(groups, cursor) && cursor.offset == 0 &&
+      first <= cursor.group && skipped_groups_empty(groups, first, cursor.group)
+  }
+}
+
+///|
+predicate[Item] exact_successor(groups : ReadOnlyArray[ReadOnlyArray[Item]], previous : ReferenceCursor, result : Option[ReferenceCursor]) {
+  if previous.offset + 1 < groups[previous.group].length() {
+    match result {
+      None => false
+      Some(cursor) => cursor_in_bounds(groups, cursor) && cursor.group == previous.group &&
+        cursor.offset == previous.offset + 1
+    }
+  } else {
+    first_occupied_group(groups, previous.group + 1, result)
+  }
+}

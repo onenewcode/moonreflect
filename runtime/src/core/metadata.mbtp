@@ -1,0 +1,17 @@
+predicate field_index_matches(fields : ReadOnlyArray[FieldDesc], id : Int32, selection : Option[Int32]) {
+  match selection {
+    Some(index) =>
+      0 <= index && index < fields.length() && fields[index].id_value == id &&
+      (∀ prior : Int32, (0 <= prior && prior < index) → fields[prior].id_value != id)
+    None => ∀ index : Int32, (0 <= index && index < fields.length()) → fields[index].id_value != id
+  }
+}
+
+predicate case_index_matches(cases : ReadOnlyArray[CaseDesc], id : Int32, selection : Option[Int32]) {
+  match selection {
+    Some(index) =>
+      0 <= index && index < cases.length() && cases[index].id_value == id &&
+      (∀ prior : Int32, (0 <= prior && prior < index) → cases[prior].id_value != id)
+    None => ∀ index : Int32, (0 <= index && index < cases.length()) → cases[index].id_value != id
+  }
+}

@@ -1,0 +1,51 @@
+fn before_argument(profile : FixedArray[Int32], index : Int32) -> Int32 {
+  if index <= 0 { 999999 - profile.length() } else { profile[index - 1] }
+}
+
+predicate fits_argument(child : TypeRef, remaining : Int32) {
+  0 <= child.depth_cache && child.depth_cache < 64 &&
+  0 < child.canonical.length() && child.canonical.length() <= remaining &&
+  0 <= child.edge_count && child.edge_count <= remaining - child.canonical.length()
+}
+
+predicate charged_prefix(args : ReadOnlyArray[TypeRef], profile : FixedArray[Int32], count : Int32) {
+  ∀ index : Int32, (0 <= index && index < count) →
+    (fits_argument(args[index], before_argument(profile, index)) &&
+     profile[index] == before_argument(profile, index) - args[index].canonical.length() - args[index].edge_count &&
+     0 <= profile[index] && profile[index] <= 999999 - args.length())
+}
+
+predicate maximum_depth(args : ReadOnlyArray[TypeRef], count : Int32, depth : Int32) {
+  0 <= depth && depth <= 64 &&
+  (∀ index : Int32, (0 <= index && index < count) → args[index].depth_cache < depth) &&
+  (depth == 0 || (∃ index : Int32, 0 <= index && index < count && args[index].depth_cache == depth - 1))
+}
+
+predicate prepared(args : ReadOnlyArray[TypeRef], profile : FixedArray[Int32], result : Preparation) {
+  match result {
+    Prepared(depth) => charged_prefix(args, profile, args.length()) && maximum_depth(args, args.length(), depth)
+    AtLimit(index) => 0 <= index && index < args.length() &&
+      charged_prefix(args, profile, index) && !fits_argument(args[index], before_argument(profile, index))
+  }
+}
+
+predicate source_edge_ready(child : Int32, prior : Int32, translation : FixedArray[Int32], limit : Int32) {
+  0 <= child && child < prior && child < translation.length() &&
+  0 <= translation[child] && translation[child] < limit
+}
+
+predicate edges_ready(children : ReadOnlyArray[Int32], prior : Int32, translation : FixedArray[Int32], limit : Int32) {
+  ∀ index : Int32, (0 <= index && index < children.length()) → source_edge_ready(children[index], prior, translation, limit)
+}
+
+predicate remapping(children : ReadOnlyArray[Int32], prior : Int32, translation : FixedArray[Int32], limit : Int32, mapped : FixedArray[Int32], accepted : Bool) {
+  if accepted {
+    edges_ready(children, prior, translation, limit) &&
+    mapped.length() == children.length() &&
+    (∀ index : Int32, (0 <= index && index < children.length()) →
+      (mapped[index] == translation[children[index]] &&
+       0 <= mapped[index] && mapped[index] < limit))
+  } else {
+    !edges_ready(children, prior, translation, limit)
+  }
+}

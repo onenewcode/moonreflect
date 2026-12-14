@@ -6,4 +6,8 @@ source = "src"
 
 readme = "README.md"
 
-supported_targets = "-all+native"
+description = "Explicit schema generation CLI for MoonBit reflection metadata and typed adapters"
+
+repository = "https://github.com/onenewcode/moonreflect"
+
+supported_targets = "-all+native+wasm"

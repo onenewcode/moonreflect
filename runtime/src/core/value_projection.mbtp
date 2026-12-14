@@ -1,0 +1,74 @@
+fn field_id_at(fields : ReadOnlyArray[(Int32, Value)], index : Int32) -> Int32 {
+  match fields[index] { (id, _) => id }
+}
+
+predicate field_ids_match(fields : ReadOnlyArray[(Int32, Value)], expected : ReadOnlyArray[FieldDesc]) {
+  fields.length() == expected.length() &&
+  (∀ index : Int32, (0 <= index && index < fields.length()) → field_id_at(fields, index) == expected[index].id_value)
+}
+
+predicate projection_shape_matches(projection : Projection) {
+  match projection {
+    RecordFields(fields, expected) => field_ids_match(fields, expected)
+    NamedFields(_, fields, expected) => field_ids_match(fields, expected)
+    TupleItems(_, items, types) => items.length() == types.length()
+    Elements(_items, _type) => true
+  }
+}
+
+predicate summary_in_bounds(nodes : Int32, depth : Int32) {
+  1 <= nodes && nodes <= 100000 && 0 <= depth && depth <= 64
+}
+
+predicate child_fits(child : Value, nodes : Int32) {
+  1 <= child.node_count_value && child.node_count_value <= 100000 - nodes &&
+  0 <= child.depth_value && child.depth_value < 64
+}
+
+predicate child_checked(child : Value, expected : TypeRef, nodes : Int32, depth : Int32, result : @summary.ChildCheck) {
+  match result {
+    @summary.TypeMismatch => !identities_match(child.type_ref_value, expected)
+    @summary.LimitExceeded => identities_match(child.type_ref_value, expected) && !child_fits(child, nodes)
+    @summary.Accepted(next_nodes, next_depth) =>
+      identities_match(child.type_ref_value, expected) && child_fits(child, nodes) &&
+      summary_in_bounds(next_nodes, next_depth) && next_nodes == nodes + child.node_count_value &&
+      ((depth <= child.depth_value && next_depth == child.depth_value + 1) ||
+       (child.depth_value < depth && next_depth == depth))
+  }
+}
+
+fn nodes_before(profile : FixedArray[Int32], index : Int32) -> Int32 {
+  if index <= 0 { 1 } else { profile[index - 1] }
+}
+
+predicate child_matches_at(projection : Projection, index : Int32) {
+  identities_match(projected_child(projection, index).type_ref_value, expected_child(projection, index))
+}
+
+predicate projected_prefix(projection : Projection, profile : FixedArray[Int32], count : Int32) {
+  ∀ index : Int32, (0 <= index && index < count) →
+    (child_matches_at(projection, index) && child_fits(projected_child(projection, index), nodes_before(profile, index)) &&
+     profile[index] == nodes_before(profile, index) + projected_child(projection, index).node_count_value &&
+     1 <= profile[index] && profile[index] <= 100000)
+}
+
+predicate projection_depth(projection : Projection, count : Int32, depth : Int32) {
+  0 <= depth && depth <= 64 &&
+  (∀ index : Int32, (0 <= index && index < count) → projected_child(projection, index).depth_value < depth) &&
+  (depth == 0 || (∃ index : Int32, 0 <= index && index < count && projected_child(projection, index).depth_value == depth - 1))
+}
+
+predicate projection_checked(type_ref : TypeRef, projection : Projection, profile : FixedArray[Int32], result : ProjectionCheck) {
+  match result {
+    InvalidShape => !projection_shape_matches(projection)
+    WrongIdentity(index) => projection_shape_matches(projection) && 0 <= index && index < projection_size(projection) &&
+      projected_prefix(projection, profile, index) && !child_matches_at(projection, index)
+    Excess(index) => projection_shape_matches(projection) && 0 <= index && index < projection_size(projection) &&
+      projected_prefix(projection, profile, index) && child_matches_at(projection, index) &&
+      !child_fits(projected_child(projection, index), nodes_before(profile, index))
+    Complete(value) => projection_shape_matches(projection) && projected_prefix(projection, profile, projection_size(projection)) &&
+      projection_depth(projection, projection_size(projection), value.depth_value) &&
+      stored_value(value, type_ref, projected_payload(projection), nodes_before(profile, projection_size(projection)), value.depth_value) &&
+      summary_in_bounds(value.node_count_value, value.depth_value)
+  }
+}

@@ -1,4 +1,60 @@
 ///|
+test "execution metadata requires both pinned core source digests" {
+  let versions : Array[(String, @json.Json)] = []
+  for
+    (name, output) in [
+      ("moon", "moon 0.1.20261207 (454d7df 2026-12-07)"),
+      ("moonc", "v1.0.0-rc2+ca74ebe6d (2026-12-04)"),
+      ("moonrun", "moonrun 0.1.20261207 (454d7df 2026-12-07)"),
+      ("node", "recorded node version"),
+      ("cc", "recorded native compiler version"),
+    ] {
+    versions.push(
+      (
+        name,
+        @host.json_object([
+          ("command", @host.strings_json([name])),
+          ("exit_code", @host.json_int(0)),
+          ("output", @host.json_string(output)),
+        ]),
+      ),
+    )
+  }
+  let digests = [
+    (
+      "moon.mod", "530b087d50b070322637a804c940217f22b3436a9c43ec370ddf349e576e59fd",
+    ),
+    (
+      "builtin/pkg.generated.mbti", "2d449783f25d0e726345844f6424dbed950a01254dfede236f4492275afbf5dc",
+    ),
+  ]
+  let stdlib : Map[String, @json.Json] = Map([])
+  for (name, expected) in digests {
+    stdlib.set(name, @host.json_string(expected))
+  }
+  let metadata = @host.json_object([
+    ("toolchain", @host.json_object(versions)),
+    ("stdlib", @json.Json::object(stdlib)),
+    ("platform", @host.json_string("Linux")),
+    ("started_unix_ms", @host.json_string("1797060000000")),
+  ])
+  let original = metadata.stringify()
+  assert_true(@evidence.execution_metadata_valid(metadata))
+  assert_eq(metadata.stringify(), original)
+  let incorrect = "0000000000000000000000000000000000000000000000000000000000000000"
+  assert_true(@host.hex_digest(incorrect, 64))
+  for (name, expected) in digests {
+    stdlib.set(name, @host.json_string(incorrect))
+    let invalid = metadata.stringify()
+    assert_false(@evidence.execution_metadata_valid(metadata))
+    assert_eq(metadata.stringify(), invalid)
+    stdlib.set(name, @host.json_string(expected))
+    assert_true(@evidence.execution_metadata_valid(metadata))
+    assert_eq(metadata.stringify(), original)
+  }
+}
+
+///|
 async test "candidate report public workflow records logs and fails closed" {
   let mut path = @path.Path(@env.current_dir().unwrap_or(".")).resolve()
   while !@fs.exists(path.to_string() + "/spec/contract.md") {

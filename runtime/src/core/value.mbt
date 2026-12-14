@@ -10,22 +10,20 @@ priv enum ScalarPayload {
 }
 
 ///|
-
-///|
 /// The enum payload shape is kept private so callers can only create it through
 /// the descriptor-checked constructors below.
 priv enum EnumValuePayload {
   EnumUnit
-  EnumTuple(Array[Value])
-  EnumNamed(Array[(Int32, Value)])
+  EnumTuple(ReadOnlyArray[Value])
+  EnumNamed(ReadOnlyArray[(Int32, Value)])
 }
 
 ///|
 priv enum ValuePayload {
   Scalar(ScalarPayload)
-  Structure(Array[(Int32, Value)])
+  Structure(ReadOnlyArray[(Int32, Value)])
   Enumeration(Int32, EnumValuePayload)
-  ArrayItems(Array[Value])
+  ArrayItems(ReadOnlyArray[Value])
   OptionNone
   OptionSome(Value)
   ResultOk(Value)
@@ -49,46 +47,74 @@ struct Value {
 }
 
 ///|
-fn scalar_value(tag : BuiltinTag, payload : ScalarPayload) -> Value {
-  let type_ref = TypeRef::builtin(tag, []).unwrap()
+fn store_value(
+  type_ref : TypeRef,
+  payload : ValuePayload,
+  nodes : Int32,
+  depth : Int32,
+) -> Value where {
+  proof_ensure: result => stored_value(result, type_ref, payload, nodes, depth),
+} {
   {
     type_ref_value: type_ref,
-    payload: Scalar(payload),
-    node_count_value: 1,
-    depth_value: 0,
+    payload,
+    node_count_value: nodes,
+    depth_value: depth,
   }
+}
+
+///|
+fn scalar_tag(
+  payload : ScalarPayload,
+) -> BuiltinTag where {
+  proof_ensure: result => scalar_identity(payload, result),
+} {
+  match payload {
+    ScalarUnit => Unit
+    ScalarBool(_) => Bool
+    ScalarInt(_) => Int
+    ScalarInt64(_) => Int64
+    ScalarDouble(_) => Double
+    ScalarString(_) => String
+  }
+}
+
+///|
+fn scalar_value(payload : ScalarPayload) -> Value {
+  let type_ref = TypeRef::builtin(scalar_tag(payload), []).unwrap()
+  store_value(type_ref, Scalar(payload), 1, 0)
 }
 
 ///|
 /// Create the builtin Unit value: one node, depth 0. Unit is not a missing field.
 pub fn Value::unit() -> Value {
-  scalar_value(Unit, ScalarUnit)
+  scalar_value(ScalarUnit)
 }
 
 ///|
 /// Store the given Bool under builtin Bool identity, with one node and depth 0.
 pub fn Value::bool(value : Bool) -> Value {
-  scalar_value(Bool, ScalarBool(value))
+  scalar_value(ScalarBool(value))
 }
 
 ///|
 /// Store the full Int32 value under builtin Int identity without conversion.
 pub fn Value::int(value : Int32) -> Value {
-  scalar_value(Int, ScalarInt(value))
+  scalar_value(ScalarInt(value))
 }
 
 ///|
 /// Store Int64 exactly, including values beyond 2^53; no Double/JS Number
 /// conversion occurs. The result is one builtin Int64 node at depth 0.
 pub fn Value::int64(value : Int64) -> Value {
-  scalar_value(Int64, ScalarInt64(value))
+  scalar_value(ScalarInt64(value))
 }
 
 ///|
 /// Store MoonBit Double semantics, including NaN, infinities and negative zero.
 /// This is not JSON serialization; it is one builtin Double node at depth 0.
 pub fn Value::double(value : Double) -> Value {
-  scalar_value(Double, ScalarDouble(value))
+  scalar_value(ScalarDouble(value))
 }
 
 ///|
@@ -114,31 +140,35 @@ pub fn Value::string(value : String) -> Result[Value, ReflectError] {
     }
     remaining = remaining - width
   }
-  let type_ref = TypeRef::builtin(String, []).unwrap()
-  Ok({
-    type_ref_value: type_ref,
-    payload: Scalar(ScalarString(value)),
-    node_count_value: 1,
-    depth_value: 0,
-  })
+  Ok(scalar_value(ScalarString(value)))
 }
 
 ///|
 /// Return this node's immutable full identity; this cannot prove a source cast.
-pub fn Value::type_ref(self : Value) -> TypeRef {
+pub fn Value::type_ref(
+  self : Value,
+) -> TypeRef where {
+  proof_ensure: result => unchanged(result, self.type_ref_value),
+} {
   self.type_ref_value
 }
 
 ///|
 /// Return the node's scalar, struct, enum, Array, Option or Result shape.
-pub fn Value::kind(self : Value) -> TypeKind {
+pub fn Value::kind(
+  self : Value,
+) -> TypeKind where {
+  proof_ensure: result => observed_kind(self.payload, result),
+} {
   match self.payload {
     Scalar(_) => Scalar
     Structure(_) => Struct
     Enumeration(_, _) => Enum
     ArrayItems(_) => Array
-    OptionNone | OptionSome(_) => Option
-    ResultOk(_) | ResultErr(_) => Result
+    OptionNone => Option
+    OptionSome(_) => Option
+    ResultOk(_) => Result
+    ResultErr(_) => Result
   }
 }
 

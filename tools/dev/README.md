@@ -14,9 +14,9 @@ moon -C tools/dev run src/cmd/main --target native -- external-module
 moon -C tools/dev run src/cmd/main --target native -- bench
 ```
 
-`identity / metadata / registry / value / value-composite / snapshot` 保留累积场景语义，执行 runtime 与独立 tests 的三后端 check、debug/release test、release build，再运行统一 manifest 的负例和匹配正对照。snapshot 包含 23 模板、28 拒绝点；private-access-fields 六点逐一隔离。矩阵显式包含 `runtime/src/access/internal/budget` 与 `runtime/src/core/internal/summary`；隔离消费者复制完整 access 子树。
+`identity / metadata / registry / value / value-composite / snapshot` 保留累积场景语义，执行 runtime 与独立 tests 的三后端 check、debug/release test、release build，再运行统一 manifest 的负例和匹配正对照。snapshot 包含 23 模板、28 拒绝点；private-access-fields 六点逐一隔离。矩阵从实际 `src/**/moon.pkg` 枚举所有包，包含 `runtime/src/access/internal/budget`、`runtime/src/core/internal/summary` 与 `runtime/src/registry/internal/transition`；隔离消费者复制完整 core、registry 与 access 子树。
 
-生成相关 suite 每次用 `moon -C tools/gen build src/cmd/main --target native --release --deny-warn --output-json` 构建，并只接受 `moonreflect/gen/cmd/main` 的唯一 native 绝对产物路径，不通过 PATH 或旧内嵌实现选择生成器。报告记录 artifact SHA256；生成器全部五包参与 unit tests。四类真实 schema 的消费者分别执行三后端完整矩阵；所有权、确定性与 `--check` 的不修复行为仍保留。`gen` 是至至少 0.2.0 通知期保留的薄转发，继承调用 cwd、stdout/stderr 与退出码。
+生成相关 suite 每次用 `moon -C tools/gen build src/cmd/main --target native --release --deny-warn --output-json` 构建，并只接受 `moonreflect/gen/cmd/main` 的唯一 native 绝对产物路径，不通过 PATH 或旧内嵌实现选择生成器。报告记录 artifact SHA256。生成器按实际清单的全部九包参与 unit tests，包含 schema measure、codegen render 与 identity proof 内包。四类真实 schema 的消费者分别执行三后端完整矩阵，保留所有权、确定性与 `--check` 的不修复行为。`gen` 是至少到 0.2.0 通知期保留的薄转发，继承调用 cwd、stdout/stderr 与退出码。
 
 suite 接受 `--root PATH` 和 `--evidence-dir PATH`。默认从当前目录向上寻找仓库；路径和进程参数使用数组，不拼 shell。证据默认写 `_build/evidence/<suite>/report.json` 和逐命令日志；所有版本、实际执行数、原始退出码、诊断、日志摘要、HEAD 与源文件摘要均记录。未提交字节标 `draft-worktree`，不能用于 release 或精确 clone 签收。源摘要覆盖 runtime、全部 tests 源/fixture、两个工具和工作区/契约配置。
 
@@ -24,6 +24,14 @@ suite 接受 `--root PATH` 和 `--evidence-dir PATH`。默认从当前目录向�
 
 Windows/Linux 主机执行未由 macOS 的三后端测试替代。实际运行结果及仍未执行的 gate 见 [V2-QA 交接](../../docs/delivery/v2-qa-integration.md)。旧目录已按登记清单删除；迁移继承者、摘要与结果见最终集成记录。
 
-复跑器 `python3 tools/dev/evidence/validate.py matrix|suites|forward|reproduce` 记录每条 argv、cwd、退出码、stdout/stderr 日志与 SHA256。`matrix` 检查两个 native 工具全部包和独立 tests 三后端；`suites` 执行完整十套；`forward` 用实际两个 release artifact 验证 11 对流/退出码/cwd；`reproduce` 要求同一已提交候选的 release 与精确 clone。完整生成器 proof 和产品归档另按其门执行，不由这些复跑模式替代。
+复跑器 `python3 tools/dev/evidence/validate.py matrix|suites|forward|reproduce|prove` 记录每条 argv、cwd、退出码、stdout/stderr 日志与 SHA256。`matrix` 按实际包清单检查两个 native 工具、runtime 与独立 tests 的三后端；`suites` 执行完整十套；`forward` 用实际两个 release artifact 验证 11 对流/退出码/cwd；`reproduce` 要求同一已提交候选的 release 与精确 clone。可用 `--evidence-dir PATH` 为本轮顶层命令记录选择独立目录；既有同模式台账追加，日志不覆盖。suite 子报告仍按 dev CLI 的证据路径约定保存。
+
+`generator` 的完整清单新增八行。真实 CLI 先生成无重复的基准输出，再对根置换、重复根执行只读 `--check`。两个结构身份不同的根可映射到相同适配器名称。该样例在 schema 校验和 IR 导出时通过，在生成和检查时均须报告 `DescriptorConflict` 并退出 2。最后用基准输入确认原输出未变。
+
+在干净检出根目录独立执行 `python3 tools/gen/evidence/finish.py documentation` 即可复验生成文档。命令先按实际清单检查 gen 全包的 native 接口，再重建五份消费者并执行三后端矩阵，最后检查渲染文档和本地链接。无需先运行 `matrix` 或 `consumers`。完整命令与退出码写入 `MOONREFLECT_GEN_EVIDENCE` 指定目录的 `documentation-commands.json`。
+
+`prove` 逐一选择 runtime/gen 实际 `proof_enabled = true` 的包，各执行数学与机器整数 prelude，保存原始 JSON、日志和摘要。gen 的六个证明包覆盖内建序号、解析预算、闭合身份深度、声明排序、重复根分组边界、引用标识符比较和渲染光标等局部性质。每个启用证明的包必须有成功、非零 valid 报告且其他分类均为零。后端选择失败、缺报告和零目标均使模式非零退出。gen 的纯内部包支持证明命令选择的 wasm，CLI 仍是 native-only。solver 由锁定环境提供，本模式不下载或升级工具。局部证明通过也不关闭七项完整框架证明。
+
+2026-12-12 的 Linux 新树复跑：全包 `matrix` 的 35 条命令退出码均为 0，debug/release 合计执行 1002 次测试；源码包发现包含新增 internal 包。`prove` 发现六包并实际尝试两种 prelude 共 12 次，全部退出 255：runtime 缺少 SMT solver，gen 被锁定 CLI 的 wasm 后端选择拒绝。顶层退出 1，结果为 NOT PROVED；没有证明目标被签收，V2-FV 仍为 0/7。proof 失败及空目标的退出门使用显式异常，Python `-O` 优化模式不能消除；无构建回归另覆盖命令失败、缺报告、零目标及零 valid。原始日志与逐命令退出码见 `_build/evidence/v2-sync/A/`。这些运行不代表视觉验收、许可或发布通过。
 
 `python3 tools/dev/evidence/legacy_callers.py --check` 检查旧 public 接缝清单中已保存的 384 次调用候选：298 次确认绑定至旧 dev API（296 个源行），86 次保留为排除的词法命中（82 个源行）；同一行多个出现次数分别保留，候选集合由固定 SHA256 检查。旧顶层 `run` 仅确认 `main.mbt:3` 一个调用；`Report::run`、`@process.run`、其他类型的 `to_string` 和独立旧 generator lib 的调用均单列其绑定依据。这是对既有候选的审计，未覆盖字符串插值中的调用、高阶引用、类型／常量使用或仓库外消费者；不能据此推断没有外部兼容承诺。续任验证的来源、命令与限制见 [QA 续任证据](evidence/v2-qa-continuation.md)。

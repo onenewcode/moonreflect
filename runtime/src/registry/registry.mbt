@@ -4,7 +4,8 @@
 /// instances, six builtin scalars and reachable builtin containers are included.
 /// Schema identity is not evidence for casting source objects.
 struct Registry {
-  index : Map[@core.TypeRef, @core.TypeDesc]
+  index : Map[@core.TypeRef, Int32]
+  nodes : ReadOnlyArray[@core.TypeDesc]
   ordered : Array[@core.TypeDesc]
 }
 
@@ -17,7 +18,7 @@ pub fn Registry::lookup(
   type_ref : @core.TypeRef,
 ) -> Result[@core.TypeDesc, @core.ReflectError] {
   match self.index.get(type_ref) {
-    Some(desc) => Ok(desc)
+    Some(slot) => Ok(self.nodes[slot])
     None => Err(error(@core.UnknownType))
   }
 }

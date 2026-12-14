@@ -532,7 +532,7 @@ test "structural sorting uses builtin order and numeric schema versions" {
   let all = resolve_text(
     "{\"format_version\":1,\"namespace\":\"example.model\",\"declarations\":[],\"roots\":[{\"builtin\":\"Result\",\"args\":[{\"builtin\":\"Int\"},{\"builtin\":\"Int\"}]},{\"builtin\":\"Option\",\"args\":[{\"builtin\":\"Int\"}]},{\"builtin\":\"Array\",\"args\":[{\"builtin\":\"Int\"}]},{\"builtin\":\"String\"},{\"builtin\":\"Double\"},{\"builtin\":\"Int64\"},{\"builtin\":\"Int\"},{\"builtin\":\"Bool\"},{\"builtin\":\"Unit\"}]}",
   )
-  let refs = all.roots.copy()
+  let refs = all.roots[:].to_owned()
   refs.sort_by(@schema.compare_type_refs)
   assert_eq(refs.map(fn(r) { r.tag }), [
     "Unit", "Bool", "Int", "Int64", "Double", "String", "Array", "Option", "Result",

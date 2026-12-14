@@ -55,7 +55,17 @@ pub(all) enum PathSegment {
 #derive(Eq, Debug)
 struct ReflectError {
   code_value : ErrorCode
-  path_value : Array[PathSegment]
+  path_value : ReadOnlyArray[PathSegment]
+}
+
+///|
+fn[T] freeze_collection(values : ArrayView[T]) -> ReadOnlyArray[T] {
+  ReadOnlyArray::makei(values.length(), index => values[index])
+}
+
+///|
+fn[T] copy_collection(values : ReadOnlyArray[T]) -> Array[T] {
+  Array::makei(values.length(), index => values[index])
 }
 
 ///|
@@ -66,7 +76,7 @@ pub fn ReflectError::new(
   code : ErrorCode,
   path : Array[PathSegment],
 ) -> ReflectError {
-  { code_value: code, path_value: path.copy(), }
+  { code_value: code, path_value: freeze_collection(path), }
 }
 
 ///|
@@ -78,5 +88,5 @@ pub fn ReflectError::code(self : ReflectError) -> ErrorCode {
 ///|
 /// Return a fresh ordered path array. Mutating it cannot change this error.
 pub fn ReflectError::path(self : ReflectError) -> Array[PathSegment] {
-  self.path_value.copy()
+  copy_collection(self.path_value)
 }

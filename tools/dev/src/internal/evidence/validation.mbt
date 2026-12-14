@@ -1,5 +1,9 @@
 ///|
-/// Validate the toolchain and host metadata recorded in every native report.
+/// Validates toolchain and host metadata recorded in a native report. Requires
+/// successful version commands, the exact pinned moon/moonc/moonrun versions,
+/// and the pinned core `moon.mod` and builtin interface SHA256 values. Node and
+/// the native compiler must have nonempty successful version observations.
+/// Missing or mismatched metadata returns false without changing the input.
 pub fn execution_metadata_valid(data : @json.Json) -> Bool {
   let versions = @host.get_value(data, "toolchain")
   for name in ["moon", "moonc", "moonrun", "node", "cc"] {
@@ -19,8 +23,10 @@ pub fn execution_metadata_valid(data : @json.Json) -> Bool {
   "v1.0.0-rc2+ca74ebe6d (2026-12-04)" &&
   @host.get_string(@host.get_value(versions, "moonrun"), "output") ==
   "moonrun 0.1.20261207 (454d7df 2026-12-07)" &&
-  @host.hex_digest(@host.get_string(stdlib, "moon.mod"), 64) &&
-  @host.hex_digest(@host.get_string(stdlib, "builtin/pkg.generated.mbti"), 64) &&
+  @host.get_string(stdlib, "moon.mod") ==
+  "530b087d50b070322637a804c940217f22b3436a9c43ec370ddf349e576e59fd" &&
+  @host.get_string(stdlib, "builtin/pkg.generated.mbti") ==
+  "2d449783f25d0e726345844f6424dbed950a01254dfede236f4492275afbf5dc" &&
   @host.get_string(data, "platform") != "" &&
   @host.decimal_text(@host.get_string(data, "started_unix_ms"))
 }

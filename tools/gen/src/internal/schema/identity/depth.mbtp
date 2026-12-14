@@ -1,0 +1,23 @@
+///|
+predicate remaining_edges(fuel : DepthFuel, count : Int32) {
+  match fuel {
+    Stop => count == 0
+    Next(rest) => 0 < count && remaining_edges(rest, count - 1)
+  }
+}
+
+///|
+predicate exact_limit(fuel : DepthFuel, count : Int32) {
+  match fuel {
+    Stop => count == 0
+    Next(rest) => 0 < count && remaining_edges(rest, count - 1)
+  }
+}
+
+///|
+predicate within_depth(value : TypeRef, fuel : DepthFuel) {
+  match fuel {
+    Stop => value.args.length() == 0
+    Next(rest) => ∀ index : Int32, index < 0 || index >= value.args.length() || within_depth(value.args[index], rest)
+  }
+}

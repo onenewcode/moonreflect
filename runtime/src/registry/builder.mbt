@@ -1,4 +1,13 @@
 ///|
+#derive(Eq)
+priv struct Registration {
+  roots : @hashmap.HashMap[@core.TypeRef, @core.TypeDesc]
+  declarations : @hashmap.HashMap[@core.TypeKey, @core.TypeDesc]
+  nodes : Int32
+  edges : Int32
+}
+
+///|
 /// Opaque mutable, single-use registration transaction. Aliases share Open/Frozen
 /// state. Batches commit atomically; failure while Open preserves that state and
 /// its accepted metadata. Failure after freezing leaves the builder Frozen.
@@ -8,9 +17,7 @@
 struct RegistryBuilder {
   limits : GraphLimits
   mut frozen : Bool
-  roots : Map[@core.TypeRef, @core.TypeDesc]
-  declarations : Map[@core.TypeKey, @core.TypeDesc]
-  mut edges : Int32
+  mut registration : Registration
 }
 
 ///|
@@ -42,7 +49,16 @@ pub fn RegistryBuilder::new() -> RegistryBuilder {
 /// Budgets are inclusive; add checks Named roots/direct edges and freeze checks
 /// the full graph including builtin descriptors and their argument edges.
 pub fn RegistryBuilder::with_limits(limits : GraphLimits) -> RegistryBuilder {
-  { limits, frozen: false, roots: Map([]), declarations: Map([]), edges: 0, }
+  {
+    limits,
+    frozen: false,
+    registration: {
+      roots: @hashmap.HashMap::empty(),
+      declarations: @hashmap.HashMap::empty(),
+      nodes: 0,
+      edges: 0,
+    },
+  }
 }
 
 ///|
@@ -135,70 +151,73 @@ pub fn RegistryBuilder::add_batch(
   if descriptors.length() > 10000 {
     return Err(error(@core.LimitExceeded))
   }
-  let staged : Map[@core.TypeRef, @core.TypeDesc] = Map([])
-  let declarations : Map[@core.TypeKey, @core.TypeDesc] = Map([])
-  let mut edge_count = self.edges
+  let staged = self.registration.stage(self.limits, descriptors)
+  let prior = @transition.Open(self.registration)
+  match (staged, prior.publish(staged.to_option())) {
+    (Err(error), _) => Err(error)
+    (Ok(_), Open(registration)) => {
+      self.registration = registration
+      Ok(())
+    }
+    (Ok(_), Frozen) => Err(error(@core.RegistryFrozen))
+  }
+}
+
+///|
+fn Registration::stage(
+  self : Registration,
+  limits : GraphLimits,
+  descriptors : Array[@core.TypeDesc],
+) -> Result[Registration, @core.ReflectError] {
+  let mut roots = self.roots
+  let mut declarations = self.declarations
+  let mut nodes = self.nodes
+  let mut edges = self.edges
   for desc in descriptors {
     let type_ref = desc.type_ref()
     let key = match type_ref.type_key() {
       Some(key) => key
       None => return Err(error(@core.InvalidDescriptor))
     }
-    let previous = match staged.get(type_ref) {
-      Some(old) => Some(old)
-      None => self.roots.get(type_ref)
+    match @transition.classify_submission(roots.get(type_ref), desc) {
+      Conflicting => return Err(error(@core.DescriptorConflict))
+      Repeated => continue
+      NewRoot => ()
     }
-    match previous {
-      Some(old) => {
-        if old != desc {
-          return Err(error(@core.DescriptorConflict))
-        }
-        continue
-      }
-      None => ()
-    }
-    let previous = match declarations.get(key) {
-      Some(old) => Some(old)
-      None => self.declarations.get(key)
-    }
-    if previous is Some(old) {
+    if declarations.get(key) is Some(old) {
       match declaration_check(old, desc) {
         Err(e) => return Err(e)
         Ok(_) => ()
       }
     }
-    if self.roots.length() + staged.length() >= self.limits.nodes {
+    let next_nodes = @transition.reserve_node(nodes, limits.nodes)
+    if next_nodes < 0 {
       return Err(error(@core.LimitExceeded))
     }
-    let refs = match references(desc, self.limits.edges - edge_count) {
-      Ok(refs) => refs
+    let count = match references(desc, limits.edges - edges, None) {
+      Ok(count) => count
       Err(e) => return Err(e)
     }
-    edge_count = edge_count + refs.length()
-    staged.set(type_ref, desc)
-    declarations.set(key, desc)
+    let next_edges = @transition.record_edges(edges, count, limits.edges)
+    if next_edges < 0 {
+      return Err(error(@core.LimitExceeded))
+    }
+    nodes = next_nodes
+    edges = next_edges
+    roots = roots.insert(type_ref, desc)
+    declarations = declarations.insert(key, desc)
   }
-  let next_edges = @transition.commit_add(
-    self.frozen,
-    self.roots.length(),
+  let committed = @transition.commit_add(
+    false,
+    self.nodes,
     self.edges,
-    staged.length(),
-    edge_count - self.edges,
-    self.limits.nodes,
-    self.limits.edges,
+    nodes - self.nodes,
+    edges - self.edges,
+    limits.nodes,
+    limits.edges,
   )
-  if next_edges == -2 {
-    return Err(error(@core.RegistryFrozen))
-  }
-  if next_edges == -1 {
+  if committed < 0 {
     return Err(error(@core.LimitExceeded))
   }
-  for type_ref, desc in staged {
-    self.roots.set(type_ref, desc)
-  }
-  for key, desc in declarations {
-    self.declarations.set(key, desc)
-  }
-  self.edges = next_edges
-  Ok(())
+  Ok({ roots, declarations, nodes, edges: committed, })
 }

@@ -1,0 +1,15 @@
+///|
+predicate graph_progress_valid(progress : GraphProgress) {
+  0 <= progress.processed &&
+  progress.processed <= progress.nodes &&
+  progress.nodes <= progress.node_limit &&
+  progress.node_limit <= 10000 &&
+  0 <= progress.edges &&
+  progress.edges <= progress.edge_limit &&
+  progress.edge_limit <= 100000
+}
+
+///|
+predicate same_graph_limits(previous : GraphProgress, next : GraphProgress) {
+  previous.node_limit == next.node_limit && previous.edge_limit == next.edge_limit
+}

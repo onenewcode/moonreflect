@@ -1,8 +1,7 @@
 ///|
 /// Pure registration commit gate used by the runtime builder immediately before
 /// it publishes a staged batch. `-2` means Frozen; `-1` means a node or edge
-/// budget failure. The inputs are counts maintained by the caller; this kernel
-/// does not retain or mutate registry state.
+/// budget failure. The counts are maintained in the immutable staged state.
 pub fn commit_add(
   frozen : Bool,
   nodes : Int32,
@@ -130,10 +129,8 @@ pub fn resolve_named(
 }
 
 ///|
-/// Complete the Open-to-Frozen transition after the actual graph traversal has
-/// succeeded. A failed graph or an already frozen builder leaves the caller's
-/// state Open or Frozen respectively; the runtime performs no mutation until
-/// this result is accepted.
+/// Permit only the successful Open-to-Frozen transition after actual graph
+/// traversal. The caller assigns its flag only when this result is true.
 pub fn freeze_commit(
   frozen : Bool,
   graph_ok : Bool,

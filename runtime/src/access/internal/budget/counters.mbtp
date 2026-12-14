@@ -1,0 +1,5 @@
+predicate valid_counters(self : Counters) {
+  self.state.length() == 2 &&
+  0 <= self.state[0] && self.state[0] <= self.node_limit && self.node_limit <= 100000 &&
+  0 <= self.state[1] && self.state[1] <= self.depth_limit && self.depth_limit <= 64
+}

@@ -133,7 +133,7 @@ pub fn TypeKey::schema_version(self : TypeKey) -> Int32 {
 }
 
 ///|
-#derive(Eq, Hash)
+#derive(Hash)
 priv enum RefLabel {
   Builtin(BuiltinTag)
   Named(TypeKey)
@@ -141,10 +141,15 @@ priv enum RefLabel {
 
 ///|
 /// A canonical postorder DAG node. Child indices refer only to earlier nodes.
-#derive(Eq, Hash)
+#derive(Hash)
 priv struct CanonicalNode {
   label : RefLabel
-  children : Array[Int32]
+  children : ReadOnlyArray[Int32]
+}
+
+///|
+impl Eq for CanonicalNode with fn equal(self, other) {
+  canonical_node_equal(self, other)
 }
 
 ///|
@@ -156,9 +161,9 @@ priv struct CanonicalNode {
 /// expressions, so mutable aliases cannot change an accepted identity.
 struct TypeRef {
   repr : RefLabel
-  arguments : Array[TypeRef]
+  arguments : ReadOnlyArray[TypeRef]
   depth_cache : Int32
-  canonical : Array[CanonicalNode]
+  canonical : ReadOnlyArray[CanonicalNode]
   edge_count : Int32
 }
 
@@ -166,16 +171,7 @@ struct TypeRef {
 /// Compare the full label and ordered argument graph structurally. Shared
 /// subexpressions do not change equality or require exponential expansion.
 pub impl Eq for TypeRef with fn equal(self, other) {
-  let self_builtin = match self.repr {
-    Builtin(_) => true
-    Named(_) => false
-  }
-  let other_builtin = match other.repr {
-    Builtin(_) => true
-    Named(_) => false
-  }
-  @summary.label_family_equal(self_builtin, other_builtin) &&
-  self.canonical == other.canonical
+  identity_equal(self, other)
 }
 
 ///|
@@ -200,42 +196,48 @@ fn arity(tag : BuiltinTag) -> Int32 {
 /// new shared table. Hashes are only map accelerators; equality is structural.
 fn canonicalize(
   label : RefLabel,
-  args : Array[TypeRef],
-) -> Result[(Array[CanonicalNode], Int32), ReflectError] {
+  args : ReadOnlyArray[TypeRef],
+  roots : FixedArray[Int32],
+) -> Result[(ReadOnlyArray[CanonicalNode], Int32), ReflectError] {
   let nodes : Array[CanonicalNode] = []
   let indices : Map[CanonicalNode, Int32] = Map([])
-  let roots : Array[Int32] = []
   let mut edges = 0
-  for arg in args {
-    let translation : Array[Int32] = []
-    for node in arg.canonical {
+  for position, arg in args {
+    let translation = FixedArray::make(arg.canonical.length(), -1)
+    for prior, node in arg.canonical {
+      let mapped = match
+        translated_edges(node.children, prior, translation, nodes.length()) {
+        Some(mapped) => mapped
+        None => return Err(ReflectError::new(LimitExceeded, []))
+      }
       let translated = CanonicalNode::{
         label: node.label,
-        children: node.children.map(fn(i) { translation[i] }),
+        children: freeze_collection(mapped[:]),
       }
       let index = match indices.get(translated) {
         Some(index) => index
         None => {
-          if nodes.length() >= 10000 || node.children.length() > 100000 - edges {
-            return Err(ReflectError::new(LimitExceeded, []))
+          edges = match
+            edges_after_insert(nodes.length(), edges, node.children.length()) {
+            Some(total) => total
+            None => return Err(ReflectError::new(LimitExceeded, []))
           }
-          edges = edges + node.children.length()
           let index = nodes.length()
           indices.set(translated, index)
           nodes.push(translated)
           index
         }
       }
-      translation.push(index)
+      translation[prior] = index
     }
-    roots.push(translation[translation.length() - 1])
+    roots[position] = translation[translation.length() - 1]
   }
-  if nodes.length() >= 10000 || roots.length() > 100000 - edges {
-    return Err(ReflectError::new(LimitExceeded, []))
+  edges = match edges_after_insert(nodes.length(), edges, roots.length()) {
+    Some(total) => total
+    None => return Err(ReflectError::new(LimitExceeded, []))
   }
-  edges = edges + roots.length()
-  nodes.push({ label, children: roots, })
-  Ok((nodes, edges))
+  nodes.push({ label, children: freeze_collection(roots[:]), })
+  Ok((freeze_collection(nodes), edges))
 }
 
 ///|
@@ -246,27 +248,16 @@ fn make_ref(
   if args.length() > 10000 {
     return Err(ReflectError::new(LimitExceeded, []))
   }
-  let mut depth = 0
-  let mut remaining_work = 1000000 - 1 - args.length()
-  for arg in args {
-    if arg.depth_cache >= 64 {
-      return Err(ReflectError::new(LimitExceeded, []))
-    }
-    depth = depth.max(arg.depth_cache + 1)
-    if arg.canonical.length() > remaining_work {
-      return Err(ReflectError::new(LimitExceeded, []))
-    }
-    remaining_work = remaining_work - arg.canonical.length()
-    if arg.edge_count > remaining_work {
-      return Err(ReflectError::new(LimitExceeded, []))
-    }
-    remaining_work = remaining_work - arg.edge_count
+  let arguments = freeze_collection(args)
+  let roots = FixedArray::make(arguments.length(), 0)
+  let depth = match prepare_arguments(arguments, roots) {
+    AtLimit(_index) => return Err(ReflectError::new(LimitExceeded, []))
+    Prepared(depth) => depth
   }
-  let (canonical, edge_count) = match canonicalize(label, args) {
+  let (canonical, edge_count) = match canonicalize(label, arguments, roots) {
     Ok(result) => result
     Err(error) => return Err(error)
   }
-  let arguments = args.copy()
   Ok({ repr: label, arguments, depth_cache: depth, canonical, edge_count, })
 }
 
@@ -323,7 +314,7 @@ pub fn TypeRef::type_key(self : TypeRef) -> TypeKey? {
 /// Copy the ordered argument array. Elements are immutable TypeRefs, so changing
 /// this array or a nested `args()` result cannot change any identity.
 pub fn TypeRef::args(self : TypeRef) -> Array[TypeRef] {
-  self.arguments.copy()
+  copy_collection(self.arguments)
 }
 
 ///|

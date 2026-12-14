@@ -1,0 +1,15 @@
+predicate[Text] preserves(left : Text, right : Text) {
+  ∀ observe : (Text) -> Int32, observe(left) == observe(right)
+}
+
+predicate[Key : Compare] helper_prefix(keys : ReadOnlyArray[Key], order : ReadOnlyArray[Int32], positions : ReadOnlyArray[Int32], stop : Int32) {
+  ∀ index : Int32, 0 <= index && index < stop →
+    0 <= order[index] && order[index] < keys.length() &&
+    0 <= positions[index] && positions[index] < order.length() && order[positions[index]] == index &&
+    (index == 0 || keys[order[index - 1]] < keys[order[index]])
+}
+
+predicate[Key : Compare] ordered_helpers(keys : ReadOnlyArray[Key], order : ReadOnlyArray[Int32], positions : ReadOnlyArray[Int32]) {
+  keys.length() == order.length() && keys.length() == positions.length() &&
+    helper_prefix(keys, order, positions, order.length())
+}

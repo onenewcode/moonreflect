@@ -5,3 +5,14 @@ _build/
 __pycache__/
 *.py[cod]
 .venv/
+
+
+
+# Local agent/tool configuration
+.agent/
+.agents/
+.claude/
+.codex/
+.grok/
+.impeccable/
+/docs/plan/

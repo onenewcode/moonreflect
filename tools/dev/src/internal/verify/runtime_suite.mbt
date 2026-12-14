@@ -22,13 +22,11 @@ async fn toolchain_suite(report : @evidence.Report) -> Unit {
 async fn runtime_suite(report : @evidence.Report, suite : String) -> Unit {
   toolchain_suite(report)
   let runtime_module = runtime_root(report.root())
+  let packages = member_packages(report.root(), "runtime")
   ignore(
     report.run(
       "format",
-      [
-        "moon", "fmt", "--check", "src/core", "src/core/internal/summary", "src/registry",
-        "src/access", "src/access/internal/budget",
-      ],
+      ["moon", "fmt", "--check"] + packages,
       cwd=runtime_module,
     ),
   )
@@ -41,14 +39,7 @@ async fn runtime_suite(report : @evidence.Report, suite : String) -> Unit {
     }
   }
   ignore(
-    report.run(
-      "public-api",
-      [
-        "moon", "info", "src/core", "src/core/internal/summary", "src/registry",
-        "src/access", "src/access/internal/budget",
-      ],
-      cwd=runtime_module,
-    ),
+    report.run("public-api", ["moon", "info"] + packages, cwd=runtime_module),
   )
   let mut api_ok = !before.is_empty()
   for pkg_name, contents in before {
@@ -59,17 +50,18 @@ async fn runtime_suite(report : @evidence.Report, suite : String) -> Unit {
     "api-baseline", api_ok, "all existing public interfaces must match after moon info",
   )
   let tests_module = report.root() + "/tests"
+  let tests_packages = member_packages(report.root(), "tests")
   ignore(
     report.run(
       "format-tests",
-      ["moon", "fmt", "--check", "src/conformance", "src/benchmarks"],
+      ["moon", "fmt", "--check"] + tests_packages,
       cwd=tests_module,
     ),
   )
   ignore(
     report.run(
       "public-api-tests",
-      ["moon", "info", "src/conformance", "src/benchmarks"],
+      ["moon", "info"] + tests_packages,
       cwd=tests_module,
     ),
   )
@@ -83,16 +75,10 @@ async fn runtime_suite(report : @evidence.Report, suite : String) -> Unit {
       } else {
         "build"
       }
-      let args = [
-        "moon", verb, "runtime/src/core", "runtime/src/registry", "runtime/src/access",
-        "tests/src/conformance", "tests/src/benchmarks", "--target", backend, "--deny-warn",
-      ]
-      if @fs.exists(runtime_module + "/src/access/internal/budget/moon.pkg") {
-        args.push("runtime/src/access/internal/budget")
-      }
-      if @fs.exists(runtime_module + "/src/core/internal/summary/moon.pkg") {
-        args.push("runtime/src/core/internal/summary")
-      }
+      let args = ["moon", verb] +
+        packages.map(fn(pkg_path) { "runtime/" + pkg_path }) +
+        tests_packages.map(fn(pkg_path) { "tests/" + pkg_path }) +
+        ["--target", backend, "--deny-warn"]
       if mode.has_suffix("release") {
         args.push("--release")
       }

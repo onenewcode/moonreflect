@@ -1,0 +1,41 @@
+predicate[Key] indexed(vertices : ReadOnlyArray[Vertex[Key]], roots : Int32, stop : Int32) {
+  ∀ index : Int32, (0 <= index && index < stop) →
+    (vertices[index].slot == index &&
+     (if index >= 6 && index < roots { vertices[index].named } else { !vertices[index].named }))
+}
+
+predicate[Key : Eq] resolved(vertices : ReadOnlyArray[Vertex[Key]], edges : ReadOnlyArray[Occurrence[Key]], stop : Int32) {
+  ∀ index : Int32, (0 <= index && index < stop) →
+    (0 <= edges[index].owner && edges[index].owner < vertices.length() &&
+     0 <= edges[index].target && edges[index].target < vertices.length() &&
+     vertices[edges[index].target].identity == edges[index].reference)
+}
+
+predicate[Key] discovered(edges : ReadOnlyArray[Occurrence[Key]], roots : Int32, seen : Int32, stop : Int32) {
+  ∀ node : Int32, (roots <= node && node < seen) →
+    (∃ index : Int32, 0 <= index && index < stop && edges[index].target == node &&
+      0 <= edges[index].owner && edges[index].owner < node)
+}
+
+predicate contains_prefix(selected : ReadOnlyArray[Bool], stop : Int32) {
+  ∀ node : Int32, (0 <= node && node < stop) → selected[node]
+}
+
+predicate[Key] follows_edges(selected : ReadOnlyArray[Bool], edges : ReadOnlyArray[Occurrence[Key]]) {
+  ∀ index : Int32, (0 <= index && index < edges.length() && selected[edges[index].owner]) →
+    selected[edges[index].target]
+}
+
+predicate[Key] required_prefix(edges : ReadOnlyArray[Occurrence[Key]], roots : Int32, seen : Int32, count : Int32) {
+  ∀ selected : ReadOnlyArray[Bool],
+    (selected.length() == count && contains_prefix(selected, roots) && follows_edges(selected, edges)) →
+      contains_prefix(selected, seen)
+}
+
+predicate[Key : Eq] certified_graph(progress : GraphProgress, vertices : ReadOnlyArray[Vertex[Key]], roots : Int32, edges : ReadOnlyArray[Occurrence[Key]]) {
+  graph_progress_valid(progress) && progress.processed == progress.nodes &&
+  progress.nodes == vertices.length() && progress.edges == edges.length() &&
+  6 <= roots && roots <= vertices.length() && indexed(vertices, roots, vertices.length()) &&
+  resolved(vertices, edges, edges.length()) && discovered(edges, roots, vertices.length(), edges.length()) &&
+  required_prefix(edges, roots, vertices.length(), vertices.length())
+}

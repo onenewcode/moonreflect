@@ -1,0 +1,23 @@
+predicate count_matches_layout(layout : ChildLayout, count : Int32) {
+  match layout {
+    FieldSequence(fields) => fields.length() == count
+    TupleSequence(types) => types.length() == count
+    RepeatedElement(_) => true
+  }
+}
+
+predicate layout_position(layout : ChildLayout, index : Int32) {
+  0 <= index && (match layout {
+    FieldSequence(fields) => index < fields.length()
+    TupleSequence(types) => index < types.length()
+    RepeatedElement(_) => true
+  })
+}
+
+fn input_type(layout : ChildLayout, index : Int32) -> TypeRef {
+  match layout {
+    FieldSequence(fields) => fields[index].ref_value
+    TupleSequence(types) => types[index]
+    RepeatedElement(element) => element
+  }
+}

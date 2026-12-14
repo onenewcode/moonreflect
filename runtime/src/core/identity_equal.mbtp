@@ -1,0 +1,36 @@
+predicate[Atom : Eq] identity_atoms_match(left : Atom, right : Atom) {
+  left == right
+}
+
+predicate labels_match(left : RefLabel, right : RefLabel) {
+  match (left, right) {
+    (Builtin(first), Builtin(second)) => identity_atoms_match(first, second)
+    (Named(first), Named(second)) =>
+      identity_atoms_match(first.namespace_value, second.namespace_value) &&
+      identity_atoms_match(first.name_value, second.name_value) &&
+      first.version_value == second.version_value
+    _ => false
+  }
+}
+
+predicate ordered_edges_match(left : ReadOnlyArray[Int32], right : ReadOnlyArray[Int32]) {
+  left.length() == right.length() &&
+  (∀ index : Int32, (0 <= index && index < left.length()) → left[index] == right[index])
+}
+
+predicate canonical_nodes_match(left : CanonicalNode, right : CanonicalNode) {
+  labels_match(left.label, right.label) && ordered_edges_match(left.children, right.children)
+}
+
+predicate canonical_tables_match(left : ReadOnlyArray[CanonicalNode], right : ReadOnlyArray[CanonicalNode]) {
+  left.length() == right.length() &&
+  (∀ index : Int32, (0 <= index && index < left.length()) → canonical_nodes_match(left[index], right[index]))
+}
+
+predicate identities_match(left : TypeRef, right : TypeRef) {
+  match (left.repr, right.repr) {
+    (Builtin(_first), Builtin(_second)) => canonical_tables_match(left.canonical, right.canonical)
+    (Named(_first), Named(_second)) => canonical_tables_match(left.canonical, right.canonical)
+    _ => false
+  }
+}

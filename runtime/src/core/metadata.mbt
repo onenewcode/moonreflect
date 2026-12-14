@@ -86,8 +86,8 @@ fn validate_fields(fields : Array[FieldDesc]) -> Result[Unit, ReflectError] {
 #derive(Eq)
 priv enum PayloadRepr {
   UnitPayload
-  TuplePayload(Array[TypeRef])
-  NamedPayload(Array[FieldDesc])
+  TuplePayload(ReadOnlyArray[TypeRef])
+  NamedPayload(ReadOnlyArray[FieldDesc])
 }
 
 ///|
@@ -118,7 +118,7 @@ pub fn CasePayload::tuple(
   if items.is_empty() {
     return Err(ReflectError::new(InvalidDescriptor, []))
   }
-  Ok({ repr: TuplePayload(items.copy()), })
+  Ok({ repr: TuplePayload(freeze_collection(items)), })
 }
 
 ///|
@@ -135,7 +135,7 @@ pub fn CasePayload::named(
     Err(error) => return Err(error)
     Ok(_) => ()
   }
-  Ok({ repr: NamedPayload(fields.copy()), })
+  Ok({ repr: NamedPayload(freeze_collection(fields)), })
 }
 
 ///|
@@ -155,7 +155,7 @@ pub fn CasePayload::items(
   self : CasePayload,
 ) -> Result[Array[TypeRef], ReflectError] {
   match self.repr {
-    TuplePayload(items) => Ok(items.copy())
+    TuplePayload(items) => Ok(copy_collection(items))
     _ => Err(ReflectError::new(KindMismatch, []))
   }
 }
@@ -167,22 +167,42 @@ pub fn CasePayload::fields(
   self : CasePayload,
 ) -> Result[Array[FieldDesc], ReflectError] {
   match self.repr {
-    NamedPayload(fields) => Ok(fields.copy())
+    NamedPayload(fields) => Ok(copy_collection(fields))
     _ => Err(ReflectError::new(KindMismatch, []))
   }
 }
 
 ///|
+fn field_index(
+  fields : ReadOnlyArray[FieldDesc],
+  id : Int32,
+) -> Int32? where {
+  proof_ensure: result => field_index_matches(fields, id, result),
+} {
+  for index = 0; index < fields.length(); {
+    if fields[index].id_value == id {
+      break Some(index)
+    }
+    continue index + 1
+  } nobreak {
+    None
+  } where {
+    proof_invariant: 0 <= index && index <= fields.length(),
+    proof_invariant: ∀ prior : Int32,
+      0 <= prior && prior < index → fields[prior].id_value != id,
+    proof_yield: result => field_index_matches(fields, id, result),
+  }
+}
+
+///|
 fn find_field(
-  fields : Array[FieldDesc],
+  fields : ReadOnlyArray[FieldDesc],
   id : Int32,
 ) -> Result[FieldDesc, ReflectError] {
-  for field in fields {
-    if field.id_value == id {
-      return Ok(field)
-    }
+  match field_index(fields, id) {
+    Some(index) => Ok(fields[index])
+    None => Err(ReflectError::new(UnknownField, []))
   }
-  Err(ReflectError::new(UnknownField, []))
 }
 
 ///|
@@ -247,8 +267,8 @@ pub fn CaseDesc::payload(self : CaseDesc) -> CasePayload {
 ///|
 #derive(Eq)
 priv enum DescriptorRepr {
-  Structure(Array[FieldDesc])
-  Enumeration(Array[CaseDesc])
+  Structure(ReadOnlyArray[FieldDesc])
+  Enumeration(ReadOnlyArray[CaseDesc])
   CoreBuiltin(TypeKind)
 }
 
@@ -317,7 +337,7 @@ pub fn TypeDesc::structure(
   Ok({
     ref_value: type_ref,
     arity_value: declaration_arity,
-    repr: Structure(fields.copy()),
+    repr: Structure(freeze_collection(fields)),
   })
 }
 
@@ -352,7 +372,7 @@ pub fn TypeDesc::enumeration(
   Ok({
     ref_value: type_ref,
     arity_value: declaration_arity,
-    repr: Enumeration(cases.copy()),
+    repr: Enumeration(freeze_collection(cases)),
   })
 }
 
@@ -404,7 +424,7 @@ pub fn TypeDesc::fields(
   self : TypeDesc,
 ) -> Result[Array[FieldDesc], ReflectError] {
   match self.repr {
-    Structure(fields) => Ok(fields.copy())
+    Structure(fields) => Ok(copy_collection(fields))
     _ => Err(ReflectError::new(KindMismatch, []))
   }
 }
@@ -416,7 +436,7 @@ pub fn TypeDesc::cases(
   self : TypeDesc,
 ) -> Result[Array[CaseDesc], ReflectError] {
   match self.repr {
-    Enumeration(cases) => Ok(cases.copy())
+    Enumeration(cases) => Ok(copy_collection(cases))
     _ => Err(ReflectError::new(KindMismatch, []))
   }
 }
@@ -436,6 +456,28 @@ pub fn TypeDesc::lookup_field(
 }
 
 ///|
+fn case_index(
+  cases : ReadOnlyArray[CaseDesc],
+  id : Int32,
+) -> Int32? where {
+  proof_ensure: result => case_index_matches(cases, id, result),
+} {
+  for index = 0; index < cases.length(); {
+    if cases[index].id_value == id {
+      break Some(index)
+    }
+    continue index + 1
+  } nobreak {
+    None
+  } where {
+    proof_invariant: 0 <= index && index <= cases.length(),
+    proof_invariant: ∀ prior : Int32,
+      0 <= prior && prior < index → cases[prior].id_value != id,
+    proof_yield: result => case_index_matches(cases, id, result),
+  }
+}
+
+///|
 /// Return the immutable public enum case with `id`. Missing/hidden IDs,
 /// including nonpositive IDs, return `UnknownCase`; non-enums return
 /// `KindMismatch`. Metadata errors have path [], without hidden-member details.
@@ -444,14 +486,11 @@ pub fn TypeDesc::lookup_case(
   id : Int32,
 ) -> Result[CaseDesc, ReflectError] {
   match self.repr {
-    Enumeration(cases) => {
-      for case in cases {
-        if case.id_value == id {
-          return Ok(case)
-        }
+    Enumeration(cases) =>
+      match case_index(cases, id) {
+        Some(index) => Ok(cases[index])
+        None => Err(ReflectError::new(UnknownCase, []))
       }
-      Err(ReflectError::new(UnknownCase, []))
-    }
     _ => Err(ReflectError::new(KindMismatch, []))
   }
 }

@@ -2,7 +2,11 @@
 package "moonreflect/moonreflect/registry/internal/transition"
 
 // Values
+pub fn[Descriptor : Eq] classify_submission(Descriptor?, Descriptor) -> Submission
+
 pub fn commit_add(Bool, Int32, Int32, Int32, Int32, Int32, Int32) -> Int32
+
+pub fn[Item] first_reference(ReadOnlyArray[ReadOnlyArray[Item]]) -> ReferenceCursor?
 
 pub fn freeze_commit(Bool, Bool) -> Bool
 
@@ -15,6 +19,46 @@ pub fn resolve_named(Bool, Bool, Bool) -> Int32
 // Errors
 
 // Types and methods
+type GraphProgress
+pub fn GraphProgress::charge(Self, Int32) -> Self?
+pub fn GraphProgress::complete(Self) -> Self
+pub fn GraphProgress::new(Int32, Int32) -> Self
+pub fn GraphProgress::pending_index(Self) -> Int32?
+pub fn GraphProgress::remaining_edges(Self) -> Int32
+pub fn GraphProgress::reserve(Self) -> Self?
+pub fn[Key : Eq] GraphProgress::verify_closure(Self, ReadOnlyArray[Vertex[Key]], Int32, ReadOnlyArray[Occurrence[Key]]) -> Bool
+
+pub(all) struct Occurrence[Key] {
+  owner : Int32
+  target : Int32
+  reference : Key
+}
+
+pub struct ReferenceCursor {
+  group : Int32
+  offset : Int32
+}
+pub fn[Item] ReferenceCursor::next(Self, ReadOnlyArray[ReadOnlyArray[Item]]) -> Self?
+
+pub(all) enum Submission {
+  NewRoot
+  Repeated
+  Conflicting
+}
+
+#derive(Eq)
+pub(all) enum Transaction[State] {
+  Open(State)
+  Frozen
+}
+pub fn[State : Eq] Transaction::publish(Self[State], State?) -> Self[State]
+pub fn[State : Eq] Transaction::seal(Self[State], Bool) -> Self[State]
+
+pub(all) struct Vertex[Key] {
+  identity : Key
+  slot : Int32
+  named : Bool
+}
 
 // Type aliases
 

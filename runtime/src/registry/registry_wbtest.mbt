@@ -6,13 +6,14 @@ test "failed transactions leave all internal builder indexes unchanged" {
   let first = @core.TypeDesc::structure(type_ref, 0, []).unwrap()
   let conflict = @core.TypeDesc::enumeration(type_ref, 0, []).unwrap()
   assert_true(builder.add_batch([first, conflict]) is Err(_))
-  assert_eq(builder.roots.length(), 0)
-  assert_eq(builder.declarations.length(), 0)
-  assert_eq(builder.edges, 0)
+  assert_eq(builder.registration.roots.length(), 0)
+  assert_eq(builder.registration.declarations.length(), 0)
+  assert_eq(builder.registration.nodes, 0)
+  assert_eq(builder.registration.edges, 0)
   assert_false(builder.frozen)
   assert_true(builder.add_batch([first]) is Ok(_))
-  assert_eq(builder.roots.length(), 1)
-  assert_eq(builder.declarations.length(), 1)
+  assert_eq(builder.registration.roots.length(), 1)
+  assert_eq(builder.registration.declarations.length(), 1)
 }
 
 ///|
@@ -24,9 +25,10 @@ test "freeze failure leaves Open and does not commit synthesized builtins" {
   assert_true(builder.add_batch([desc]) is Ok(_))
   assert_true(builder.freeze() is Err(e) && e.code() == @core.LimitExceeded)
   assert_false(builder.frozen)
-  assert_eq(builder.roots.length(), 1)
-  assert_eq(builder.declarations.length(), 1)
-  assert_eq(builder.edges, 0)
+  assert_eq(builder.registration.roots.length(), 1)
+  assert_eq(builder.registration.declarations.length(), 1)
+  assert_eq(builder.registration.nodes, 1)
+  assert_eq(builder.registration.edges, 0)
   assert_true(builder.add_batch([desc]) is Ok(_))
 }
 
@@ -78,7 +80,7 @@ test "different declaration kinds reject without panicking" {
   assert_true(
     builder.add_batch([b]) is Err(e) && e.code() == @core.DescriptorConflict,
   )
-  assert_eq(builder.roots.length(), 1)
+  assert_eq(builder.registration.roots.length(), 1)
 }
 
 ///|

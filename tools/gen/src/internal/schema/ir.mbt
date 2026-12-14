@@ -1,56 +1,54 @@
 ///|
 fn type_ref_json(value : TypeRef) -> @json.Json {
+  type_shape_json(reference_shape(value, "builtin"), fn(parent) {
+    parent.args[:].map(type_ref_json)
+  })
+}
+
+///|
+fn[Parent] type_shape_json(
+  shape : IRType[Parent],
+  arguments : (Parent) -> Array[@json.Json],
+) -> @json.Json {
   let fields : Map[String, @json.Json] = Map([])
-  if value.form == "builtin" {
-    fields.set("builtin", @json.Json::string(value.tag))
-  } else {
-    let key : Map[String, @json.Json] = Map([])
-    key.set("namespace", @json.Json::string(value.ns))
-    key.set("name", @json.Json::string(value.name))
-    key.set(
-      "schema_version",
-      @json.Json::number(value.schema_version.to_double()),
-    )
-    fields.set("named", @json.Json::object(key))
-  }
-  if !value.args.is_empty() {
-    let args : Array[@json.Json] = []
-    for arg in value.args {
-      args.push(type_ref_json(arg))
+  let args = match shape {
+    Parameter(parameter) => return { "param": parameter }
+    Builtin(tag, parent) => {
+      fields.set("builtin", @json.Json::string(tag))
+      arguments(parent)
     }
+    Named(ns, name, version, parent) => {
+      fields.set("named", {
+        "namespace": ns,
+        "name": name,
+        "schema_version": version,
+      })
+      arguments(parent)
+    }
+  }
+  if !args.is_empty() {
     fields.set("args", @json.Json::array(args))
   }
   @json.Json::object(fields)
 }
 
 ///|
-
-///|
 /// Builds fresh JSON for declarations, public projection, roots and closed instances.
 /// Identity order is structural, root duplicates are removed, and source/member
 /// semantics are retained. Returned JSON containers do not alias the schema arrays.
 pub fn normalized_ir(schema : ResolvedSchema) -> @json.Json {
-  let roots = schema.roots.copy()
-  roots.sort_by(compare_type_refs)
-  let normalized_roots : Array[@json.Json] = []
-  let mut previous : TypeRef? = None
-  for root in roots {
-    if previous != Some(root) {
-      normalized_roots.push(type_ref_json(root))
-      previous = Some(root)
-    }
-  }
-  let instances = schema.instances.map(fn(i) { i.type_ref })
-  instances.sort_by(compare_type_refs)
+  let normalized_roots = schema.ordered_roots[:].map(type_ref_json)
+  let instances = sorted_instances(schema)[:].map(instance_identity)
   let result : Map[String, @json.Json] = Map([])
   result.set("format_version", @json.Json::number(1.0))
-  let declarations = schema.declarations.copy()
-  declarations.sort_by(compare_declarations)
+  let declarations = ordered_declarations(schema)
   result.set(
     "declarations",
-    @json.Json::array(declarations.map(declaration_json)),
+    @json.Json::array(declarations[:].map(declaration_json)),
   )
-  let exposed = public_instances(schema).map(fn(i) { type_ref_json(i.type_ref) })
+  let exposed = public_instances(schema).map(fn(instance) {
+    type_ref_json(instance_identity(instance))
+  })
   result.set("public_instances", @json.Json::array(exposed))
   result.set("roots", @json.Json::array(normalized_roots))
   result.set("instances", @json.Json::array(instances.map(type_ref_json)))
@@ -59,23 +57,9 @@ pub fn normalized_ir(schema : ResolvedSchema) -> @json.Json {
 
 ///|
 fn expr_json(expr : TypeExpr) -> @json.Json {
-  if expr.form == "param" {
-    return { "param": expr.parameter }
-  }
-  let fields : Map[String, @json.Json] = Map([])
-  if expr.form == "builtin" {
-    fields.set("builtin", @json.Json::string(expr.tag))
-  } else {
-    fields.set("named", {
-      "namespace": expr.ns,
-      "name": expr.name,
-      "schema_version": expr.schema_version,
-    })
-  }
-  if !expr.args.is_empty() {
-    fields.set("args", @json.Json::array(expr.args.map(expr_json)))
-  }
-  @json.Json::object(fields)
+  type_shape_json(expression_shape(expr, "param", "builtin"), fn(parent) {
+    parent.args[:].map(expr_json)
+  })
 }
 
 ///|
@@ -90,12 +74,7 @@ fn field_json(field : FieldExpr) -> @json.Json {
 
 ///|
 fn payload_field_json(field : PayloadFieldExpr) -> @json.Json {
-  {
-    "id": field.id,
-    "name": field.name,
-    "type": expr_json(field.type_expr),
-    "reflect": field.reflect,
-  }
+  field_json(payload_field_shape(field))
 }
 
 ///|
@@ -103,11 +82,11 @@ fn case_json(item : CaseExpr) -> @json.Json {
   let payload : @json.Json = match item.payload {
     Unit => { "kind": "unit" }
     Tuple(items) =>
-      { "kind": "tuple", "items": @json.Json::array(items.map(expr_json)) }
+      { "kind": "tuple", "items": @json.Json::array(items[:].map(expr_json)) }
     Named(fields) =>
       {
         "kind": "named",
-        "fields": @json.Json::array(fields.map(payload_field_json)),
+        "fields": @json.Json::array(fields[:].map(payload_field_json)),
       }
   }
   {
@@ -119,18 +98,23 @@ fn case_json(item : CaseExpr) -> @json.Json {
 }
 
 ///|
-fn declaration_json(decl : DeclarationExpr) -> @json.Json {
+fn declaration_json(source : DeclarationExpr) -> @json.Json {
+  let decl = declaration_shape(source, "struct")
   let fields : Map[String, @json.Json] = Map([
     ("namespace", @json.Json::string(decl.ns)),
     ("name", @json.Json::string(decl.name)),
-    ("schema_version", @json.Json::number(decl.schema_version.to_double())),
-    ("parameters", @json.Json::array(decl.parameters.map(@json.Json::string))),
+    ("schema_version", @json.Json::number(decl.version.to_double())),
+    (
+      "parameters",
+      @json.Json::array(decl.parameters[:].map(@json.Json::string)),
+    ),
     ("kind", @json.Json::string(decl.kind)),
   ])
-  if decl.kind == "struct" {
-    fields.set("fields", @json.Json::array(decl.fields.map(field_json)))
-  } else {
-    fields.set("cases", @json.Json::array(decl.cases.map(case_json)))
+  match decl.body {
+    Fields(items) =>
+      fields.set("fields", @json.Json::array(items[:].map(field_json)))
+    Cases(items) =>
+      fields.set("cases", @json.Json::array(items[:].map(case_json)))
   }
   @json.Json::object(fields)
 }
@@ -182,25 +166,10 @@ fn builtin_rank(tag : String) -> Int32 {
 }
 
 ///|
-/// Orders declarations by namespace, name, then numeric schema version.
-/// Reads identity fields without retaining inputs or changing their members.
-pub fn compare_declarations(a : DeclarationExpr, b : DeclarationExpr) -> Int32 {
-  let ns = a.ns.compare(b.ns)
-  if ns != 0 {
-    return ns
-  }
-  let name = a.name.compare(b.name)
-  if name != 0 {
-    return name
-  }
-  a.schema_version.compare(b.schema_version)
-}
-
-///|
 /// Compares TypeRefs structurally: builtin rank or named identity, then arguments.
-/// Schema versions are numeric; mutable arguments are read without being retained.
+/// Schema versions are numeric. The comparison only reads immutable arguments.
 pub fn compare_type_refs(a : TypeRef, b : TypeRef) -> Int32 {
-  let form = a.form.compare(b.form)
+  let form = compare_atom(a.form, b.form)
   if form != 0 {
     return form
   }
@@ -210,17 +179,16 @@ pub fn compare_type_refs(a : TypeRef, b : TypeRef) -> Int32 {
       return tag
     }
   } else {
-    let ns = a.ns.compare(b.ns)
-    if ns != 0 {
-      return ns
-    }
-    let name = a.name.compare(b.name)
-    if name != 0 {
-      return name
-    }
-    let version = a.schema_version.compare(b.schema_version)
-    if version != 0 {
-      return version
+    let key = compare_named_key(
+      a.ns,
+      a.name,
+      a.schema_version,
+      b.ns,
+      b.name,
+      b.schema_version,
+    )
+    if key != 0 {
+      return key
     }
   }
   for i in 0..<a.args.length().min(b.args.length()) {

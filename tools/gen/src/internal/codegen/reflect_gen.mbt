@@ -43,8 +43,13 @@ fn case_payload_expression(value : @schema.ResolvedCase) -> String {
 /// Renders private descriptor helpers for only the public projected graph.
 /// Field/case/payload order follows schema order; hidden members are excluded.
 pub fn generated_descriptors(schema : @schema.ResolvedSchema) -> String {
+  descriptor_blocks(public_graph(schema))
+}
+
+///|
+fn descriptor_blocks(instances : ReadOnlyArray[@schema.Instance]) -> String {
   let blocks : Array[String] = []
-  for instance in @schema.public_instances(schema) {
+  for instance in instances {
     let fields : Array[String] = []
     for field in instance.fields {
       if field.reflect {
@@ -75,11 +80,21 @@ pub fn generated_descriptors(schema : @schema.ResolvedSchema) -> String {
 /// Renders private identity helpers in deterministic identifier-key order.
 /// All generic identity arguments are included without interpreting identity as a cast proof.
 pub fn generated_reflect_refs(schema : @schema.ResolvedSchema) -> String {
+  reference_blocks(
+    render_references(schema.ordered_roots, public_graph(schema)),
+  )
+}
+
+///|
+fn render_references(
+  roots : ReadOnlyArray[@schema.TypeRef],
+  instances : ReadOnlyArray[@schema.Instance],
+) -> ReadOnlyArray[@schema.TypeRef] {
   let queue : Array[@schema.TypeRef] = []
-  for root in schema.roots {
+  for root in roots {
     queue.push(root)
   }
-  for instance in @schema.public_instances(schema) {
+  for instance in instances {
     queue.push(instance.type_ref)
     for field in instance.fields {
       if field.reflect {
@@ -104,41 +119,45 @@ pub fn generated_reflect_refs(schema : @schema.ResolvedSchema) -> String {
       }
     }
   }
-  let seen : Map[String, Unit] = Map([])
-  let collected : Array[@schema.TypeRef] = []
+  let references : Array[@schema.TypeRef] = []
+  let seen : Map[@schema.TypeRef, Unit] = Map([])
   let mut cursor = 0
   while cursor < queue.length() {
     let value = queue[cursor]
-    cursor = @proof.advance_render_cursor(cursor, queue.length())
-    let key = @schema.type_ref_key(value)
-    if seen.contains(key) {
+    cursor = @render.advance_render_cursor(cursor, queue.length())
+    if seen.contains(value) {
       continue
     }
-    seen.set(key, ())
-    collected.push(value)
+    seen.set(value, ())
+    references.push(value)
     for arg in value.args {
       queue.push(arg)
     }
   }
-  // Deterministic ordering by type key.
-  let ordered : Array[@schema.TypeRef] = []
-  for value in collected {
-    ordered.push(value)
+  ReadOnlyArray::from_array(references[:])
+}
+
+///|
+fn reference_blocks(references : ReadOnlyArray[@schema.TypeRef]) -> String {
+  let keys = references.map(@schema.type_ref_key)
+  let order = Array::makei(references.length(), fn(index) { index })
+  order.sort_by(fn(left, right) {
+    compare_reference_keys(keys[left], keys[right])
+  })
+  let positions = Array::make(order.length(), 0)
+  for index, source in order {
+    positions[source] = index
   }
-  let mut i = 1
-  while i < ordered.length() {
-    let current = ordered[i]
-    let mut j = i
-    while j > 0 &&
-          @schema.type_ref_key(ordered[j - 1]) > @schema.type_ref_key(current) {
-      ordered[j] = ordered[j - 1]
-      j = j - 1
-    }
-    ordered[j] = current
-    i = i + 1
+  guard helper_order(
+    keys,
+    ReadOnlyArray::from_array(order[:]),
+    ReadOnlyArray::from_array(positions[:]),
+  ) else {
+    abort("invalid generated helper order")
   }
   let blocks : Array[String] = []
-  for value in ordered {
+  for index in order {
+    let value = references[index]
     blocks.push(
       "fn \{@schema.ref_fn_of(value)}() -> @core.TypeRef {\n  \{ref_expression(value)}\n}\n",
     )
@@ -147,11 +166,28 @@ pub fn generated_reflect_refs(schema : @schema.ResolvedSchema) -> String {
 }
 
 ///|
+fn[Key : Compare] compare_reference_keys(
+  left : Key,
+  right : Key,
+) -> Int32 where {
+  proof_ensure: result => (result < 0) == (left < right),
+  proof_ensure: result => (result == 0) == (left == right),
+  proof_ensure: result => (result > 0) == (left > right),
+} {
+  left.compare(right)
+}
+
+///|
 /// Renders the public atomic batch registration entry for the authorized graph.
 /// The generated function delegates state, duplicate and budget errors to RegistryBuilder.
 pub fn generated_register(schema : @schema.ResolvedSchema) -> String {
+  registration_block(public_graph(schema))
+}
+
+///|
+fn registration_block(instances : ReadOnlyArray[@schema.Instance]) -> String {
   let descriptors : Array[String] = []
-  for instance in @schema.public_instances(schema) {
+  for instance in instances {
     descriptors.push(@schema.desc_fn_of(instance.type_ref) + "()")
   }
   "///|\n/// Adds the schema's authorized descriptor graph to `builder` as one atomic batch.\n/// Hidden-only declarations and hidden members are excluded from this projection.\n/// While open, identical registration is idempotent. RegistryFrozen is checked first;\n/// batch, node and direct-edge budget excess returns LimitExceeded. Conflicting\n/// descriptors return DescriptorConflict; inconsistent same-key arity returns InvalidArity.\n/// Errors have path [] and leave the builder's prior metadata and Open/Frozen state intact.\n/// An open builder remains usable after failure; a frozen builder remains frozen.\n/// Successful registration leaves the builder open until the caller freezes it.\n/// Descriptors carry no source values; no caller collection is retained.\npub fn register(builder : @registry.RegistryBuilder) -> Result[Unit, @core.ReflectError] {\n  builder.add_batch([\{descriptors.join(", ")}])\n}\n"
