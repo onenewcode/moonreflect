@@ -19,51 +19,66 @@ async fn toolchain_suite(report : @evidence.Report) -> Unit {
 }
 
 ///|
-async fn runtime_suite(report : @evidence.Report, suite : String) -> Unit {
-  toolchain_suite(report)
-  let runtime_module = runtime_root(report.root())
-  let packages = member_packages(report.root(), "runtime")
+async fn check_interfaces(
+  report : @evidence.Report,
+  directory : String,
+  packages : Array[String],
+  suffix~ : String = "",
+) -> Bool {
   ignore(
     report.run(
-      "format",
+      "format" + suffix,
       ["moon", "fmt", "--check"] + packages,
-      cwd=runtime_module,
+      cwd=directory,
     ),
   )
-  let source = runtime_source(report.root())
   let before : Map[String, String] = Map([])
-  for pkg_name in ["core", "registry", "access"] {
-    let path = source + "/" + pkg_name + "/pkg.generated.mbti"
+  for package_path in packages {
+    let path = directory + "/" + package_path + "/pkg.generated.mbti"
     if @fs.exists(path) {
-      before.set(pkg_name, @fs.read_text(path))
+      before.set(path, @fs.read_text(path))
     }
   }
   ignore(
-    report.run("public-api", ["moon", "info"] + packages, cwd=runtime_module),
+    report.run(
+      "public-api" + suffix,
+      ["moon", "info"] +
+      packages +
+      ["--target", "wasm-gc", "--target", "js", "--target", "native"],
+      cwd=directory,
+    ),
   )
-  let mut api_ok = !before.is_empty()
-  for pkg_name, contents in before {
-    api_ok = api_ok &&
-      @fs.read_text(source + "/" + pkg_name + "/pkg.generated.mbti") == contents
+  if before.length() != packages.length() {
+    return false
   }
-  report.compare(
-    "api-baseline", api_ok, "all existing public interfaces must match after moon info",
-  )
-  let tests_module = report.root() + "/tests"
+  for path, contents in before {
+    if !@fs.exists(path) || @fs.read_text(path) != contents {
+      return false
+    }
+  }
+  true
+}
+
+///|
+async fn runtime_suite(report : @evidence.Report, suite : String) -> Unit {
+  toolchain_suite(report)
+  let packages = member_packages(report.root(), "runtime")
   let tests_packages = member_packages(report.root(), "tests")
-  ignore(
-    report.run(
-      "format-tests",
-      ["moon", "fmt", "--check"] + tests_packages,
-      cwd=tests_module,
-    ),
+  let runtime_ok = check_interfaces(
+    report,
+    runtime_root(report.root()),
+    packages,
   )
-  ignore(
-    report.run(
-      "public-api-tests",
-      ["moon", "info"] + tests_packages,
-      cwd=tests_module,
-    ),
+  let tests_ok = check_interfaces(
+    report,
+    report.root() + "/tests",
+    tests_packages,
+    suffix="-tests",
+  )
+  report.compare(
+    "api-baseline",
+    runtime_ok && tests_ok,
+    "every selected runtime and test interface must exist and match after moon info",
   )
   let entries = negative_entries(report.root(), suite)
   for backend in ["wasm-gc", "js", "native"] {
@@ -96,9 +111,13 @@ async fn runtime_suite(report : @evidence.Report, suite : String) -> Unit {
     for entry in entries {
       for point in @host.get_array(entry, "points") {
         let temporary = @fs.tmpdir(prefix="moonreflect-negative ")
-        isolated_runtime(report.root(), temporary, [
-          "core", "registry", "access",
-        ])
+        let dependencies = ["core", "registry", "access"]
+        match @host.get_string(entry, "legacy_group") {
+          "m6-w" => dependencies.push("mutation")
+          "m6-c" => dependencies.push("callable")
+          _ => ()
+        }
+        isolated_runtime(report.root(), temporary, dependencies)
         for support in @host.get_array(entry, "support") {
           match support {
             String(path) => {

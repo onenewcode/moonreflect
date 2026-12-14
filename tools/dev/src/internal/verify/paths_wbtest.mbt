@@ -45,10 +45,24 @@ async test "domain manifests preserve templates rejection points support and con
   assert_true(@fs.exists(runtime_root(root) + "/moon.mod"))
   assert_true(@fs.exists(root + "/tests/moon.mod"))
   let entries = negative_entries(root, "snapshot")
-  assert_eq(entries.length(), 23)
-  assert_eq(negative_diagnostics(root, "snapshot").length(), 84)
+  assert_eq(entries.length(), 23 + 7 + 9)
+  assert_eq(negative_diagnostics(root, "snapshot").length(), 84 + 21 + 27)
   let mut points = 0
+  let mut writes = 0
+  let mut calls = 0
   for entry in entries {
+    let requirements = @host.get_array(entry, "requirement_ids")
+    match @host.get_string(entry, "legacy_group") {
+      "m6-w" => {
+        writes += 1
+        assert_true(requirements.contains(@host.json_string("RF-MUT-01")))
+      }
+      "m6-c" => {
+        calls += 1
+        assert_true(requirements.contains(@host.json_string("RF-CALL-01")))
+      }
+      _ => ()
+    }
     for point in @host.get_array(entry, "points") {
       points = points + 1
       for field in ["source", "positive_control"] {
@@ -62,7 +76,9 @@ async test "domain manifests preserve templates rejection points support and con
       }
     }
   }
-  assert_eq(points, 28)
+  assert_eq(writes, 7)
+  assert_eq(calls, 9)
+  assert_eq(points - writes - calls, 28)
 }
 
 ///|

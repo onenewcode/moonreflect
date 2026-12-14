@@ -13,7 +13,7 @@ v2 重构方案按**四个 workspace 成员、两个对外产品**组织。组�
 
 四成员均使用 `source = "src"`；runtime 公共包身份保持 `moonreflect/moonreflect/{core,registry,access}`。`core` 不依赖 registry，`registry` 只依赖 core，`access` 依赖二者。runtime 不依赖 gen/dev；gen 的实现包和 dev 的维护包位于各自受编译器限制的 `internal/` 中。
 
-锁定工具链为 `moon 0.1.20261207`、`moonc v1.0.0-rc2+ca74ebe6d`，详见[工具链记录](docs/delivery/toolchain.md)。从仓库根执行 `moon -C runtime doc` 构建声明文档。许可证尚待权利人授权，完整 V2-PACK 与正式发布仍受阻。Windows 宿主认证、registry/moonx 安装和实际发布保持 **NOT RUN**。M6-W/C 只有 DRAFT ADR。
+锁定工具链为 `moon 0.1.20261207`、`moonc v1.0.0-rc2+ca74ebe6d`，详见[工具链记录](docs/delivery/toolchain.md)。从仓库根执行 `moon -C runtime doc` 构建声明文档。许可证尚待权利人授权，完整 V2-PACK 与正式发布仍受阻。Windows 宿主认证、registry/moonx 安装和实际发布保持 **NOT RUN**。M6-W 与 M6-C 设计已由 [ADR-0002](docs/adr/0002-m6-w-typed-rebuild.md) 和 [ADR-0003](docs/adr/0003-m6-c-typed-callable.md) 接受，其产品实现和独立验收仍在进行。
 
 当前四成员 workspace 从仓库根执行以下入口；逐次结果以对应候选报告为准：
 

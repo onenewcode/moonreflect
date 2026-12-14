@@ -1,0 +1,151 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonreflect/moonreflect/callable"
+
+import {
+  "moonbitlang/core/debug",
+  "moonreflect/moonreflect/access",
+  "moonreflect/moonreflect/core",
+  "moonreflect/moonreflect/registry",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+type ArgsCodec[A, E]
+pub fn[A, E, U, B] ArgsCodec::append(Self[A, E], @core.TypeRef, (@core.Value) -> Result[U, DecodeFailure[E]], (A, U) -> B) -> Result[Self[B, E], CallError]
+pub fn[E] ArgsCodec::new() -> Self[Unit, E]
+
+pub(all) enum BusinessOrigin {
+  Arguments(Int32, Array[@core.PathSegment])
+  Execute
+}
+
+type CallAuthority
+pub fn CallAuthority::grant(Self, Array[CallableKey]) -> InvokeGrant
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CallCode {
+  InvalidCallable
+  CallableConflict
+  RegistryFrozen
+  UnknownType
+  CallableUnavailable
+  ArgumentCountMismatch
+  KindMismatch
+  TypeMismatch
+  UnknownField
+  UnknownCase
+  IndexOutOfBounds
+  ProjectionUnavailable
+  UnsupportedType
+  InvalidAdapter
+  LimitExceeded
+  CallInProgress
+  Cancelled
+}
+
+#derive(@debug.Debug)
+type CallError
+pub fn CallError::argument_index(Self) -> Int32?
+pub fn CallError::code(Self) -> CallCode
+pub fn CallError::execution(Self) -> Execution
+pub fn CallError::path(Self) -> Array[@core.PathSegment]
+pub fn CallError::stage(Self) -> CallStage
+
+type CallLimits
+pub fn CallLimits::default() -> Self
+pub fn CallLimits::max_arguments(Self) -> Int32
+pub fn CallLimits::new(Int32, @access.SnapshotLimits) -> Result[Self, CallError]
+pub fn CallLimits::snapshot_limits(Self) -> @access.SnapshotLimits
+
+pub(all) enum CallOutcome {
+  Returned(@core.Value)
+  BusinessFailure(@core.Value, BusinessOrigin)
+}
+
+type CallRegistry
+pub fn CallRegistry::describe(Self, CallableKey, InvokeGrant) -> Result[CallableDesc, CallError]
+
+type CallRegistryBuilder
+pub fn CallRegistryBuilder::add_batch(Self, Array[CallableEntry]) -> Result[Unit, CallError]
+pub fn CallRegistryBuilder::freeze(Self, @registry.Registry) -> Result[(CallRegistry, CallAuthority), CallError]
+pub fn CallRegistryBuilder::new() -> Self
+pub fn CallRegistryBuilder::with_limits(Int32, Int32) -> Result[Self, CallError]
+
+pub struct CallReport {
+  execution : Execution
+  outcome : CallOutcome
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CallStage {
+  Registration
+  Resolve
+  Arguments
+  Receiver
+  Execute
+  Return
+  BusinessProjection
+}
+
+type Callable[A, R, E]
+pub fn[A, R, E] Callable::erase(Self[A, R, E]) -> CallableEntry
+pub fn[A, R, E] Callable::new(CallableDesc, ArgsCodec[A, E], (A) -> Result[R, E], @access.Adapter[R], @access.Adapter[E]) -> Result[Self[A, R, E], CallError]
+
+type CallableDesc
+pub fn CallableDesc::business_type(Self) -> @core.TypeRef
+pub fn CallableDesc::is_synchronous(Self) -> Bool
+pub fn CallableDesc::key(Self) -> CallableKey
+pub fn CallableDesc::new(CallableKey, Array[Parameter], @core.TypeRef, @core.TypeRef, @core.TypeRef?) -> Result[Self, CallError]
+pub fn CallableDesc::parameters(Self) -> Array[Parameter]
+pub fn CallableDesc::receiver_type(Self) -> @core.TypeRef?
+pub fn CallableDesc::result_type(Self) -> @core.TypeRef
+
+type CallableEntry
+
+#derive(Eq, Hash)
+type CallableKey
+pub fn CallableKey::name(Self) -> String
+pub fn CallableKey::namespace_name(Self) -> String
+pub fn CallableKey::new(String, String, Int32) -> Result[Self, CallError]
+pub fn CallableKey::version(Self) -> Int32
+
+type CancelToken
+pub fn CancelToken::cancel(Self) -> Unit
+pub fn CancelToken::is_cancelled(Self) -> Bool
+pub fn CancelToken::new() -> Self
+
+pub(all) enum DecodeFailure[E] {
+  Adapt(@core.ReflectError)
+  Reject(E, Array[@core.PathSegment])
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Execution {
+  NotStarted
+  Entered
+}
+
+type InvokeGrant
+
+type Invoker
+pub fn Invoker::invoke(Self, CallableKey, InvokeGrant, Array[@core.Value], CallLimits, CancelToken) -> Result[CallReport, CallError]
+pub fn Invoker::new(CallRegistry) -> Self
+
+type Method[S, A, R, E]
+pub fn[S, A, R, E] Method::bind(Self[S, A, R, E], ReceiverGrant[S]) -> Result[Callable[A, R, E], CallError]
+pub fn[S, A, R, E] Method::new(CallableDesc, ArgsCodec[A, E], S, @core.TypeRef?, (S, A) -> Result[R, E], @access.Adapter[R], @access.Adapter[E]) -> Result[(Self[S, A, R, E], ReceiverGrant[S]), CallError]
+
+type Parameter
+pub fn Parameter::id(Self) -> Int32
+pub fn Parameter::name(Self) -> String
+pub fn Parameter::new(Int32, String, @core.TypeRef) -> Result[Self, CallError]
+pub fn Parameter::type_ref(Self) -> @core.TypeRef
+
+type ReceiverGrant[S]
+
+// Type aliases
+
+// Traits

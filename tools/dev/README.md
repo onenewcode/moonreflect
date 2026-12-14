@@ -14,7 +14,11 @@ moon -C tools/dev run src/cmd/main --target native -- external-module
 moon -C tools/dev run src/cmd/main --target native -- bench
 ```
 
-`identity / metadata / registry / value / value-composite / snapshot` 保留累积场景语义，执行 runtime 与独立 tests 的三后端 check、debug/release test、release build，再运行统一 manifest 的负例和匹配正对照。snapshot 包含 23 模板、28 拒绝点；private-access-fields 六点逐一隔离。矩阵从实际 `src/**/moon.pkg` 枚举所有包，包含 `runtime/src/access/internal/budget`、`runtime/src/core/internal/summary` 与 `runtime/src/registry/internal/transition`；隔离消费者复制完整 core、registry 与 access 子树。
+`identity / metadata / registry / value / value-composite / snapshot` 保留累积场景语义，执行 runtime 与独立 tests 的三后端 check、debug/release test、release build，再运行统一 manifest 的负例和匹配正对照。矩阵从实际 `src/**/moon.pkg` 枚举所有包，包含 `runtime/src/access/internal/budget`、`runtime/src/core/internal/summary` 与 `runtime/src/registry/internal/transition`。
+
+`snapshot` 使用 [39 个模板](../../tests/fixtures/compile-fail/manifest.json)，合计 44 个拒绝点。原 23 个模板的 28 点含 `private-access-fields` 的六个独立检查。`m6-w` 新增 7 点检查源类型、授权、候选、重建上下文和私有字段，`m6-c` 新增 9 点检查四个泛型参数、同形异名接收者、入口、授权和私有字段。三后端分别执行全部 44 次预期拒绝及匹配正对照。隔离目录只复制 core、registry、access 和本组所需的 mutation 或 callable 子树，另加清单列明的业务模型。
+
+`api-baseline` 检查所选 runtime 和 tests 包的每一份 `pkg.generated.mbti`。`moon info` 同时指定 `wasm-gc`、`js` 和 `native`，缺失基线或重新生成后出现差异都会使验收失败。每个编译拒绝点与正对照使用同一隔离目录、相同目标后端和同一条 `moon check consumer --target <backend>` 命令。报告聚合同时检查这三项、场景 ID、退出码与预期诊断。新增场景须同步工具中的固定 ID 集和统一清单。`snapshot` 要求清单中的所有场景逐点执行。
 
 生成相关 suite 每次用 `moon -C tools/gen build src/cmd/main --target native --release --deny-warn --output-json` 构建，并只接受 `moonreflect/gen/cmd/main` 的唯一 native 绝对产物路径，不通过 PATH 或旧内嵌实现选择生成器。报告记录 artifact SHA256。生成器按实际清单的全部九包参与 unit tests，包含 schema measure、codegen render 与 identity proof 内包。五类真实 schema（含单独的 `Array[Int]` 根） 的消费者分别执行三后端完整矩阵，保留所有权、确定性与 `--check` 的不修复行为。`gen` 是至少到 0.2.0 通知期保留的薄转发，继承调用 cwd、stdout/stderr 与退出码。
 
