@@ -507,8 +507,9 @@ test "type parsing enforces 64 node depth before recursion" {
 ///|
 test "source labels preserve relative paths and distinguish external basenames" {
   assert_eq(@host.diagnostic_source("fixtures/a.json"), "fixtures/a.json")
-  let a = @host.diagnostic_source("/private/one/a.json")
-  let b = @host.diagnostic_source("/private/two/a.json")
+  let base = @env.current_dir().unwrap()
+  let a = @host.diagnostic_source(base + "/../one/a.json")
+  let b = @host.diagnostic_source(base + "/../two/a.json")
   assert_not_eq(a, b)
   assert_false(a.has_prefix("/"))
   match @schema.parse_schema_source("{", "fixtures/a.json") {

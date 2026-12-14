@@ -32,10 +32,10 @@ predicate[Key] required_prefix(edges : ReadOnlyArray[Occurrence[Key]], roots : I
       contains_prefix(selected, seen)
 }
 
-predicate[Key : Eq] certified_graph(progress : GraphProgress, vertices : ReadOnlyArray[Vertex[Key]], roots : Int32, edges : ReadOnlyArray[Occurrence[Key]]) {
+predicate[Key : Eq] certified_graph(progress : GraphProgress, vertices : ReadOnlyArray[Vertex[Key]], named_end : Int32, roots : Int32, edges : ReadOnlyArray[Occurrence[Key]]) {
   graph_progress_valid(progress) && progress.processed == progress.nodes &&
   progress.nodes == vertices.length() && progress.edges == edges.length() &&
-  6 <= roots && roots <= vertices.length() && indexed(vertices, roots, vertices.length()) &&
+  6 <= named_end && named_end <= roots && roots <= vertices.length() && indexed(vertices, named_end, vertices.length()) &&
   resolved(vertices, edges, edges.length()) && discovered(edges, roots, vertices.length(), edges.length()) &&
   required_prefix(edges, roots, vertices.length(), vertices.length())
 }

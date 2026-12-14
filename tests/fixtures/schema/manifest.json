@@ -6,6 +6,13 @@
   ],
   "scenarios": [
     {
+      "id": "builtin",
+      "source": "builtin.json",
+      "sha256": "2126540f73657ab1e7dbbc0fa90425e93a60472f1ad9c85d7bdea190d3e06c4f",
+      "expected_exit_code": 0,
+      "diagnostic": ""
+    },
+    {
       "id": "minimal",
       "source": "minimal.json",
       "sha256": "57a95d7ccf54a6279b0d3b2b297222687812b6b224d4bbd38027625f43e0261a",

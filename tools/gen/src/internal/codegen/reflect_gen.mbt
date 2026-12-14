@@ -178,17 +178,38 @@ fn[Key : Compare] compare_reference_keys(
 }
 
 ///|
-/// Renders the public atomic batch registration entry for the authorized graph.
-/// The generated function delegates state, duplicate and budget errors to RegistryBuilder.
+/// Renders atomic registration for public named descriptors and explicit builtin
+/// container roots. Scalar roots are supplied by the runtime at freeze. The
+/// generated function delegates state, duplicate and budget errors to RegistryBuilder.
 pub fn generated_register(schema : @schema.ResolvedSchema) -> String {
-  registration_block(public_graph(schema))
+  registration_block(public_graph(schema), schema.ordered_roots)
 }
 
 ///|
-fn registration_block(instances : ReadOnlyArray[@schema.Instance]) -> String {
+fn registration_block(
+  instances : ReadOnlyArray[@schema.Instance],
+  roots : ReadOnlyArray[@schema.TypeRef],
+) -> String {
   let descriptors : Array[String] = []
   for instance in instances {
     descriptors.push(@schema.desc_fn_of(instance.type_ref) + "()")
   }
-  "///|\n/// Adds the schema's authorized descriptor graph to `builder` as one atomic batch.\n/// Hidden-only declarations and hidden members are excluded from this projection.\n/// While open, identical registration is idempotent. RegistryFrozen is checked first;\n/// batch, node and direct-edge budget excess returns LimitExceeded. Conflicting\n/// descriptors return DescriptorConflict; inconsistent same-key arity returns InvalidArity.\n/// Errors have path [] and leave the builder's prior metadata and Open/Frozen state intact.\n/// An open builder remains usable after failure; a frozen builder remains frozen.\n/// Successful registration leaves the builder open until the caller freezes it.\n/// Descriptors carry no source values; no caller collection is retained.\npub fn register(builder : @registry.RegistryBuilder) -> Result[Unit, @core.ReflectError] {\n  builder.add_batch([\{descriptors.join(", ")}])\n}\n"
+  let containers : Array[String] = []
+  for root in roots {
+    if root.form == "builtin" && !root.args.is_empty() {
+      containers.push(@schema.ref_fn_of(root) + "()")
+    }
+  }
+  let batch = "[\{descriptors.join(", ")}]"
+  let call = if containers.is_empty() {
+    "builder.add_batch(\{batch})"
+  } else {
+    "builder.add_batch_with_roots(\{batch}, [\{containers.join(", ")}])"
+  }
+  let root_docs = if containers.is_empty() {
+    ""
+  } else {
+    "/// The batch also requests core synthesis of explicit builtin container roots at freeze.\n/// Up to 10000 named descriptors and 10000 distinct container references are accepted.\n"
+  }
+  "///|\n/// Adds the schema's authorized descriptor graph to `builder` as one atomic batch.\n\{root_docs}/// Hidden-only declarations and hidden members are excluded from this projection.\n/// While open, identical registration is idempotent. RegistryFrozen is checked first;\n/// batch, node and direct-edge budget excess returns LimitExceeded. Conflicting\n/// descriptors return DescriptorConflict; inconsistent same-key arity returns InvalidArity.\n/// Errors have path [] and leave the builder's prior metadata and Open/Frozen state intact.\n/// An open builder remains usable after failure; a frozen builder remains frozen.\n/// Successful registration leaves the builder open until the caller freezes it.\n/// Descriptors carry no source values; no caller collection is retained.\npub fn register(builder : @registry.RegistryBuilder) -> Result[Unit, @core.ReflectError] {\n  \{call}\n}\n"
 }

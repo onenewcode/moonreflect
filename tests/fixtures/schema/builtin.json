@@ -1,0 +1,6 @@
+{
+  "format_version": 1,
+  "namespace": "example.builtin",
+  "declarations": [],
+  "roots": [{ "builtin": "Array", "args": [{ "builtin": "Int" }] }]
+}

@@ -1,18 +1,17 @@
 ///|
 fn check_child_budget(
   child : @core.Value,
-  context : SnapshotContext,
+  session : SnapshotSession,
   nodes : Int32,
-  depth : Int32,
   path : Array[@core.PathSegment],
-) -> Result[(Int32, Int32), @core.ReflectError] {
-  if child.depth() + 1 > context.max_depth() {
+) -> Result[Int32, @core.ReflectError] {
+  if session.depth + child.depth() + 1 > session.context.max_depth() {
     return Err(access_error(@core.LimitExceeded, path))
   }
-  if child.node_count() > context.max_nodes() - nodes {
+  if child.node_count() > session.context.max_nodes() - nodes {
     return Err(access_error(@core.LimitExceeded, path))
   }
-  Ok((nodes + child.node_count(), depth.max(child.depth() + 1)))
+  Ok(nodes + child.node_count())
 }
 
 ///|
@@ -121,7 +120,7 @@ pub fn SnapshotSession::string(
 ///|
 /// Build a complete public struct using core's descriptor/order/type checks.
 /// Before core construction, check collection length, reserve root/ancestors,
-/// then each child's subtree depth/node bounds and shared accounting in order.
+/// then each child's remaining depth/node bounds and shared accounting in order.
 /// Session excess is `LimitExceeded` at this root or Field(child); core errors
 /// (`KindMismatch`, `TypeMismatch`, fallback `LimitExceeded`) are prefixed by this
 /// session path. Copy the fields array and share only immutable Values. No
@@ -141,15 +140,11 @@ pub fn SnapshotSession::structure(
     Ok(_) => ()
   }
   let mut nodes = 1
-  let mut depth = 0
   for (id, child) in fields {
     let child_path = path_with(self.path, @core.PathSegment::Field(id))
-    match check_child_budget(child, self.context, nodes, depth, child_path) {
+    match check_child_budget(child, self, nodes, child_path) {
       Err(error) => return Err(error)
-      Ok((next_nodes, next_depth)) => {
-        nodes = next_nodes
-        depth = next_depth
-      }
+      Ok(next_nodes) => nodes = next_nodes
     }
     match self.field(id).account_value(child) {
       Err(error) => return Err(error)
@@ -184,8 +179,8 @@ pub fn SnapshotSession::enum_unit(
 
 ///|
 /// Encode a complete public tuple case, copying `items` in declaration order.
-/// First check collection length and reserve this node; then check/account child
-/// subtree depth/nodes at Case(case_id)/Index(i), before core's enum kind/case/
+/// First check collection length and reserve this node, then check each child's
+/// remaining depth/nodes at Case(case_id)/Index(i), before core's enum kind/case/
 /// shape/type validation. Session excess is `LimitExceeded`; core errors are
 /// prefixed by this path. Shared children count per occurrence, with no wrapper
 /// node. Failure yields no partial Value and does not refund prior reservations.
@@ -204,18 +199,14 @@ pub fn SnapshotSession::enum_tuple(
     Ok(_) => ()
   }
   let mut nodes = 1
-  let mut depth = 0
   for i, child in items {
     let child_path = path_with(
       path_with(self.path, @core.PathSegment::Case(case_id)),
       @core.PathSegment::Index(i),
     )
-    match check_child_budget(child, self.context, nodes, depth, child_path) {
+    match check_child_budget(child, self, nodes, child_path) {
       Err(error) => return Err(error)
-      Ok((next_nodes, next_depth)) => {
-        nodes = next_nodes
-        depth = next_depth
-      }
+      Ok(next_nodes) => nodes = next_nodes
     }
     match self.case(case_id).index(i).account_value(child) {
       Err(error) => return Err(error)
@@ -230,8 +221,9 @@ pub fn SnapshotSession::enum_tuple(
 
 ///|
 /// Encode a complete public Named case, copying ordered FieldId/Value pairs.
-/// Check collection length, reserve root, and check/account child subtree budgets
-/// at Case(case_id)/Field(id) before core's kind/case/shape/order/type checks.
+/// Check collection length, reserve root, and check each child's remaining depth
+/// and node budget at Case(case_id)/Field(id) before core's kind/case/shape/order/
+/// type checks.
 /// Session excess is `LimitExceeded`; core errors are prefixed by this path.
 /// Empty Named stays distinct from Unit. Returned children are immutable;
 /// failure yields no partial Value and prior node charges can remain consumed.
@@ -250,18 +242,14 @@ pub fn SnapshotSession::enum_named(
     Ok(_) => ()
   }
   let mut nodes = 1
-  let mut depth = 0
   for (id, child) in fields {
     let child_path = path_with(
       path_with(self.path, @core.PathSegment::Case(case_id)),
       @core.PathSegment::Field(id),
     )
-    match check_child_budget(child, self.context, nodes, depth, child_path) {
+    match check_child_budget(child, self, nodes, child_path) {
       Err(error) => return Err(error)
-      Ok((next_nodes, next_depth)) => {
-        nodes = next_nodes
-        depth = next_depth
-      }
+      Ok(next_nodes) => nodes = next_nodes
     }
     match self.case(case_id).field(id).account_value(child) {
       Err(error) => return Err(error)
@@ -276,7 +264,7 @@ pub fn SnapshotSession::enum_named(
 
 ///|
 /// Encode a builtin Array, copying `items`, possibly empty. Check collection size,
-/// reserve root, then check/account each child's depth/logical nodes before core
+/// reserve root, then check each child's remaining depth/logical nodes before core
 /// checks Array identity and child TypeRefs. Session excess is `LimitExceeded`
 /// at this path or Index(i); core errors are prefixed by this path. Shared
 /// immutable subtrees count per occurrence; no partial Value escapes on failure
@@ -295,15 +283,11 @@ pub fn SnapshotSession::array(
     Ok(_) => ()
   }
   let mut nodes = 1
-  let mut depth = 0
   for i, child in items {
     let child_path = path_with(self.path, @core.PathSegment::Index(i))
-    match check_child_budget(child, self.context, nodes, depth, child_path) {
+    match check_child_budget(child, self, nodes, child_path) {
       Err(error) => return Err(error)
-      Ok((next_nodes, next_depth)) => {
-        nodes = next_nodes
-        depth = next_depth
-      }
+      Ok(next_nodes) => nodes = next_nodes
     }
     match self.index(i).account_value(child) {
       Err(error) => return Err(error)
@@ -335,9 +319,9 @@ pub fn SnapshotSession::none(
 }
 
 ///|
-/// Reserve root, check/account the child's subtree budget at Index(0), then
-/// encode builtin Some with matching full argument TypeRef. Core kind/type/
-/// fallback errors are prefixed by this session path; session excess is
+/// Reserve root, then check the cached child's remaining depth and nodes at
+/// Index(0) before encoding builtin Some with its full argument TypeRef. Core
+/// kind/type/fallback errors are prefixed by this session path; session excess is
 /// `LimitExceeded`. The child is immutable, no partial Value is returned, and
 /// prior node reservations remain charged after failure.
 pub fn SnapshotSession::some(
@@ -350,7 +334,7 @@ pub fn SnapshotSession::some(
     Ok(_) => ()
   }
   let child_path = path_with(self.path, @core.PathSegment::Index(0))
-  match check_child_budget(value, self.context, 1, 0, child_path) {
+  match check_child_budget(value, self, 1, child_path) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }
@@ -365,8 +349,9 @@ pub fn SnapshotSession::some(
 }
 
 ///|
-/// Reserve root, check/account the child at Index(0), and encode builtin Result
-/// Ok using argument 0. Session excess is `LimitExceeded`; core kind/type/fallback
+/// Reserve root, check the cached child's remaining depth and nodes at Index(0),
+/// then encode builtin Result Ok using argument 0. Session excess is
+/// `LimitExceeded`; core kind/type/fallback
 /// errors are prefixed by this path. Immutable child sharing is safe; failure
 /// returns no partial Value and does not roll back previous charges.
 pub fn SnapshotSession::ok(
@@ -379,7 +364,7 @@ pub fn SnapshotSession::ok(
     Ok(_) => ()
   }
   let child_path = path_with(self.path, @core.PathSegment::Index(0))
-  match check_child_budget(value, self.context, 1, 0, child_path) {
+  match check_child_budget(value, self, 1, child_path) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }
@@ -394,9 +379,9 @@ pub fn SnapshotSession::ok(
 }
 
 ///|
-/// Reserve root, check/account the child at Index(0), and encode builtin Result
-/// Err using argument 1. The stored Err is a value, not encoding failure. Session
-/// excess is `LimitExceeded`; core kind/type/fallback errors are prefixed by this
+/// Reserve root, check the cached child's remaining depth and nodes at Index(0),
+/// then encode builtin Result Err using argument 1. The stored Err is a value,
+/// not encoding failure. Session excess is `LimitExceeded`; core kind/type/fallback errors are prefixed by this
 /// path. No partial Value or mutable alias escapes; prior charges are not refunded.
 pub fn SnapshotSession::err(
   self : SnapshotSession,
@@ -408,7 +393,7 @@ pub fn SnapshotSession::err(
     Ok(_) => ()
   }
   let child_path = path_with(self.path, @core.PathSegment::Index(0))
-  match check_child_budget(value, self.context, 1, 0, child_path) {
+  match check_child_budget(value, self, 1, child_path) {
     Err(error) => return Err(error)
     Ok(_) => ()
   }

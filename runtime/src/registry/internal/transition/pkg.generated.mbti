@@ -26,7 +26,7 @@ pub fn GraphProgress::new(Int32, Int32) -> Self
 pub fn GraphProgress::pending_index(Self) -> Int32?
 pub fn GraphProgress::remaining_edges(Self) -> Int32
 pub fn GraphProgress::reserve(Self) -> Self?
-pub fn[Key : Eq] GraphProgress::verify_closure(Self, ReadOnlyArray[Vertex[Key]], Int32, ReadOnlyArray[Occurrence[Key]]) -> Bool
+pub fn[Key : Eq] GraphProgress::verify_closure(Self, ReadOnlyArray[Vertex[Key]], Int32, Int32, ReadOnlyArray[Occurrence[Key]]) -> Bool
 
 pub(all) struct Occurrence[Key] {
   owner : Int32

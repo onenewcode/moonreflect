@@ -82,7 +82,7 @@ async fn schema_suite(report : @evidence.Report) -> Unit {
     ),
   )
   let fixtures = fixture_root(report.root())
-  for name in ["minimal", "recursive", "enum", "generic-enum"] {
+  for name in ["minimal", "recursive", "enum", "generic-enum", "builtin"] {
     run_generator(
       report,
       "validate-" + name,
@@ -137,6 +137,7 @@ async fn generated_workspace(
       ("enum", "generated_enum"),
       ("generic-enum", "generated_generic"),
       ("recursive", "generated_recursive"),
+      ("builtin", "generated_builtin"),
     ] {
     run_generator(report, "generate-" + item.0, [
       "--schema",
@@ -151,6 +152,7 @@ async fn generated_workspace(
       ("enum", "generated_enum", "enum_test"),
       ("generic-enum", "generated_generic", "generic_enum_test"),
       ("recursive", "generated_recursive", "recursive_test"),
+      ("builtin", "generated_builtin", "builtin_test"),
     ] {
     let fixture = item.0
     let generated_pkg = item.1
@@ -236,12 +238,12 @@ async fn generator_suite(report : @evidence.Report) -> Unit {
       "format-generated",
       [
         "moon", "fmt", "--check", "generated_minimal", "generated_enum", "generated_generic",
-        "generated_recursive",
+        "generated_recursive", "generated_builtin",
       ],
       cwd=temporary,
     ),
   )
-  for fixture in ["minimal", "enum", "generic-enum", "recursive"] {
+  for fixture in ["minimal", "enum", "generic-enum", "recursive", "builtin"] {
     generated_matrix(report, temporary, fixture, prefix=fixture + "-")
   }
   let generated = temporary + "/generated_minimal"

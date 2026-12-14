@@ -2,6 +2,7 @@
 #derive(Eq)
 priv struct Registration {
   roots : @hashmap.HashMap[@core.TypeRef, @core.TypeDesc]
+  containers : @hashmap.HashMap[@core.TypeRef, @core.TypeDesc]
   declarations : @hashmap.HashMap[@core.TypeKey, @core.TypeDesc]
   nodes : Int32
   edges : Int32
@@ -46,7 +47,7 @@ pub fn RegistryBuilder::new() -> RegistryBuilder {
 
 ///|
 /// Create a fresh Open builder using the validated immutable graph limits.
-/// Budgets are inclusive; add checks Named roots/direct edges and freeze checks
+/// Budgets are inclusive. Add checks explicit roots/direct edges and freeze checks
 /// the full graph including builtin descriptors and their argument edges.
 pub fn RegistryBuilder::with_limits(limits : GraphLimits) -> RegistryBuilder {
   {
@@ -54,6 +55,7 @@ pub fn RegistryBuilder::with_limits(limits : GraphLimits) -> RegistryBuilder {
     frozen: false,
     registration: {
       roots: @hashmap.HashMap::empty(),
+      containers: @hashmap.HashMap::empty(),
       declarations: @hashmap.HashMap::empty(),
       nodes: 0,
       edges: 0,
@@ -145,13 +147,46 @@ pub fn RegistryBuilder::add_batch(
   self : RegistryBuilder,
   descriptors : Array[@core.TypeDesc],
 ) -> Result[Unit, @core.ReflectError] {
+  self.add_batch_with_roots(descriptors, [])
+}
+
+///|
+/// Stage Named descriptors and explicit builtin references in one transaction.
+/// Use this to request a container even when no Named member references it.
+/// Frozen builders fail first with `RegistryFrozen`. Either array exceeding
+/// 10000 entries then yields `LimitExceeded`. Check descriptors in `add_batch`
+/// order, including its `InvalidDescriptor`, `DescriptorConflict`, `InvalidArity`
+/// and budget checks, then process roots in order. A direct Named root yields
+/// `InvalidDescriptor`. Named arguments are resolved at freeze and can be added
+/// later. The six scalars and duplicate container roots cost nothing on add.
+/// Each new container costs one node and one edge per argument, including
+/// repeated arguments. Exceeding either inclusive limit yields `LimitExceeded`.
+/// Errors use path []. Failure discards both arrays' staged changes. An Open
+/// builder can retry. Success retains immutable metadata and neither input array.
+///
+/// ```mbt check
+/// test {
+///   let int_type = @core.TypeRef::builtin(@core.Int, []).unwrap()
+///   let rows = @core.TypeRef::builtin(@core.Array, [int_type]).unwrap()
+///   let builder = @registry.RegistryBuilder::new()
+///   builder.add_batch_with_roots([], [rows]).unwrap()
+///   let registry = builder.freeze().unwrap()
+///   assert_true(registry.lookup(rows).unwrap().type_ref() == rows)
+///   assert_eq(registry.descriptors().length(), 7)
+/// }
+/// ```
+pub fn RegistryBuilder::add_batch_with_roots(
+  self : RegistryBuilder,
+  descriptors : Array[@core.TypeDesc],
+  builtin_roots : Array[@core.TypeRef],
+) -> Result[Unit, @core.ReflectError] {
   if self.frozen {
     return Err(error(@core.RegistryFrozen))
   }
-  if descriptors.length() > 10000 {
+  if descriptors.length() > 10000 || builtin_roots.length() > 10000 {
     return Err(error(@core.LimitExceeded))
   }
-  let staged = self.registration.stage(self.limits, descriptors)
+  let staged = self.registration.stage(self.limits, descriptors, builtin_roots)
   let prior = @transition.Open(self.registration)
   match (staged, prior.publish(staged.to_option())) {
     (Err(error), _) => Err(error)
@@ -168,6 +203,7 @@ fn Registration::stage(
   self : Registration,
   limits : GraphLimits,
   descriptors : Array[@core.TypeDesc],
+  builtin_roots : Array[@core.TypeRef],
 ) -> Result[Registration, @core.ReflectError] {
   let mut roots = self.roots
   let mut declarations = self.declarations
@@ -207,6 +243,32 @@ fn Registration::stage(
     roots = roots.insert(type_ref, desc)
     declarations = declarations.insert(key, desc)
   }
+  let mut containers = self.containers
+  for type_ref in builtin_roots {
+    match type_ref.builtin_tag() {
+      None => return Err(error(@core.InvalidDescriptor))
+      Some(Array | Option | Result) => ()
+      Some(_) => continue
+    }
+    if containers.get(type_ref) is Some(_) {
+      continue
+    }
+    let reserved = @transition.reserve_node(nodes, limits.nodes)
+    let charged = @transition.record_edges(
+      edges,
+      type_ref.args().length(),
+      limits.edges,
+    )
+    if reserved < 0 || charged < 0 {
+      return Err(error(@core.LimitExceeded))
+    }
+    nodes = reserved
+    edges = charged
+    containers = containers.insert(
+      type_ref,
+      @core.TypeDesc::builtin(type_ref).unwrap(),
+    )
+  }
   let committed = @transition.commit_add(
     false,
     self.nodes,
@@ -219,5 +281,5 @@ fn Registration::stage(
   if committed < 0 {
     return Err(error(@core.LimitExceeded))
   }
-  Ok({ roots, declarations, nodes, edges: committed, })
+  Ok({ roots, containers, declarations, nodes, edges: committed, })
 }

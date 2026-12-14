@@ -10,6 +10,6 @@
 
 `fixtures/compile-fail/manifest.json` 是唯一编译负例目录：23 个历史模板（旧 21 + 额外 2），28 个隔离拒绝点，其中 private-access-fields 六点逐项执行。每点有正对照、需求、诊断类别、imports/support 和三后端集合。模板数、拒绝点数和执行次数分别统计，不以编译任意失败当通过。fixture 均在源码根之外。
 
-`fixtures/schema` 保存正负 schema，`fixtures/generator` 保存四类真实生成消费者、所有权与漂移场景。历史 handoff 原文已归档到 docs/delivery/v2-fixture-history；旧 milestone 路径已由集成人按清单删除。执行证据、实际计数、限制与精确候选见 docs/delivery/v2-qa-integration.md。
+`fixtures/schema` 保存正负 schema，`fixtures/generator` 保存五类真实生成消费者（含单独的 `Array[Int]` 根）、所有权与漂移场景。历史 handoff 原文已归档到 docs/delivery/v2-fixture-history；旧 milestone 路径已由集成人按清单删除。执行证据、实际计数、限制与精确候选见 docs/delivery/v2-qa-integration.md。
 
 冻结基线 `b6a0346` 叠加 GEN `ae7b637` 和 QA `704bf1e` 的阶段重验见 [QA 续任验证](../tools/dev/evidence/v2-qa-continuation.md)：独立 tests 三后端 debug/release 各 87/87，snapshot 含 runtime 共 798 次执行及 84 个拒绝／84 个正对照。报告保留 `draft-worktree` 状态；最终集成提交的严格 release／clean-clone 仍待执行。

@@ -1,32 +1,44 @@
 ///|
-/// Executes one native validation suite using complete process arguments,
-/// including the executable at index zero. Commands use explicit argument arrays
-/// and never fall back to an interpreter. Returns zero only when that suite's
-/// checks pass; malformed arguments return two. Reports bind tracked source
-/// bytes and retain command logs; release readiness additionally requires
-/// independent receipts and clean reproduction.
+/// Executes one native validation suite or the historical caller audit using
+/// complete process arguments, including the executable at index zero.
+/// Commands use explicit argument arrays and never fall back to an interpreter.
+/// Returns zero only when the selected checks pass; malformed arguments return
+/// two. Suite reports bind tracked source bytes and retain command logs; release
+/// readiness additionally requires independent receipts and clean reproduction.
 /// Validation defaults to the repository containing the current directory;
 /// callers outside it must provide `--root`. Generator paths are interpreted
 /// relative to the invocation directory and accept native path separators.
+/// `legacy-callers` verifies the checked-out inventory against its frozen
+/// digest and audits historical sources from Git. Missing or modified inputs
+/// return one. `--check` additionally compares existing evidence without
+/// writing files. Restore the inputs before retrying.
 pub async fn run(args : Array[String]) -> Int32 {
   let cwd = @env.current_dir().unwrap_or(".")
   let root = repository_root(cwd)
   if args.length() < 2 {
-    println("usage: moonreflect-dev SUITE [--root PATH] [--evidence-dir PATH]")
+    println(
+      "usage: moonreflect-dev SUITE [--root PATH] [--evidence-dir PATH] [--check]",
+    )
     return 2
   }
   let suite = args[1]
   if ![
       "identity", "metadata", "registry", "value", "value-composite", "snapshot",
       "schema", "generator", "external-module", "bench", "release", "clean-clone",
+      "legacy-callers",
     ].contains(suite) {
     return 2
   }
   let mut repository = root
   let mut evidence : String? = None
+  let mut check_only = false
   let mut i = 2
   while i < args.length() {
     match args[i] {
+      "--check" if suite == "legacy-callers" && !check_only => {
+        check_only = true
+        i = i + 1
+      }
       "--root" | "--evidence-dir" => {
         if i + 1 >= args.length() {
           return 2
@@ -39,6 +51,21 @@ pub async fn run(args : Array[String]) -> Int32 {
         i = i + 2
       }
       _ => return 2
+    }
+  }
+  if suite == "legacy-callers" {
+    return try {
+      audit_legacy_callers(
+        repository,
+        evidence.unwrap_or(repository + "/_build/evidence/legacy-callers"),
+        check_only,
+      )
+      0
+    } catch {
+      error => {
+        println(error.to_string())
+        1
+      }
     }
   }
   let report = @evidence.make_report(

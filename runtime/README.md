@@ -23,7 +23,7 @@ import {
 The import configuration above is illustrative; executed consumers and
 declaration examples use these actual package identities. Start with the
 executable `mbt check` examples attached to `TypeKey::new`,
-`TypeDesc::structure`, `RegistryBuilder::new`, `Value::structure`, `snapshot`
+`TypeDesc::structure`, `RegistryBuilder::new`, `RegistryBuilder::add_batch_with_roots`, `Value::structure`, `snapshot`
 and `walk`. They cover explicit identities, metadata, registration, Value
 construction, scalar sampling, nested mutable arrays and traversal. Generated
 documentation includes the examples beside their source declarations.
@@ -32,7 +32,11 @@ documentation includes the examples beside their source declarations.
 `registry` imports only core; a builder stages a whole batch before committing,
 then freezes the resolved graph into an immutable query object. A failed batch
 or freeze while Open can be repaired and retried. Successful freeze consumes
-the builder: later add/freeze returns `RegistryFrozen`.
+the builder. Later add/freeze returns `RegistryFrozen`. For a standalone
+container such as `Array[Int]`, use `builder.add_batch_with_roots([], [rows])`
+with the container's `TypeRef`. Both methods accept only Named descriptors.
+The second argument supplies explicit builtin identities, and the registry
+synthesizes their descriptors. Each array can contain up to 10000 entries.
 `access` imports core and registry and retains the MoonBit source type in
 `Adapter[T]`. A TypeKey or TypeRef is schema identity and cannot authorize a
 cast or recover an arbitrary object's fields.

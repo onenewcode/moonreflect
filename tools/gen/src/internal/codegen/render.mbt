@@ -12,7 +12,7 @@ pub fn generated_reflect_source(schema : @schema.ResolvedSchema) -> String {
     descriptor_blocks(instances),
     encoder_blocks(instances, references),
     generated_adapters(schema),
-    registration_block(instances),
+    registration_block(instances, schema.ordered_roots),
   )
   blocks.join("\n") + "\n"
 }

@@ -18,11 +18,12 @@ Variable node_limit edge_limit batch_limit : nat.
 Record Registration := {
   roots : Ref -> option Desc;
   heads : Key -> option Desc;
+  containers : Ref -> option Desc;
   nodes : nat;
   edges : nat
 }.
 
-Definition empty := Build_Registration (fun _ => None) (fun _ => None) 0 0.
+Definition empty := Build_Registration (fun _ => None) (fun _ => None) (fun _ => None) 0 0.
 Definition bounded state := nodes state <= node_limit /\ edges state <= edge_limit.
 Definition matches accepted incoming :=
   arity accepted = arity incoming /\ shape accepted = shape incoming.
@@ -41,6 +42,7 @@ Definition insert state declaration incoming :=
   Build_Registration
     (fun name => if ref_eq name (identity incoming) then Some incoming else roots state name)
     (fun name => if key_eq name declaration then Some incoming else heads state name)
+    (containers state)
     (S (nodes state)) (edges state + length (references incoming)).
 Definition stage_one state incoming :=
   match key (identity incoming) with
@@ -200,6 +202,127 @@ Proof.
   split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|].
   intros success; destruct success; reflexivity.
 Qed.
+
+Variable scalar : Ref -> bool.
+Variable synthesize : Ref -> Desc.
+Variable arguments : Ref -> list Ref.
+
+Definition insert_root state name := Build_Registration (roots state) (heads state)
+  (fun probe => if ref_eq probe name then Some (synthesize name) else containers state probe)
+  (S (nodes state)) (edges state + length (arguments name)).
+Definition stage_root state name :=
+  match key name with
+  | Some _ => None
+  | None => if scalar name then Some state else
+      match containers state name with
+      | Some _ => Some state
+      | None => if (S (nodes state) <=? node_limit) &&
+                   (edges state + length (arguments name) <=? edge_limit)
+                then Some (insert_root state name) else None
+      end
+  end.
+Definition stage_roots pending batch := fold_left
+  (fun previous name => match previous with
+   | Some state => stage_root state name | None => None end) batch pending.
+Definition registered state name := key name = None /\
+  (scalar name = true \/ exists desc, containers state name = Some desc).
+Definition preserves prior next := forall name desc,
+  containers prior name = Some desc -> containers next name = Some desc.
+Definition mixed prior batch explicit := match prior with
+  | Frozen => Frozen
+  | Open state => if (length batch <=? batch_limit) && (length explicit <=? batch_limit)
+      then publish prior (stage_roots (stage (Some state) batch) explicit) else prior
+  end.
+
+Lemma named_preserves batch state next : stage (Some state) batch = Some next ->
+  containers next = containers state.
+Proof.
+  revert state. induction batch as [|incoming rest induction]; intros state result.
+  - inversion result; reflexivity.
+  - change (stage (stage_one state incoming) rest = Some next) in result.
+    destruct (stage_one state incoming) as [mid|] eqn:step; [|rewrite failed_suffix in result; discriminate].
+    rewrite (induction mid result). unfold stage_one in step.
+    destruct (key (identity incoming)); [|discriminate].
+    destruct (roots state (identity incoming));
+      [destruct (desc_eq _ _)|destruct (_ && _)]; inversion step; reflexivity.
+Qed.
+
+Lemma root_step state name next : bounded state -> stage_root state name = Some next ->
+  bounded next /\ roots next = roots state /\ heads next = heads state /\
+  preserves state next /\ registered next name.
+Proof.
+  intros bound. unfold stage_root, registered, preserves.
+  destruct (key name); [discriminate|]. destruct (scalar name).
+  - intro step. inversion step; subst. split; [assumption|]. split; [reflexivity|].
+    split; [reflexivity|]. split; [auto|]. split; auto.
+  - destruct (containers state name) as [desc|] eqn:entry.
+    + intro step. inversion step; subst. split; [assumption|]. split; [reflexivity|].
+      split; [reflexivity|]. split; [auto|]. split; [reflexivity|]. right. now exists desc.
+    + destruct (_ && _) eqn:admitted; [|discriminate].
+      rewrite andb_true_iff, !Nat.leb_le in admitted.
+      intro step. inversion step; subst. split; [exact admitted|]. simpl.
+      split; [reflexivity|]. split; [reflexivity|]. split.
+      * intros probe old prior. destruct (ref_eq probe name); congruence.
+      * split; [reflexivity|]. right. exists (synthesize name).
+        destruct (ref_eq name name); congruence.
+Qed.
+
+Lemma roots_failed batch : stage_roots None batch = None.
+Proof. induction batch; auto. Qed.
+
+Theorem root_prefix batch state next : bounded state -> stage_roots (Some state) batch = Some next ->
+  bounded next /\ roots next = roots state /\ heads next = heads state /\
+  preserves state next /\ Forall (registered next) batch.
+Proof.
+  revert state. induction batch as [|name rest induction]; intros state budget result.
+  - inversion result; subst. unfold preserves; auto.
+  - change (stage_roots (stage_root state name) rest = Some next) in result.
+    destruct (stage_root state name) as [mid|] eqn:step; [|rewrite roots_failed in result; discriminate].
+    destruct (root_step name budget step) as [bound [named [decls [keep [builtin present]]]]].
+    destruct (induction mid bound result) as [safe [same [heads_same [later included]]]].
+    split; [assumption|]. split; [congruence|]. split; [congruence|]. split.
+    + intros probe desc prior. apply later, keep, prior.
+    + constructor; [|assumption]. split; [assumption|]. destruct present as [simple|[desc entry]].
+      * now left.
+      * right. exists desc. apply later, entry.
+Qed.
+
+Theorem mixed_rollback state batch explicit :
+  stage_roots (stage (Some state) batch) explicit = None ->
+  mixed (Open state) batch explicit = Open state.
+Proof. intro failure. unfold mixed. rewrite failure. destruct (_ && _); reflexivity. Qed.
+
+Theorem mixed_success state batch explicit next : bounded state -> consistent state ->
+  length batch <= batch_limit -> length explicit <= batch_limit ->
+  stage_roots (stage (Some state) batch) explicit = Some next ->
+  mixed (Open state) batch explicit = Open next /\ bounded next /\ consistent next /\
+  extends state next /\ preserves state next /\ Forall (contains next) batch /\ Forall (registered next) explicit.
+Proof.
+  intros budget valid length_ok roots_ok result. split.
+  - unfold mixed. rewrite (proj2 (Nat.leb_le _ _) length_ok), (proj2 (Nat.leb_le _ _) roots_ok), result. reflexivity.
+  - destruct (stage (Some state) batch) as [mid|] eqn:step; [|rewrite roots_failed in result; discriminate].
+    destruct (batch_prefix batch budget valid step) as [bound [consistent_mid [keep included]]].
+    destruct (root_prefix explicit bound result) as [safe [named [declarations [retained present]]]].
+    split; [assumption|]. split.
+    + unfold consistent. rewrite named, declarations. assumption.
+    + split; [unfold extends; rewrite named; assumption|]. split.
+      * intros probe desc entry. apply retained. rewrite (named_preserves batch state step). assumption.
+      * split; [unfold contains; rewrite named; assumption|assumption].
+Qed.
+
+Theorem mixed_repeat state batch explicit : consistent state -> Forall (contains state) batch ->
+  Forall (registered state) explicit -> mixed (Open state) batch explicit = Open state.
+Proof.
+  intros valid known accepted. unfold mixed. destruct (_ && _); [|reflexivity].
+  rewrite (repeat_batch valid known). induction accepted as [|name rest entry tail induction]; [reflexivity|].
+  change (publish (Open state) (stage_roots (stage_root state name) rest) = Open state).
+  destruct entry as [builtin present]. unfold stage_root. rewrite builtin.
+  destruct (scalar name); [assumption|]. destruct present as [impossible|[desc found]]; [discriminate|].
+  rewrite found. assumption.
+Qed.
+
+Theorem mixed_legacy prior batch : mixed prior batch [] = add prior batch.
+Proof. destruct prior; unfold mixed, add; simpl; now rewrite ?andb_true_r. Qed.
 End Registration.
 
 Section Graph.
@@ -346,6 +469,13 @@ Print Assumptions retry.
 Print Assumptions alias_visible.
 Print Assumptions unrelated.
 Print Assumptions freeze_lifecycle.
+Print Assumptions named_preserves.
+Print Assumptions root_step.
+Print Assumptions root_prefix.
+Print Assumptions mixed_rollback.
+Print Assumptions mixed_success.
+Print Assumptions mixed_repeat.
+Print Assumptions mixed_legacy.
 Print Assumptions visit_spec.
 Print Assumptions advance.
 Print Assumptions decreasing.

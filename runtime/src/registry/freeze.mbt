@@ -87,7 +87,7 @@ fn references(
 
 ///|
 /// Resolve the finite graph and consume this builder on success. Include all
-/// submitted Named roots, six builtin scalars, and synthesize reachable Builtin
+/// submitted Named and container roots, six scalars, and synthesize reachable Builtin
 /// containers. Missing full Named instances return `UnresolvedType`; wrong arity
 /// against a known declaration returns `InvalidArity`; inconsistent skeletons
 /// return `DescriptorConflict`; graph-budget excess returns `LimitExceeded`.
@@ -139,6 +139,15 @@ fn Registration::freeze(
     match declaration_check(self.declarations.get(key).unwrap(), desc) {
       Err(e) => return Err(e)
       Ok(_) => ()
+    }
+    index.set(type_ref, queue.length())
+    queue.push(desc)
+  }
+  let named_end = queue.length()
+  for type_ref, desc in self.containers.iter2() {
+    progress = match progress.reserve() {
+      Some(next) => next
+      None => return Err(error(@core.LimitExceeded))
     }
     index.set(type_ref, queue.length())
     queue.push(desc)
@@ -209,6 +218,7 @@ fn Registration::freeze(
   )
   if !progress.verify_closure(
       vertices,
+      named_end,
       6 + self.nodes,
       ReadOnlyArray::from_array(occurrences),
     ) {

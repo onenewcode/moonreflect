@@ -177,7 +177,11 @@ fn source_declaration(declaration : @schema.DeclarationExpr) -> String {
           for field in fields {
             types.push(source_type_expr(field.type_expr))
           }
-          "(" + types.join(", ") + ")"
+          if types.is_empty() {
+            ""
+          } else {
+            "(" + types.join(", ") + ")"
+          }
         }
       }
       lines.push("  \{case_item.name}\{payload}")
@@ -229,12 +233,18 @@ fn source_declaration(declaration : @schema.DeclarationExpr) -> String {
               "/// `item_\{index}` supplies tuple slot \{index} as `\{source_type_expr(item)}`.",
             )
           }
-        @schema.PayloadExpr::Named(fields) =>
+        @schema.PayloadExpr::Named(fields) => {
+          if fields.is_empty() && case_item.reflect {
+            lines.push(
+              "/// The named payload has zero fields and retains its named shape in reflection.",
+            )
+          }
           for field in fields {
             lines.push(
               "/// `\{field.name}` supplies payload field id \{field.id} as `\{source_type_expr(field.type_expr)}`.",
             )
           }
+        }
       }
       if case_item.reflect {
         lines.push(
@@ -276,17 +286,6 @@ pub fn validate_source_names(
         ).with_source(declaration.source),
       )
     }
-    for index, parameter in declaration.parameters {
-      if reserved_type_name(parameter) {
-        return Err(
-          @schema.error(
-            "InvalidSchema",
-            declaration.path + ".parameters[\{index}]",
-            "reserved type parameter",
-          ).with_source(declaration.source),
-        )
-      }
-    }
     if names.contains(declaration.name) {
       return Err(
         @schema.error(
@@ -309,6 +308,20 @@ pub fn validate_source_names(
         )
       }
       names.set(repr, ())
+    }
+  }
+  // A type parameter must not shadow a later declaration or private enum repr.
+  for declaration in schema.declarations {
+    for index, parameter in declaration.parameters {
+      if reserved_type_name(parameter) || names.contains(parameter) {
+        return Err(
+          @schema.error(
+            "InvalidSchema",
+            declaration.path + ".parameters[\{index}]",
+            "reserved or shadowing type parameter",
+          ).with_source(declaration.source),
+        )
+      }
     }
   }
   Ok(())
@@ -370,8 +383,24 @@ pub fn reserved_type_name(name : String) -> Bool {
   match name {
     "Unit"
     | "Bool"
+    | "Byte"
+    | "Bytes"
+    | "BytesView"
+    | "Char"
+    | "StringView"
+    | "Float"
     | "Int"
+    | "Int16"
+    | "Int32"
     | "Int64"
+    | "UInt"
+    | "UInt16"
+    | "UInt32"
+    | "UInt64"
+    | "Error"
+    | "FixedArray"
+    | "ReadOnlyArray"
+    | "FuncRef"
     | "Double"
     | "String"
     | "Array"

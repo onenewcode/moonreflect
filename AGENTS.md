@@ -3,7 +3,7 @@
 同时注意必须维护文档所有的文档必须随着代码的修改而修改，必须维护最新的，同时你应该在迭代时删除过时的文档
 当前仓库是 MoonBit 反射框架的设计包；
 
-开展后续实现时采用多 agent 分工：协调／契约、runtime、adapter、generator、QA。按可用并发容量安排先后；同一文件同时只允许一名写入负责人。具体任务必须包含契约修订、需求 ID、允许写入路径、依赖、验证命令及交接证据。
+
 
 - 开发前必须阅读并遵循 [Git 工作流](docs/development/vcs-workflow.md)。
 - MUST follow [Public API Documentation and Testing Rules](docs/development/public-api-docs-and-tests.md) for every public and generated API. Keep source documentation and executed public behavior tests current with API changes; missing documentation, missing tests, or unexecuted required checks block completion and release acceptance.

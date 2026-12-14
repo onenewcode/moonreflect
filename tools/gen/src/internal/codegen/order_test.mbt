@@ -39,6 +39,20 @@ test "adapter and encoder order ignores permutations and repeated structural roo
   let baseline = render_graph("\{unit},\{option},\{either}")
   let adapters = @codegen.generated_adapters(baseline)
   let encoders = @codegen.generated_encode_functions(baseline)
+  let registration = @codegen.generated_register(baseline)
+  let option_ref = @schema.ref_fn_of(baseline.roots[1])
+  let either_ref = @schema.ref_fn_of(baseline.roots[2])
+  assert_true(
+    registration.contains(
+      "builder.add_batch_with_roots([], [\{option_ref}(), \{either_ref}()])",
+    ),
+  )
+  assert_false(registration.contains(@schema.ref_fn_of(baseline.roots[0])))
+  assert_true(
+    @codegen.generated_register(render_graph(unit)).contains(
+      "builder.add_batch([])",
+    ),
+  )
   assert_true(adapters.contains("pub fn adapter_B_Option_B_Unit()"))
   assert_true(encoders.contains("ctx.unit()"))
   for
@@ -56,6 +70,7 @@ test "adapter and encoder order ignores permutations and repeated structural roo
     )
     assert_eq(@codegen.generated_adapters(graph), adapters)
     assert_eq(@codegen.generated_encode_functions(graph), encoders)
+    assert_eq(@codegen.generated_register(graph), registration)
     assert_eq(
       @codegen.generated_reflect_source(graph),
       @codegen.generated_reflect_source(baseline),
@@ -91,6 +106,48 @@ test "two structurally distinct roots cannot silently share one adapter" {
           reason.message,
           "adapter name collision adapter_N_demo_Wrap_1_N_demo_Foo_1",
         )
+      }
+    }
+  }
+}
+
+///|
+test "reserved source types and shadowed type parameters fail before rendering" {
+  for
+    name in [
+      "Byte", "Bytes", "BytesView", "Char", "StringView", "Float", "Int16", "Int32",
+      "UInt", "UInt16", "UInt32", "UInt64", "Error", "FixedArray", "ReadOnlyArray",
+      "FuncRef",
+    ] {
+    let text =
+      $|{"format_version":1,"namespace":"shadow","declarations":[
+      $|  {"name":"\{name}","kind":"struct","schema_version":1,"parameters":[],"fields":[]}
+      $|],"roots":[{"builtin":"Int"}]}
+    let input = @schema.parse_schema_source(text, "reserved.json").unwrap()
+    let graph = @schema.resolve_schema(@schema.merge_schemas([input]).unwrap()).unwrap()
+    match @codegen.generate_types_checked(graph) {
+      Ok(_) => fail("reserved source type passed generation")
+      Err(error) => {
+        assert_eq(error.source, "reserved.json")
+        assert_eq(error.path, "declarations[0]")
+        assert_eq(error.code, "InvalidSchema")
+      }
+    }
+  }
+  for parameter in ["Box", "Event", "EventRepr", "Int32"] {
+    let text =
+      $|{"format_version":1,"namespace":"shadow","declarations":[
+      $|  {"name":"Box","kind":"struct","schema_version":1,"parameters":["\{parameter}"],"fields":[]},
+      $|  {"name":"Event","kind":"enum","schema_version":1,"parameters":[],"cases":[{"name":"Idle","id":1,"payload":{"kind":"unit"}}]}
+      $|],"roots":[{"builtin":"Int"}]}
+    let input = @schema.parse_schema_source(text, "parameter.json").unwrap()
+    let graph = @schema.resolve_schema(@schema.merge_schemas([input]).unwrap()).unwrap()
+    match @codegen.generate_types_checked(graph) {
+      Ok(_) => fail("shadowing parameter passed generation")
+      Err(error) => {
+        assert_eq(error.source, "parameter.json")
+        assert_eq(error.path, "declarations[0].parameters[0]")
+        assert_eq(error.code, "InvalidSchema")
       }
     }
   }

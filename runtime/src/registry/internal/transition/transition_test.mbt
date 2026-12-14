@@ -117,18 +117,34 @@ fn graph_vertices(nodes : Int32) -> ReadOnlyArray[@transition.Vertex[Int32]] {
 ///|
 test "closure requires six scalars, all roots and a drained queue" {
   let empty = graph_vertices(6)
-  assert_true(closed_progress(6, 0).verify_closure(empty, 6, []))
-  assert_false(closed_progress(6, 0).verify_closure(empty, 5, []))
-  assert_false(closed_progress(6, 0).verify_closure(empty, 7, []))
+  assert_true(closed_progress(6, 0).verify_closure(empty, 6, 6, []))
+  assert_false(closed_progress(6, 0).verify_closure(empty, 5, 5, []))
+  assert_false(closed_progress(6, 0).verify_closure(empty, 7, 7, []))
   let single = graph_vertices(7)
-  assert_true(closed_progress(7, 0).verify_closure(single, 7, []))
-  assert_false(closed_progress(7, 0).verify_closure(single, 6, []))
-  assert_false(closed_progress(7, 0).verify_closure(empty, 6, []))
+  assert_true(closed_progress(7, 0).verify_closure(single, 7, 7, []))
+  assert_false(closed_progress(7, 0).verify_closure(single, 6, 6, []))
+  assert_false(closed_progress(7, 0).verify_closure(empty, 6, 6, []))
   let mut pending = @transition.GraphProgress::new(7, 0)
   for _ in 0..<7 {
     pending = pending.reserve().unwrap()
   }
-  assert_false(pending.verify_closure(single, 7, []))
+  assert_false(pending.verify_closure(single, 7, 7, []))
+}
+
+///|
+test "closure distinguishes explicit builtin roots from discovered nodes" {
+  let vertices = graph_vertices(9)
+  let progress = closed_progress(9, 1)
+  let edge : @transition.Occurrence[Int32] = {
+    owner: 7,
+    target: 8,
+    reference: 108,
+  }
+  assert_true(progress.verify_closure(vertices, 7, 8, [edge]))
+  assert_false(progress.verify_closure(vertices, 7, 7, [edge]))
+  assert_false(progress.verify_closure(vertices, 8, 8, [edge]))
+  assert_false(progress.verify_closure(vertices, 7, 6, [edge]))
+  assert_false(progress.verify_closure(vertices, 6, 8, [edge]))
 }
 
 ///|
@@ -145,10 +161,10 @@ test "closure matches all occurrences and rejects wrong identities or slots" {
     reference: 108,
   }
   let progress = closed_progress(9, 3)
-  assert_true(progress.verify_closure(vertices, 7, [first, first, second]))
-  assert_false(progress.verify_closure(vertices, 7, [first, second]))
-  assert_false(progress.verify_closure(vertices, 7, [second, first, first]))
-  assert_false(progress.verify_closure(vertices, 7, [first, first, first]))
+  assert_true(progress.verify_closure(vertices, 7, 7, [first, first, second]))
+  assert_false(progress.verify_closure(vertices, 7, 7, [first, second]))
+  assert_false(progress.verify_closure(vertices, 7, 7, [second, first, first]))
+  assert_false(progress.verify_closure(vertices, 7, 7, [first, first, first]))
   let invalid : Array[@transition.Occurrence[Int32]] = [
     { owner: 7, target: 7, reference: 108, },
     { owner: 8, target: 8, reference: 108, },
@@ -158,7 +174,7 @@ test "closure matches all occurrences and rejects wrong identities or slots" {
     { owner: 7, target: 8, reference: 107, },
   ]
   for bad in invalid {
-    assert_false(progress.verify_closure(vertices, 7, [first, first, bad]))
+    assert_false(progress.verify_closure(vertices, 7, 7, [first, first, bad]))
   }
   let incorrect = ReadOnlyArray::makei(9, fn(slot) {
     if slot == 8 {
@@ -167,5 +183,5 @@ test "closure matches all occurrences and rejects wrong identities or slots" {
       vertices[slot]
     }
   })
-  assert_false(progress.verify_closure(incorrect, 7, [first, first, second]))
+  assert_false(progress.verify_closure(incorrect, 7, 7, [first, first, second]))
 }

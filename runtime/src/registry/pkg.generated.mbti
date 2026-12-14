@@ -19,6 +19,7 @@ pub fn Registry::lookup(Self, @core.TypeRef) -> Result[@core.TypeDesc, @core.Ref
 
 type RegistryBuilder
 pub fn RegistryBuilder::add_batch(Self, Array[@core.TypeDesc]) -> Result[Unit, @core.ReflectError]
+pub fn RegistryBuilder::add_batch_with_roots(Self, Array[@core.TypeDesc], Array[@core.TypeRef]) -> Result[Unit, @core.ReflectError]
 pub fn RegistryBuilder::freeze(Self) -> Result[Registry, @core.ReflectError]
 pub fn RegistryBuilder::new() -> Self
 pub fn RegistryBuilder::with_limits(GraphLimits) -> Self

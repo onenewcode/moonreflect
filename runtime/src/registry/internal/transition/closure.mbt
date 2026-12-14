@@ -44,18 +44,20 @@ fn[Key] check_vertices(
 
 ///|
 /// Accept only a drained queue with its charged nodes and edge occurrences.
-/// The mandatory six scalars precede all registered Named roots. Every other
-/// node must be a builtin first discovered by an edge from an earlier node.
+/// The six scalars precede Named roots up to `named_end` (exclusive), then
+/// explicit builtin roots up to `roots` (exclusive). Each later node must be
+/// a builtin first discovered by an edge from an earlier node.
 /// Each occurrence must resolve to its full identity. An accepted queue is
 /// contained in every set that includes the roots and follows these edges.
 pub fn[Key : Eq] GraphProgress::verify_closure(
   self : GraphProgress,
   vertices : ReadOnlyArray[Vertex[Key]],
+  named_end : Int32,
   roots : Int32,
   edges : ReadOnlyArray[Occurrence[Key]],
 ) -> Bool where {
   proof_ensure: result => {
-    result → certified_graph(self, vertices, roots, edges)
+    result → certified_graph(self, vertices, named_end, roots, edges)
   },
 } {
   if self.nodes != vertices.length() ||
@@ -65,9 +67,10 @@ pub fn[Key : Eq] GraphProgress::verify_closure(
     self.node_limit > 10000 ||
     self.edges > self.edge_limit ||
     self.edge_limit > 100000 ||
-    roots < 6 ||
+    named_end < 6 ||
+    roots < named_end ||
     roots > vertices.length() ||
-    !check_vertices(vertices, roots) {
+    !check_vertices(vertices, named_end) {
     false
   } else {
     for offset = 0, seen = roots; offset < edges.length(); {
@@ -91,7 +94,7 @@ pub fn[Key : Eq] GraphProgress::verify_closure(
       proof_invariant: discovered(edges, roots, seen, offset),
       proof_invariant: required_prefix(edges, roots, seen, vertices.length()),
       proof_yield: result => {
-        result → certified_graph(self, vertices, roots, edges)
+        result → certified_graph(self, vertices, named_end, roots, edges)
       },
     }
   }

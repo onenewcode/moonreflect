@@ -132,10 +132,15 @@ fn encode_enum(instance : @schema.Instance) -> String {
         }
         @schema.ResolvedPayload::Named(fields) => {
           let names : Array[String] = []
-          for field in fields {
-            names.push(field.name)
+          for index, _ in fields {
+            names.push("_hidden_\{index}")
           }
-          lines.push("    \{repr}::\{case_item.name}(\{names.join(", ")}) => {")
+          let pattern = if names.is_empty() {
+            ""
+          } else {
+            "(" + names.join(", ") + ")"
+          }
+          lines.push("    \{repr}::\{case_item.name}\{pattern} => {")
           for name in names {
             lines.push("      ignore(\{name})")
           }
@@ -181,13 +186,18 @@ fn encode_enum(instance : @schema.Instance) -> String {
         for index, field in fields {
           names.push(
             if field.reflect {
-              field.name
+              "v\{index}"
             } else {
               "_hidden_\{index}"
             },
           )
         }
-        lines.push("    \{repr}::\{case_item.name}(\{names.join(", ")}) => {")
+        let pattern = if names.is_empty() {
+          ""
+        } else {
+          "(" + names.join(", ") + ")"
+        }
+        lines.push("    \{repr}::\{case_item.name}\{pattern} => {")
         let count = fields.filter(fn(f) { f.reflect }).length()
         lines.push(
           "      match ctx.check_children(\{count}) { Ok(_) => (), Err(e) => return Err(e) }",
@@ -199,7 +209,7 @@ fn encode_enum(instance : @schema.Instance) -> String {
               "      let c\{index.to_string()} = match ctx.case(\{case_item.id.to_string()}).descend(@core.PathSegment::Field(\{field.id.to_string()})) { Ok(v) => v, Err(e) => return Err(e) }",
             )
             lines.push(
-              "      let e\{index.to_string()} = match \{encode_fn_of(field.type_ref)}(\{field.name}, c\{index.to_string()}) { Ok(v) => v, Err(e) => return Err(e) }",
+              "      let e\{index.to_string()} = match \{encode_fn_of(field.type_ref)}(\{names[index]}, c\{index.to_string()}) { Ok(v) => v, Err(e) => return Err(e) }",
             )
             entries.push("(\{field.id.to_string()}, e\{index.to_string()})")
           } else {
