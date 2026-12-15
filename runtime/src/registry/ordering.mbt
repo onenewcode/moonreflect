@@ -1,16 +1,17 @@
 ///|
 fn tag_rank(tag : @core.BuiltinTag) -> Int32 {
-  match tag {
-    Unit => 0
-    Bool => 1
-    Int => 2
-    Int64 => 3
-    Double => 4
-    String => 5
-    Array => 6
-    Option => 7
-    Result => 8
+  let kind : @order.BuiltinTagKind = match tag {
+    Unit => Unit
+    Bool => Bool
+    Int => Int
+    Int64 => Int64
+    Double => Double
+    String => String
+    Array => Array
+    Option => Option
+    Result => Result
   }
+  @order.tag_rank(kind)
 }
 
 ///|
@@ -26,14 +27,12 @@ fn compare_ascii(a : String, b : String) -> Int32 {
   }
   let common = aa.length().min(bb.length())
   for i in 0..<common {
-    if aa[i] < bb[i] {
-      return -1
-    }
-    if aa[i] > bb[i] {
-      return 1
+    let cmp = @order.compare_int32(aa[i].to_int(), bb[i].to_int())
+    if cmp != 0 {
+      return cmp
     }
   }
-  aa.length().compare(bb.length())
+  @order.compare_int32(aa.length(), bb.length())
 }
 
 ///|
@@ -50,23 +49,20 @@ fn compare_ref(
     return order
   }
   let mut order = match (a.builtin_tag(), b.builtin_tag()) {
-    (Some(at), Some(bt)) => tag_rank(at).compare(tag_rank(bt))
+    (Some(at), Some(bt)) => @order.compare_int32(tag_rank(at), tag_rank(bt))
     (Some(_), None) => -1
     (None, Some(_)) => 1
     (None, None) => {
       let ak = a.type_key().unwrap()
       let bk = b.type_key().unwrap()
       let ns = compare_ascii(ak.namespace_name(), bk.namespace_name())
-      if ns != 0 {
-        ns
+      let name = if ns != 0 { 0 } else { compare_ascii(ak.name(), bk.name()) }
+      let version = if ns != 0 || name != 0 {
+        0
       } else {
-        let name = compare_ascii(ak.name(), bk.name())
-        if name != 0 {
-          name
-        } else {
-          ak.schema_version().compare(bk.schema_version())
-        }
+        @order.compare_int32(ak.schema_version(), bk.schema_version())
       }
+      @order.compare_step(ns, @order.compare_step(name, version))
     }
   }
   if order == 0 {
@@ -79,7 +75,7 @@ fn compare_ref(
       }
     }
     if order == 0 {
-      order = aa.length().compare(ba.length())
+      order = @order.compare_int32(aa.length(), ba.length())
     }
   }
   memo.set((a, b), order)

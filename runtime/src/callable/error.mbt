@@ -72,13 +72,21 @@ struct CallError {
 }
 
 ///|
+fn execution_from_receipt(receipt : @protocol.ReceiptState) -> Execution {
+  match receipt {
+    @protocol.NotStarted => NotStarted
+    @protocol.Entered => Entered
+  }
+}
+
+///|
 fn registration_error(code : CallCode, index : Int32?) -> CallError {
   {
     category: code,
     phase: Registration,
     position: index,
     location: [],
-    receipt: NotStarted,
+    receipt: execution_from_receipt(@protocol.receipt_for_pre_entry_error()),
   }
 }
 
@@ -124,7 +132,13 @@ fn pre_entry_error(
   stage : CallStage,
   position : Int32?,
 ) -> CallError {
-  { category: code, phase: stage, position, location: [], receipt: NotStarted, }
+  {
+    category: code,
+    phase: stage,
+    position,
+    location: [],
+    receipt: execution_from_receipt(@protocol.receipt_for_pre_entry_error()),
+  }
 }
 
 ///|

@@ -63,33 +63,38 @@ async fn ensure_directory(path : String) -> Result[Bool, @schema.SchemaError] {
 
 ///|
 fn valid_owned_name(name : String) -> Bool {
-  if name.is_empty() ||
-    name == "." ||
-    name == ".." ||
-    name == GENERATED_MANIFEST_FILE {
+  if !@validate.valid_owned_name_header(
+      name.length(),
+      name == ".",
+      name == "..",
+      name == GENERATED_MANIFEST_FILE,
+    ) {
     return false
   }
+  let mut ok = true
   for ch in name {
-    match ch {
-      'A'..<='Z' | 'a'..<='z' | '0'..<='9' | '_' | '.' | '-' => ()
-      _ => return false
+    ok = @validate.step_owned_name(ok, ch.to_int())
+    if !ok {
+      return false
     }
   }
-  true
+  ok
 }
 
 ///|
 fn valid_hex_digest(text : String) -> Bool {
-  if text.length() != 64 {
+  let len = text.length()
+  if !@validate.valid_hex_digest_length(len) {
     return false
   }
+  let mut ok = true
   for ch in text {
-    match ch {
-      'a'..<='f' | '0'..<='9' => ()
-      _ => return false
+    ok = @validate.step_hex_digest(ok, ch.to_int())
+    if !ok {
+      return false
     }
   }
-  true
+  @validate.finish_hex_digest(len, ok)
 }
 
 ///|

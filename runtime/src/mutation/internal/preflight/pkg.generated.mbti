@@ -1,0 +1,39 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonreflect/moonreflect/mutation/internal/preflight"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn classify_request_preflight(Int32, Int32, Bool, Bool) -> RequestCheckDecision
+
+pub fn paths_overlap(Bool, Bool) -> Bool
+
+pub fn paths_overlap_symmetric(Bool, Bool) -> Bool
+
+pub fn prefix_length_admissible(Int32, Int32) -> Bool
+
+pub fn starts_with_decision(Int32, Int32, Bool) -> Bool
+
+pub fn starts_with_reflexive(Int32) -> Bool
+
+pub fn starts_with_transitive(Int32, Int32, Int32) -> Bool
+
+pub fn valid_patch_target(Int32, Bool) -> Bool
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum RequestCheckDecision {
+  Admit
+  GlobalEditLimitExceeded
+  PathLimitExceeded
+  GrantUnavailable
+  EmptyPatch
+}
+
+// Type aliases
+
+// Traits

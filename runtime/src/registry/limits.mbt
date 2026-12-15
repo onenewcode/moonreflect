@@ -16,7 +16,7 @@ pub fn GraphLimits::new(
   max_nodes : Int32,
   max_edges : Int32,
 ) -> Result[GraphLimits, @core.ReflectError] {
-  if max_nodes < 0 || max_nodes > 10000 || max_edges < 0 || max_edges > 100000 {
+  if !@order.valid_graph_limits(max_nodes, max_edges) {
     return Err(error(@core.LimitExceeded))
   }
   Ok({ nodes: max_nodes, edges: max_edges, })

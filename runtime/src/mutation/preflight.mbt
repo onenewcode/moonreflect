@@ -5,24 +5,38 @@ fn[T, E] check_request(
   edits : Array[Edit],
   limits : RebuildLimits,
 ) -> Result[Array[Edit], WriteError] {
-  if edits.length() > limits.max_edits {
-    return Err(failure(LimitExceeded, [], None))
-  }
-  for i, edit in edits {
-    if edit.target.length() > limits.max_path {
-      return Err(failure(LimitExceeded, [], Some(i)))
+  let mut first_bad_path : Int32? = None
+  if edits.length() <= limits.max_edits {
+    for i, edit in edits {
+      if edit.target.length() > limits.max_path {
+        first_bad_path = Some(i)
+        break
+      }
     }
   }
-  if !physical_equal(owner.seal, grant.seal) {
-    return Err(failure(WriteUnavailable, [], None))
-  }
-  if edits.is_empty() {
-    return Err(failure(InvalidPatch, [], None))
+  match
+    @preflight.classify_request_preflight(
+      edits.length(),
+      limits.max_edits,
+      first_bad_path is Some(_),
+      physical_equal(owner.seal, grant.seal),
+    ) {
+    @preflight.GlobalEditLimitExceeded =>
+      return Err(failure(LimitExceeded, [], None))
+    @preflight.PathLimitExceeded =>
+      return Err(failure(LimitExceeded, [], first_bad_path))
+    @preflight.GrantUnavailable =>
+      return Err(failure(WriteUnavailable, [], None))
+    @preflight.EmptyPatch => return Err(failure(InvalidPatch, [], None))
+    @preflight.Admit => ()
   }
   let batch = edits.copy()
   for i, edit in batch {
     let path = edit.target
-    if path.is_empty() || path.last() is Some(@core.Case(_)) {
+    if !@preflight.valid_patch_target(
+        path.length(),
+        path.last() is Some(@core.Case(_)),
+      ) {
       return Err(failure(InvalidPatch, path, Some(i)))
     }
     let prefix = []
@@ -39,7 +53,10 @@ fn[T, E] check_request(
     }
     for j = 0; j < i; j = j + 1 {
       let previous = batch[j].target
-      if starts_with(path, previous) || starts_with(previous, path) {
+      if @preflight.paths_overlap(
+          starts_with(path, previous),
+          starts_with(previous, path),
+        ) {
         return Err(failure(InvalidPatch, path, Some(i)))
       }
     }

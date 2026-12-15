@@ -28,7 +28,7 @@ suite 接受 `--root PATH` 和 `--evidence-dir PATH`。默认从当前目录向�
 
 Windows/Linux 主机执行未由 macOS 的三后端测试替代。实际运行结果及仍未执行的 gate 见 [V2-QA 交接](../../docs/delivery/v2-qa-integration.md)。旧目录已按登记清单删除；迁移继承者、摘要与结果见最终集成记录。
 
-复跑器 `python3 tools/dev/evidence/validate.py <mode>` 记录每条 argv、cwd、退出码、stdout/stderr 日志与 SHA256。`matrix` 按实际包清单检查两个 native 工具、runtime 与独立 tests 的三后端。`suites` 执行完整十套。`forward` 用实际两个 release artifact 验证 16 对流、退出码与 cwd，包括 11 对基础场景和 5 对参数及输出所有权拒绝场景。`reproduce` 要求同一已提交候选的 release 与精确 clone。`prove` 的范围见下文。可用 `--evidence-dir PATH` 为本轮顶层命令记录选择独立目录，既有同模式台账追加，日志不覆盖。suite 子报告仍按 dev CLI 的证据路径约定保存。
+复跑器 `moon -C tools/dev run src/cmd/main --target native -- <mode>` 记录每条 argv、cwd、退出码、stdout/stderr 日志与 SHA256。`matrix` 按实际包清单检查两个 native 工具、runtime 与独立 tests 的三后端。`suites` 执行完整十套。`forward` 用实际两个 release artifact 验证 16 对流、退出码与 cwd，包括 11 对基础场景和 5 对参数及输出所有权拒绝场景。`reproduce` 要求同一已提交候选的 release 与精确 clone。`prove` 的范围见下文。可用 `--evidence-dir PATH` 为本轮顶层命令记录选择独立目录，既有同模式台账追加，日志不覆盖。suite 子报告仍按 dev CLI 的证据路径约定保存。
 
 `generator` 的完整清单新增八行。真实 CLI 先生成无重复的基准输出，再对根置换、重复根执行只读 `--check`。两个结构身份不同的根可映射到相同适配器名称。该样例在 schema 校验和 IR 导出时通过，在生成和检查时均须报告 `DescriptorConflict` 并退出 2。最后用基准输入确认原输出未变。
 

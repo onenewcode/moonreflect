@@ -72,7 +72,12 @@ pub fn[A, E, U, B] ArgsCodec::append(
         @access.snapshot(reader, value, call.metadata, call.remaining_limits()) {
         Err(error) =>
           return Err(Framework(call.argument_error(index, type_ref, error)))
-        Ok(_) => call.remaining -= value.node_count()
+        Ok(_) =>
+          call.remaining = @protocol.deduct_remaining(
+            call.remaining,
+            value.node_count(),
+            call.limits.max_nodes(),
+          )
       }
       if call.cancel.is_cancelled() {
         return Err(
@@ -121,6 +126,6 @@ fn Invocation::argument_error(
       Some(self.inputs[index]),
       error.path(),
     ),
-    receipt: NotStarted,
+    receipt: execution_from_receipt(@protocol.receipt_for_pre_entry_error()),
   }
 }

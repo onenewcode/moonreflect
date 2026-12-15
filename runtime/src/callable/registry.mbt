@@ -35,10 +35,7 @@ pub fn CallRegistryBuilder::with_limits(
   max_entries : Int32,
   max_references : Int32,
 ) -> Result[CallRegistryBuilder, CallError] {
-  if max_entries < 0 ||
-    max_entries > MAX_ENTRIES ||
-    max_references < 0 ||
-    max_references > MAX_REFERENCES {
+  if !@protocol.valid_registry_limits(max_entries, max_references) {
     return Err(registration_error(LimitExceeded, None))
   }
   Ok({

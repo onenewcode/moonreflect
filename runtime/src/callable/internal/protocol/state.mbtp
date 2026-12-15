@@ -1,0 +1,27 @@
+predicate is_entered(r : ReceiptState) {
+  match r {
+    Entered => true
+    NotStarted => false
+  }
+}
+
+predicate is_not_started(r : ReceiptState) {
+  match r {
+    NotStarted => true
+    Entered => false
+  }
+}
+
+predicate is_acquired(d : GuardDecision) {
+  match d {
+    Acquired => true
+    RejectCallInProgress => false
+  }
+}
+
+predicate is_call_in_progress(d : GuardDecision) {
+  match d {
+    RejectCallInProgress => true
+    Acquired => false
+  }
+}

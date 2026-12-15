@@ -1,0 +1,41 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonreflect/moonreflect/mutation/internal/budget"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn case_depth(Int32, Int32) -> Int32
+
+pub fn charge_copy_node(Int32, Int32, Int32, Int32) -> CopyChargeResult
+
+pub fn charge_used(Int32, Int32, Int32) -> Int32
+
+pub fn charge_work(Int32, Int32, Int32) -> Int32
+
+pub fn check_children(Int32, Int32) -> Bool
+
+pub fn check_text(Int32, Int32) -> Bool
+
+pub fn descend(Int32, Int32) -> Int32
+
+pub fn valid_edit_path_length(Int32) -> Bool
+
+pub fn valid_full_limits(Int32, Int32, Int32, Int32, Int32, Int32, Int32) -> Bool
+
+pub fn valid_rebuild_limits(Int32, Int32, Int32) -> Bool
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct CopyChargeResult {
+  ok : Bool
+  nodes_used : Int32
+  work_used : Int32
+}
+
+// Type aliases
+
+// Traits

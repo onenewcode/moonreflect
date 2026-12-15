@@ -56,9 +56,13 @@ priv struct Invocation {
 fn Invocation::remaining_limits(self : Invocation) -> @access.SnapshotLimits {
   // A successful snapshot consumes at most the remaining budget. All other
   // limits are copied from a validated SnapshotLimits, so this cannot widen one.
+  let remaining = @protocol.clamp_remaining(
+    self.remaining,
+    self.limits.max_nodes(),
+  )
   @access.SnapshotLimits::new(
     self.limits.max_depth(),
-    self.remaining,
+    remaining,
     self.limits.max_children(),
     self.limits.max_text_bytes(),
   ).unwrap()
@@ -71,10 +75,13 @@ fn[T] Invocation::project(
   output : T,
   origin : BusinessOrigin?,
 ) -> Result[CallReport, CallError] {
-  let (receipt, index) = match origin {
-    Some(Arguments(index, _)) => (NotStarted, Some(index))
-    _ => (Entered, None)
+  let (is_arg_rejection, index) = match origin {
+    Some(Arguments(index, _)) => (true, Some(index))
+    _ => (false, None)
   }
+  let receipt = execution_from_receipt(
+    @protocol.receipt_for_projection(is_arg_rejection),
+  )
   match
     @access.snapshot(adapter, output, self.metadata, self.remaining_limits()) {
     Err(error) =>
@@ -187,14 +194,15 @@ pub fn Invoker::invoke(
   limits : CallLimits,
   cancel : CancelToken,
 ) -> Result[CallReport, CallError] {
-  if args.length() > limits.count {
+  if !@protocol.fits_argument_limit(args.length(), limits.count) {
     return Err(pre_entry_error(LimitExceeded, Resolve, None))
   }
   let entry = match self.registry.resolve(key, grant) {
     Err(error) => return Err(error)
     Ok(entry) => entry
   }
-  if self.busy {
+  let guard_transition = @protocol.try_acquire(self.busy)
+  if guard_transition.decision is @protocol.RejectCallInProgress {
     return Err(pre_entry_error(CallInProgress, Resolve, None))
   }
   if cancel.is_cancelled() {
@@ -203,7 +211,7 @@ pub fn Invoker::invoke(
   if args.length() != entry.desc.ordered.length() {
     return Err(pre_entry_error(ArgumentCountMismatch, Arguments, None))
   }
-  self.busy = true
+  self.busy = guard_transition.next_busy
   let result = (entry.dispatch)({
     metadata: self.registry.metadata,
     inputs: args.copy(),
@@ -212,6 +220,6 @@ pub fn Invoker::invoke(
     limits: limits.limits,
     remaining: limits.limits.max_nodes(),
   })
-  self.busy = false
+  self.busy = @protocol.release(self.busy)
   result
 }

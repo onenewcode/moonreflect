@@ -4,6 +4,7 @@ import {
   "moonreflect/gen/internal/schema",
   "moonreflect/gen/internal/codegen",
   "moonreflect/gen/internal/host",
+  "moonreflect/gen/internal/output/internal/validate",
 }
 
 import {

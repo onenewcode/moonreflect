@@ -1,0 +1,49 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonreflect/moonreflect/registry/internal/order"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn compare_builtin_presence(Bool, Bool, Int32, Int32) -> Int32
+
+pub fn compare_builtin_presence_antisymmetric(Bool, Bool, Int32, Int32) -> Bool
+
+pub fn compare_int32(Int32, Int32) -> Int32
+
+pub fn compare_int32_antisymmetric(Int32, Int32) -> Bool
+
+pub fn compare_int32_reflexive(Int32) -> Bool
+
+pub fn compare_step(Int32, Int32) -> Int32
+
+pub fn compare_step_antisymmetric(Int32, Int32) -> Bool
+
+pub fn compare_step_reflexive() -> Bool
+
+pub fn tag_rank(BuiltinTagKind) -> Int32
+
+pub fn tag_rank_injective(BuiltinTagKind, BuiltinTagKind) -> Bool
+
+pub fn valid_graph_limits(Int32, Int32) -> Bool
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum BuiltinTagKind {
+  Unit
+  Bool
+  Int
+  Int64
+  Double
+  String
+  Array
+  Option
+  Result
+}
+
+// Type aliases
+
+// Traits

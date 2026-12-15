@@ -15,7 +15,7 @@ pub fn CallLimits::new(
   max_arguments : Int32,
   snapshot_limits : @access.SnapshotLimits,
 ) -> Result[CallLimits, CallError] {
-  if max_arguments < 0 || max_arguments > MAX_ARGUMENTS {
+  if !@protocol.valid_max_arguments(max_arguments) {
     return Err(registration_error(LimitExceeded, None))
   }
   Ok({ count: max_arguments, limits: snapshot_limits, })

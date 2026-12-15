@@ -104,7 +104,7 @@ pub fn Edit::replace(
   path : Array[@core.PathSegment],
   value : @core.Value,
 ) -> Result[Edit, WriteError] {
-  if path.length() > 128 {
+  if !@budget.valid_edit_path_length(path.length()) {
     return Err(failure(LimitExceeded, [], None))
   }
   Ok({ target: path.copy(), value, })
@@ -144,12 +144,7 @@ pub fn RebuildLimits::new(
   max_work : Int32,
   snapshot_limits : @access.SnapshotLimits,
 ) -> Result[RebuildLimits, WriteError] {
-  if max_edits < 0 ||
-    max_edits > 256 ||
-    max_path < 0 ||
-    max_path > 128 ||
-    max_work < 0 ||
-    max_work > 1000000 {
+  if !@budget.valid_rebuild_limits(max_edits, max_path, max_work) {
     return Err(failure(LimitExceeded, [], None))
   }
   Ok({ max_edits, max_path, max_work, snapshot: snapshot_limits, })

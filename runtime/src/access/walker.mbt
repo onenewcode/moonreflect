@@ -15,7 +15,7 @@ pub fn WalkLimits::new(
   max_depth : Int32,
   max_visits : Int32,
 ) -> Result[WalkLimits, @core.ReflectError] {
-  if max_depth < 0 || max_visits < 0 {
+  if !@walker.valid_walk_limits(max_depth, max_visits) {
     return Err(access_error(@core.LimitExceeded, []))
   }
   Ok({ max_depth, max_visits, })
@@ -258,13 +258,16 @@ fn walk_node(
   depth : Int32,
   visits : Array[Int32],
 ) -> WalkOutcome {
-  if depth > limits.max_depth {
+  let step = @walker.enter_node(
+    depth,
+    limits.max_depth,
+    visits[0],
+    limits.max_visits,
+  )
+  if !step.ok {
     return WalkerError(access_error(@core.LimitExceeded, path))
   }
-  if visits[0] >= limits.max_visits {
-    return WalkerError(access_error(@core.LimitExceeded, path))
-  }
-  visits[0] = visits[0] + 1
+  visits[0] = step.next_visits
   let type_ref = value.type_ref()
   match (visitor.enter)(value, type_ref, path.copy(), depth) {
     Err(error) => return VisitorError(error)

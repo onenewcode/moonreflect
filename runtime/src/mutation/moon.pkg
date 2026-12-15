@@ -2,4 +2,6 @@ import {
   "moonreflect/moonreflect/core",
   "moonreflect/moonreflect/registry",
   "moonreflect/moonreflect/access",
+  "moonreflect/moonreflect/mutation/internal/budget",
+  "moonreflect/moonreflect/mutation/internal/preflight",
 }

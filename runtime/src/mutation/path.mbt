@@ -169,7 +169,7 @@ fn starts_with(
   path : Array[@core.PathSegment],
   prefix : Array[@core.PathSegment],
 ) -> Bool {
-  if prefix.length() > path.length() {
+  if !@preflight.prefix_length_admissible(path.length(), prefix.length()) {
     return false
   }
   for i, step in prefix {

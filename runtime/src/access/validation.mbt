@@ -1,20 +1,18 @@
 ///|
-fn utf8_bytes(value : String) -> Int32 {
+fn utf8_bytes_within(value : String, max_bytes : Int32) -> Bool {
   let mut bytes = 0
   for character in value.iter() {
-    let code = character.to_int()
-    let width = if code <= 0x7f {
-      1
-    } else if code <= 0x7ff {
-      2
-    } else if code <= 0xffff {
-      3
-    } else {
-      4
+    let next = @walker.accumulate_utf8_bytes(
+      bytes,
+      character.to_int(),
+      max_bytes,
+    )
+    if next < 0 {
+      return false
     }
-    bytes = bytes + width
+    bytes = next
   }
-  bytes
+  true
 }
 
 ///|
@@ -46,7 +44,7 @@ fn validate_value(
         Some(@core.String) =>
           match value.as_string() {
             Ok(text) =>
-              if utf8_bytes(text) > limits.max_text_bytes() {
+              if !utf8_bytes_within(text, limits.max_text_bytes()) {
                 Err(access_error(@core.LimitExceeded, path))
               } else {
                 Ok(())

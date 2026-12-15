@@ -33,7 +33,7 @@ moon -C tools/dev run src/cmd/main --target native -- schema
 moon -C tools/dev run src/cmd/main --target native -- generator
 ```
 
-锁定 workspace 的命令应显式选择包。上面的 native 命令是入口示例。`python3 tools/dev/evidence/validate.py matrix` 动态选择四个成员的全部源码包，执行 runtime/tests 的 `wasm-gc/js/native` 矩阵和两个工具的 native 矩阵。验证要求见[开发验收规范](docs/acceptance/01-development-acceptance.md)。
+锁定 workspace 的命令应显式选择包。上面的 native 命令是入口示例。`moon -C tools/dev run src/cmd/main --target native -- matrix` 动态选择四个成员的全部源码包，执行 runtime/tests 的 `wasm-gc/js/native` 矩阵和两个工具的 native 矩阵。验证要求见[开发验收规范](docs/acceptance/01-development-acceptance.md)。
 
 用户再生成直接调用 gen，参数前没有 `gen` 子命令：
 

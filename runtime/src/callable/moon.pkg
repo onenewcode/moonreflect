@@ -2,6 +2,7 @@ import {
   "moonreflect/moonreflect/core",
   "moonreflect/moonreflect/access",
   "moonreflect/moonreflect/registry",
+  "moonreflect/moonreflect/callable/internal/protocol",
 }
 
 import {

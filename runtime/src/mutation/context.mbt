@@ -43,13 +43,14 @@ fn CopyBudget::charge(
   depth : Int32,
   path : Array[@core.PathSegment],
 ) -> Result[Unit, @core.ReflectError] {
-  if depth > self.object.max_depth() || self.work.val == 0 {
+  let next_work = @budget.charge_work(self.work.val, 1, 1000000)
+  if depth > self.object.max_depth() || next_work < 0 {
     return self.reject(@core.ReflectError::new(@core.LimitExceeded, path))
   }
   match self.object.take_node(path) {
     Err(error) => self.reject(error)
     Ok(_) => {
-      self.work.val -= 1
+      self.work.val = next_work
       Ok(())
     }
   }
@@ -66,7 +67,7 @@ pub fn RebuildContext::check_children(
   if self.budget.unavailable() is Some(error) {
     return Err(error)
   }
-  if count < 0 || count > self.budget.object.max_children() {
+  if !@budget.check_children(count, self.budget.object.max_children()) {
     return self.budget.reject(
       @core.ReflectError::new(@core.LimitExceeded, self.path),
     )
@@ -123,7 +124,12 @@ pub fn RebuildContext::descend(
     Some(step) if !self.hidden => extended(self.path, step)
     _ => self.path
   }
-  let depth = self.depth + 1
+  let depth = @budget.descend(self.depth, self.budget.object.max_depth())
+  if depth < 0 {
+    return self.budget.reject(
+      @core.ReflectError::new(@core.LimitExceeded, path),
+    )
+  }
   match self.budget.charge(depth, path) {
     Err(error) => Err(error)
     Ok(_) =>
@@ -155,5 +161,6 @@ pub fn RebuildContext::case(
       @core.ReflectError::new(@core.UnsupportedType, self.path),
     )
   }
-  Ok({ ..self, path: extended(self.path, @core.Case(id)), })
+  let depth = @budget.case_depth(self.depth, self.budget.object.max_depth())
+  Ok({ ..self, depth, path: extended(self.path, @core.Case(id)), })
 }
