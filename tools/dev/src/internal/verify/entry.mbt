@@ -1,7 +1,9 @@
 ///|
 /// Executes one native validation suite, QA driver mode (`matrix`, `suites`,
-/// `forward`, `reproduce`, `prove`), or the historical caller audit using
-/// complete process arguments, including the executable at index zero.
+/// `forward`, `reproduce`, `prove`), generator QA/finish mode (`gen-qa`,
+/// `gen-finish`), package-consumer check (`package-consumer`), or the
+/// historical caller audit using complete process arguments, including the
+/// executable at index zero.
 /// Commands use explicit argument arrays and never fall back to an interpreter.
 /// Returns zero only when the selected checks pass; malformed arguments return
 /// two. Suite reports bind tracked source bytes and retain command logs; release
@@ -23,6 +25,146 @@ pub async fn run(args : Array[String]) -> Int32 {
     return 2
   }
   let suite = args[1]
+  if suite == "fv-runtime" {
+    let mut repository = root
+    let mut evidence : String? = None
+    let mut target : String? = None
+    let mut mutations = false
+    let mut i = 2
+    while i < args.length() {
+      match args[i] {
+        "--help" | "-h" => {
+          println(
+            "usage: moonreflect-dev fv-runtime <all|collections|identity|identity-bridge|registry|registry-bridge|value|budget|isolation|collection-mutations|identity-mutations|registry-mutations|bridge-mutations> [--mutations] [--root PATH] [--evidence-dir PATH]",
+          )
+          return 0
+        }
+        "--mutations" => {
+          mutations = true
+          i = i + 1
+        }
+        "--root" | "--evidence-dir" => {
+          if i + 1 >= args.length() {
+            return 2
+          }
+          if args[i] == "--root" {
+            repository = args[i + 1]
+          } else {
+            evidence = Some(args[i + 1])
+          }
+          i = i + 2
+        }
+        arg if !arg.has_prefix("-") && target is None => {
+          target = Some(arg)
+          i = i + 1
+        }
+        _ => return 2
+      }
+    }
+    let selected = target.unwrap_or("all")
+    let out_dir = evidence.unwrap_or(repository + "/_build/evidence/fv-runtime")
+    return @fv_runtime.run_fv_runtime(repository, out_dir, selected, mutations~)
+  }
+  if suite == "fv-gen" {
+    let mut repository = root
+    let mut evidence : String? = None
+    let mut target : String? = None
+    let mut i = 2
+    while i < args.length() {
+      match args[i] {
+        "--help" | "-h" => {
+          println(
+            "usage: moonreflect-dev fv-gen <all|effects|traversal|serialization|mutations|replay> [--root PATH] [--evidence-dir PATH]",
+          )
+          return 0
+        }
+        "--root" | "--evidence-dir" => {
+          if i + 1 >= args.length() {
+            return 2
+          }
+          if args[i] == "--root" {
+            repository = args[i + 1]
+          } else {
+            evidence = Some(args[i + 1])
+          }
+          i = i + 2
+        }
+        arg if !arg.has_prefix("-") && target is None => {
+          target = Some(arg)
+          i = i + 1
+        }
+        _ => return 2
+      }
+    }
+    let selected = target.unwrap_or("all")
+    let out_dir = evidence.unwrap_or(repository + "/_build/evidence/fv-gen")
+    return @fv_gen.run_fv_gen(repository, out_dir, selected)
+  }
+  if suite == "gen-qa" || suite == "gen-finish" {
+    let mut repository = root
+    let mut evidence : String? = None
+    let mut mode : String? = None
+    let mut i = 2
+    while i < args.length() {
+      match args[i] {
+        "--help" | "-h" => {
+          if suite == "gen-qa" {
+            println(
+              "usage: moonreflect-dev gen-qa <forward|matrix|consumers> [--root PATH] [--evidence-dir PATH]",
+            )
+          } else {
+            println(
+              "usage: moonreflect-dev gen-finish <documentation|archive|visibility|proof> [--root PATH] [--evidence-dir PATH]",
+            )
+          }
+          return 0
+        }
+        "--root" | "--evidence-dir" => {
+          if i + 1 >= args.length() {
+            return 2
+          }
+          if args[i] == "--root" {
+            repository = args[i + 1]
+          } else {
+            evidence = Some(args[i + 1])
+          }
+          i = i + 2
+        }
+        arg if !arg.has_prefix("-") && mode is None => {
+          mode = Some(arg)
+          i = i + 1
+        }
+        _ => return 2
+      }
+    }
+    let default_ev = match @env.get_env_var("MOONREFLECT_GEN_EVIDENCE") {
+      Some(val) if val != "" =>
+        if @path.Path(val).is_absolute() {
+          val
+        } else {
+          repository + "/" + val
+        }
+      _ => repository + "/_build/evidence/v2-generator"
+    }
+    let ev_dir = evidence.unwrap_or(default_ev)
+    match mode {
+      Some(selected_mode) =>
+        if suite == "gen-qa" {
+          if !["forward", "matrix", "consumers"].contains(selected_mode) {
+            return 2
+          }
+          return run_gen_qa(repository, ev_dir, selected_mode)
+        } else {
+          if !["documentation", "archive", "visibility", "proof"].contains(
+              selected_mode,
+            ) {
+            return 2
+          }
+          return run_gen_finish(repository, ev_dir, selected_mode)
+        }
+      None => return 2
+    }
+  }
   if suite == "package-consumer" {
     let mut repository = root
     let mut evidence : String? = None

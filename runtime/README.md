@@ -99,9 +99,11 @@ locked repository toolchain is moon `0.1.20261207 (454d7df)` and moonc
 `v1.0.0-rc2+ca74ebe6d`; runtime tests target wasm-gc, JS and native separately.
 The operating-system host and a compiler backend are distinct. Source
 contracts prove the internal budget store's bounded counter transitions,
-including non-mutating rejection. In the repository, `runtime/verification/verify_budget.py`
+including non-mutating rejection. In the repository,
+`moon -C tools/dev run src/cmd/main --target native -- fv-runtime budget`
 checks position-tree accounting and recursion bounds, and
-`runtime/verification/verify_isolation.py` checks recursive heap separation.
+`moon -C tools/dev run src/cmd/main --target native -- fv-runtime isolation`
+checks recursive heap separation.
 The assumptions on adapters, allocation and the compiler are documented in
 `docs/delivery/v2-runtime-budget.md` and `docs/delivery/v2-runtime-isolation.md`.
 

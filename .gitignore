@@ -2,9 +2,6 @@
 _build/
 .moon/
 .mooncakes/
-__pycache__/
-*.py[cod]
-.venv/
 
 
 

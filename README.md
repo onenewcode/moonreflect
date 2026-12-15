@@ -46,17 +46,17 @@ moon -C tools/gen run src/cmd/main --target native -- --schema ../../tests/fixtu
 
 维护者统一入口为 `moon -C tools/dev run src/cmd/main --target native -- <suite>`。suite 包括 `identity`、`metadata`、`registry`、`value`、`value-composite`、`snapshot`、`schema`、`generator`、`external-module`、`bench`、`release` 与 `clean-clone`。报告默认写入 `_build/evidence/<suite>/`，包含真实命令、退出码、测试数、日志摘要和候选绑定。`release` 聚合子报告，`clean-clone` 复制精确 HEAD 后重跑；两者都不能代替独立审查、形式化证明或发布签收。
 
-独立消费者在 `tests/src/{conformance,mutation,callable}/`，基准在 `tests/src/benchmarks/`。包级黑盒、白盒与声明 `mbt check` 示例留在 runtime。编译负例统一由 `tests/fixtures/compile-fail/manifest.json` 登记，schema 与生成消费者位于 `tests/fixtures/{schema,generator}/`。历史 handoff 保存在 [v2 fixture 历史索引](docs/delivery/v2-fixture-history/README.md)，其中原命令与计数只属于历史候选。
+独立消费者在 `tests/src/{conformance,mutation,callable}/`，基准在 `tests/src/benchmarks/`。包级黑盒、白盒与声明 `mbt check` 示例留在 runtime。编译负例统一由 `tests/fixtures/compile-fail/manifest.json` 登记，schema 与生成消费者位于 `tests/fixtures/{schema,generator}/`。
 
 推荐阅读顺序：
 
 1. [库使用指南](runtime/README.md)和[公共 API 导航](docs/api/README.md)：身份与 Value、注册冻结、typed 取样和遍历。
 2. [生成 CLI](tools/gen/README.md)和[schema 格式](spec/schema-format.md)：显式生成、输出所有权和漂移检查。
 3. [架构总览](docs/architecture/01-overview.md)、[类型、值与注册表](docs/architecture/02-type-value-registry.md)、[生成器与后端](docs/architecture/03-generation-and-backends.md)：实现边界与设计依据。
-4. [v2 方案](docs/refactoring-v2/README.md)、[一致性审计](docs/refactoring-v2/08-alignment-audit.md)、[实施台账](docs/refactoring-v2/07-implementation-status.md)和[集成记录](docs/delivery/v2-integration.md)：当前状态、精确候选、已执行证据与剩余完成门。
+4. [v2 验收表](docs/refactoring-v2/09-acceptance-status.md)与[运行时验证记录](docs/delivery/runtime-current.md)：当前状态、精确候选、已执行证据与发布条件。
 5. [多 agent 协作计划](docs/architecture/04-agent-delivery-plan.md)、[开发验收](docs/acceptance/01-development-acceptance.md)和[发布签收模板](docs/acceptance/02-release-checklist.md)：所有权、验证与签收。
 6. [MoonBit 可行性研究](docs/research/02-moonbit-feasibility.md)、[主流语言研究](docs/research/01-mainstream-reflection.md)和[ADR-0001](docs/adr/0001-reflection-boundary.md)：语言事实、探针与架构取舍。
 
 参与开发须遵循 [AGENTS.md](AGENTS.md)、[Git 工作流](docs/development/vcs-workflow.md)和[公共 API 文档与测试规则](docs/development/public-api-docs-and-tests.md)。规范优先级为 [spec/contract.md](spec/contract.md) 的 MUST/MUST NOT → 已接受 ADR → 架构说明 → 任务计划与示例。
 
-[PY-GATE](docs/delivery/py-gate.md)、[DIR-GATE](docs/delivery/dir-gate.md)、[公共 API 集成](docs/delivery/public-api-integration.md)及[M5 状态](docs/delivery/m5-status.md)保留各自历史候选的结果；不得据此填满当前发布矩阵。[证明台账](spec/verification.md)单独记录性质、假设与实现对应，局部预算转移证明不等于整个框架已证明。
+[证明台账](spec/verification.md)单独记录性质、假设与实现对应，局部预算转移证明不等于整个框架已证明。

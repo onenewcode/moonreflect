@@ -26,7 +26,7 @@ suite 接受 `--root PATH` 和 `--evidence-dir PATH`。默认从当前目录向�
 
 依次跑完十个 suite 后执行 `release`，它要求每个子报告来自相同已提交候选、catalog 行集合完整、退出码正确、日志/诊断/实际测试总数相符。`clean-clone` 复制精确 HEAD 后重新执行所有十个 suite，保留 children 报告和日志。两个命令只建立可执行证据，不代表独立审查、七项 proof、许可证或发布完成。
 
-Windows/Linux 主机执行未由 macOS 的三后端测试替代。实际运行结果及仍未执行的 gate 见 [V2-QA 交接](../../docs/delivery/v2-qa-integration.md)。旧目录已按登记清单删除；迁移继承者、摘要与结果见最终集成记录。
+Windows/Linux 主机执行未由 macOS 的三后端测试替代。实际运行结果及仍未执行的 gate 见 [v2 验收表](../../docs/refactoring-v2/09-acceptance-status.md)。
 
 复跑器 `moon -C tools/dev run src/cmd/main --target native -- <mode>` 记录每条 argv、cwd、退出码、stdout/stderr 日志与 SHA256。`matrix` 按实际包清单检查两个 native 工具、runtime 与独立 tests 的三后端。`suites` 执行完整十套。`forward` 用实际两个 release artifact 验证 16 对流、退出码与 cwd，包括 11 对基础场景和 5 对参数及输出所有权拒绝场景。`reproduce` 要求同一已提交候选的 release 与精确 clone。`prove` 的范围见下文。可用 `--evidence-dir PATH` 为本轮顶层命令记录选择独立目录，既有同模式台账追加，日志不覆盖。suite 子报告仍按 dev CLI 的证据路径约定保存。
 

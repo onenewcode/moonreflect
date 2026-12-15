@@ -141,11 +141,11 @@ assert registry availability or a license grant.
 Repository maintainers can repeat current-source checks from the repository root:
 
 ```sh
-python3 tools/gen/evidence/validate.py matrix
-python3 tools/gen/evidence/validate.py consumers
-python3 tools/gen/evidence/finish.py documentation
-python3 tools/gen/evidence/finish.py visibility
-python3 tools/gen/evidence/finish.py proof
+moon -C tools/dev run src/cmd/main --target native -- gen-qa matrix
+moon -C tools/dev run src/cmd/main --target native -- gen-qa consumers
+moon -C tools/dev run src/cmd/main --target native -- gen-finish documentation
+moon -C tools/dev run src/cmd/main --target native -- gen-finish visibility
+moon -C tools/dev run src/cmd/main --target native -- gen-finish proof
 python3 tools/gen/evidence/effects.py
 python3 tools/gen/evidence/serialization.py
 python3 tools/gen/evidence/mutations.py
@@ -172,7 +172,7 @@ payload field. Its variants also
 reverse file order. The hidden slot contains a struct and an enum that can
 both be constructed. The consumer checks that neither enters the registry.
 
-`python3 tools/gen/evidence/finish.py documentation` runs independently from
+`moon -C tools/dev run src/cmd/main --target native -- gen-finish documentation` runs independently from
 a fresh checkout. It checks every generator package for `native`, rebuilds the
 CLI, recreates the seven generated packages and runs their three-backend
 matrix before inspecting the rendered declaration and link metadata. It also

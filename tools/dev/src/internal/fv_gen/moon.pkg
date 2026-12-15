@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/core/path",
+  "moonbitlang/core/async/fs",
+  "moonreflect/dev/internal/host",
+  "moonreflect/dev/internal/fv_bridge",
+}
+
+supported_targets = "-all+native"

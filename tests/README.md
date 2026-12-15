@@ -10,6 +10,4 @@
 
 [编译负例清单](fixtures/compile-fail/manifest.json) 登记 39 个模板、44 个隔离拒绝点。只读接口占 28 点，其中 `private-access-fields` 六点逐项执行。`m6-w` 与 `m6-c` 分别占 7 点和 9 点。每点有正对照、需求、诊断类别、imports/support 和三后端集合。模板数、拒绝点数和执行次数分别统计。fixture 均在源码根之外。
 
-`fixtures/schema` 保存正负 schema，`fixtures/generator` 保存五类真实生成消费者（含单独的 `Array[Int]` 根）、所有权与漂移场景。历史 handoff 原文已归档到 docs/delivery/v2-fixture-history；旧 milestone 路径已由集成人按清单删除。执行证据、实际计数、限制与精确候选见 docs/delivery/v2-qa-integration.md。
-
-历史基线 `b6a0346` 叠加 GEN `ae7b637` 和 QA `704bf1e` 的阶段重验见 [QA 续任验证](../tools/dev/evidence/v2-qa-continuation.md)。该报告保留 `draft-worktree` 状态。`2ae0ea0` 的 release 和 clean-clone 结果见 [v2 验收表](../docs/refactoring-v2/09-acceptance-status.md)。
+`fixtures/schema` 保存正负 schema，`fixtures/generator` 保存五类真实生成消费者（含单独的 `Array[Int]` 根）、所有权与漂移场景。`2ae0ea0` 的 release 和 clean-clone 结果见 [v2 验收表](../docs/refactoring-v2/09-acceptance-status.md)。

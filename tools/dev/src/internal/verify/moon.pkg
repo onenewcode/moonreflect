@@ -8,6 +8,8 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonreflect/dev/internal/host",
   "moonreflect/dev/internal/evidence",
+  "moonreflect/dev/internal/fv_runtime",
+  "moonreflect/dev/internal/fv_gen",
 }
 
 supported_targets = "-all+native"
