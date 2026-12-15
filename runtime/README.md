@@ -2,9 +2,11 @@
 
 `moonreflect/moonreflect` provides explicit schema identities and metadata,
 atomic registration, typed read-only adapters, recursively isolated Value
-snapshots and a generic walker. The module version is `0.1.0`. Its three public
-packages are `moonreflect/moonreflect/core`, `moonreflect/moonreflect/registry`
-and `moonreflect/moonreflect/access`.
+snapshots and a generic walker. The module version is `0.1.0`. The read-only
+workflow uses `moonreflect/moonreflect/core`, `moonreflect/moonreflect/registry`
+and `moonreflect/moonreflect/access`. Two additional public packages support
+owner-authorized rebuilding and synchronous invocation. Each imports the three
+read-only packages and works independently of the other extension.
 
 A consumer declares `moonreflect/moonreflect@0.1.0` as a module dependency and
 imports the packages it uses in `moon.pkg`. During repository development,
@@ -41,6 +43,23 @@ synthesizes their descriptors. Each array can contain up to 10000 entries.
 `Adapter[T]`. A TypeKey or TypeRef is schema identity and cannot authorize a
 cast or recover an arbitrary object's fields.
 
+For an isolated update, import `moonreflect/moonreflect/mutation`. The owner
+creates a `Rebuilder[T, E]` and matching `WriteGrant[T]`, supplies a recursive
+copy operation for all state including private descendants, and validates the
+candidate. `rebuild` accepts disjoint replacements of authorized public paths
+and returns a fresh `T` on success. The owner must keep the source stable and
+restrict mutations to the private candidate. The example on `rebuild` shows
+how to create an isolated `Edit`. The repository's `tests/src/mutation`
+consumers exercise the complete rebuilding workflow.
+
+For an explicit synchronous call, import `moonreflect/moonreflect/callable`.
+Register typed codecs and result adapters with a function or a bound method,
+freeze the call registry against the metadata registry, and issue a grant for
+the selected keys. `Invoker::invoke` distinguishes `NotStarted` from `Entered`.
+Cancellation applies before business code starts. An `Entered` receipt can
+accompany a projection failure after the receiver has changed. See the
+`Invoker::invoke` example and `tests/src/callable` for executable consumers.
+
 Core stores identity arguments, canonical nodes, metadata payloads, Value
 children and error paths in private `ReadOnlyArray` fields. Public constructors
 still accept `Array`; public collection and path getters return fresh mutable
@@ -49,14 +68,14 @@ Core copies each slot in order into a new collection. Composite factories
 check the complete shape, ordered child identities and cached budgets before
 starting this copy. Repeated immutable children retain their logical counts.
 The checkout-only collection verifier checks both copy loops and reachable
-field types. Full source-heap separation during sampling remains open.
+field types. The heap proof assumes compliant adapters and stable inputs.
 The core package proves private searches over stored descriptor arrays and
 ordered comparison of stored canonical nodes and child indices. Comparison
 checks the tag or all three Named key components. Hash collisions still require
 full equality. Normalization checks work and depth before merging, translates
 ordered child indices through fixed buffers and bounds each new node and edge
-count. These helpers carry source contracts. The mutable `Array` and `Map`
-staging and its correspondence to the ordered comparison remain open.
+count. These helpers carry source contracts. The repository's `spec/verification.md`
+records the verified revisions and assumptions for normalization and equality.
 
 Snapshots contain only explicit public projections. Keep the complete source
 stable throughout sampling; adapters must check depth and collection limits
@@ -87,7 +106,7 @@ The assumptions on adapters, allocation and the compiler are documented in
 `docs/delivery/v2-runtime-budget.md` and `docs/delivery/v2-runtime-isolation.md`.
 
 From a checkout of this module, select the actual packages when checking or
-running tests. For example, `moon check src/core src/core/internal/summary src/registry src/registry/internal/transition src/access src/access/internal/budget --target native --deny-warn`
+running tests. For example, `moon check src/core src/core/internal/summary src/registry src/registry/internal/transition src/access src/access/internal/budget src/mutation src/callable --target native --deny-warn`
 checks the runtime and its internal packages. Black-box public consumers are maintained
 in the repository tests member. Generation is an explicit development
 step supplied by the separate generator product; importing the runtime never

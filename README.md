@@ -2,7 +2,7 @@
 
 moonreflect 提供显式类型元数据、注册表、typed `Adapter[T]` 和递归隔离的只读 `Value` 快照。TypeKey 表示 schema 身份，不是类型强转证明。框架采用显式接入与开发期生成，不发现任意对象的字段，不依赖布局、FFI 或后端属性扫描。
 
-v2 重构方案按**四个 workspace 成员、两个对外产品**组织。组合候选含 21 个源码包，分别为 runtime 6、gen 9、dev 4、tests 2。`2ae0ea0` 的七项形式化验证义务均在[证明台账](spec/verification.md)所列假设下通过。许可证仍待权利人授权，公开发布 **NOT READY**。各门、精确候选和实际结果见[验收表](docs/refactoring-v2/09-acceptance-status.md)。[实施台账](docs/refactoring-v2/07-implementation-status.md)和[历史一致性审计](docs/refactoring-v2/08-alignment-audit.md)保留先前候选记录。
+四个 workspace 成员共 25 个源码包，分别为 runtime 8、gen 9、dev 4、tests 4。库和生成 CLI 是两个对外产品。`2ae0ea0` 的七项形式化验证义务均在[证明台账](spec/verification.md)所列假设下通过。该候选的包清单、执行结果和发布条件见 [v2 验收表](docs/refactoring-v2/09-acceptance-status.md)。后续注册表和取样预算变更见[运行时验证记录](docs/delivery/runtime-current.md)。
 
 | 成员 | 角色与导航 | 对外分发 |
 | --- | --- | --- |
@@ -11,17 +11,20 @@ v2 重构方案按**四个 workspace 成员、两个对外产品**组织。组�
 | `tools/dev/` | `moonreflect/dev`；[维护者验收与证据工具](tools/dev/README.md) | 否 |
 | `tests/` | `moonreflect/tests`；[独立公共消费者与基准](tests/README.md) | 否 |
 
-四成员均使用 `source = "src"`；runtime 公共包身份保持 `moonreflect/moonreflect/{core,registry,access}`。`core` 不依赖 registry，`registry` 只依赖 core，`access` 依赖二者。runtime 不依赖 gen/dev；gen 的实现包和 dev 的维护包位于各自受编译器限制的 `internal/` 中。
+四成员均使用 `source = "src"`。库的五个公共包位于 `moonreflect/moonreflect/` 下。`core` 定义身份、元数据与值，`registry` 导入 core，`access` 导入两者。两个可选扩展分别导入这三个包，使用方可独立选择。
 
-锁定工具链为 `moon 0.1.20261207`、`moonc v1.0.0-rc2+ca74ebe6d`，详见[工具链记录](docs/delivery/toolchain.md)。从仓库根执行 `moon -C runtime doc` 构建声明文档。许可证尚待权利人授权，完整 V2-PACK 与正式发布仍受阻。Windows 宿主认证、registry/moonx 安装和实际发布保持 **NOT RUN**。M6-W 与 M6-C 设计已由 [ADR-0002](docs/adr/0002-m6-w-typed-rebuild.md) 和 [ADR-0003](docs/adr/0003-m6-c-typed-callable.md) 接受，其产品实现和独立验收仍在进行。
+- [mutation](docs/api/mutation.md) 由业务包签发 `WriteGrant[T]`，校验一批 `Edit` 后重建递归隔离的新 `T`。授权和原子性见 [ADR-0002](docs/adr/0002-m6-w-typed-rebuild.md)。
+- [callable](docs/api/callable.md) 通过 `CallRegistry` 显式登记同步函数或绑定接收者，`Invoker` 按授权调用并报告业务函数是否已进入。取消和副作用边界见 [ADR-0003](docs/adr/0003-m6-c-typed-callable.md)。
+
+锁定工具链为 `moon 0.1.20261207`、`moonc v1.0.0-rc2+ca74ebe6d`，详见[工具链记录](docs/delivery/toolchain.md)。从仓库根执行 `moon -C runtime doc` 构建声明文档。许可证尚待权利人授权，公开发布 **NOT READY**。Windows 宿主认证、registry/moonx 安装和实际发布保持 **NOT RUN**。
 
 当前四成员 workspace 从仓库根执行以下入口；逐次结果以对应候选报告为准：
 
 ```sh
 moon fmt --check
-moon -C runtime check src/core src/core/internal/summary src/registry src/registry/internal/transition src/access src/access/internal/budget --target native --deny-warn
-moon -C runtime test src/core src/core/internal/summary src/registry src/registry/internal/transition src/access src/access/internal/budget --target native --deny-warn
-moon -C tests test src/conformance src/benchmarks --target native --deny-warn
+moon -C runtime check src/core src/core/internal/summary src/registry src/registry/internal/transition src/access src/access/internal/budget src/mutation src/callable --target native --deny-warn
+moon -C runtime test src/core src/core/internal/summary src/registry src/registry/internal/transition src/access src/access/internal/budget src/mutation src/callable --target native --deny-warn
+moon -C tests test src/conformance src/benchmarks src/mutation src/callable --target native --deny-warn
 moon -C tools/gen check src/cmd/main src/internal/codegen src/internal/codegen/internal/render src/internal/host src/internal/output src/internal/proof src/internal/schema src/internal/schema/identity src/internal/schema/internal/measure --target native --deny-warn
 moon -C tools/dev test src/internal/host src/internal/evidence src/internal/verify src/cmd/main --target native --deny-warn
 moon -C tools/gen run src/cmd/main --target native -- --schema ../../tests/fixtures/schema/minimal.json --validate
@@ -43,7 +46,7 @@ moon -C tools/gen run src/cmd/main --target native -- --schema ../../tests/fixtu
 
 维护者统一入口为 `moon -C tools/dev run src/cmd/main --target native -- <suite>`。suite 包括 `identity`、`metadata`、`registry`、`value`、`value-composite`、`snapshot`、`schema`、`generator`、`external-module`、`bench`、`release` 与 `clean-clone`。报告默认写入 `_build/evidence/<suite>/`，包含真实命令、退出码、测试数、日志摘要和候选绑定。`release` 聚合子报告，`clean-clone` 复制精确 HEAD 后重跑；两者都不能代替独立审查、形式化证明或发布签收。
 
-独立消费者在 `tests/src/{conformance,benchmarks}/`；包级黑盒、白盒与声明 `mbt check` 示例留在 runtime。编译负例统一由 `tests/fixtures/compile-fail/manifest.json` 登记，schema 与生成消费者位于 `tests/fixtures/{schema,generator}/`。历史 handoff 保存在 [v2 fixture 历史索引](docs/delivery/v2-fixture-history/README.md)，其中原命令与计数只属于历史候选。
+独立消费者在 `tests/src/{conformance,mutation,callable}/`，基准在 `tests/src/benchmarks/`。包级黑盒、白盒与声明 `mbt check` 示例留在 runtime。编译负例统一由 `tests/fixtures/compile-fail/manifest.json` 登记，schema 与生成消费者位于 `tests/fixtures/{schema,generator}/`。历史 handoff 保存在 [v2 fixture 历史索引](docs/delivery/v2-fixture-history/README.md)，其中原命令与计数只属于历史候选。
 
 推荐阅读顺序：
 

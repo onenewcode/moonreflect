@@ -30,6 +30,17 @@ fn[T, E] copy_object(
 }
 
 ///|
+// Once the original projection and every edit are admitted, structural errors
+// in the candidate belong to the owner. Resource and copy-capability failures
+// still report their own categories.
+fn candidate_error(error : WriteError) -> WriteError {
+  match error.code() {
+    LimitExceeded | UnsupportedType => error
+    _ => failure(InvalidAdapter, error.path(), None)
+  }
+}
+
+///|
 /// Atomically rebuild a new T from an ordered, nonempty batch of independent
 /// replacements. Use the matching owner-granted capability and frozen metadata.
 /// Keep the source and policy stable until the synchronous call finishes.
@@ -37,7 +48,10 @@ fn[T, E] copy_object(
 /// overlap checks precede reading the source. Projection, path, full identity,
 /// shape, case policy and budget checks precede typed copy and application.
 /// Each affected edit reports its zero-based index. Final projection mismatches
-/// produce `InvalidAdapter` at the first differing public node. Owner business
+/// produce `InvalidAdapter` at the first differing public node, including
+/// hidden branches introduced by the owner during application. A hidden case
+/// in the original source yields `ProjectionUnavailable` at its public parent.
+/// Missing owner copy support yields `UnsupportedType`. Owner business
 /// refusals preserve E and an owned public location. Failures discard partial
 /// results and leave the grant reusable. A conforming owner recursively copies
 /// private and public state, so later mutation on either side is isolated.
@@ -110,7 +124,7 @@ pub fn[T, E] rebuild(
   }
   let (result, final_nodes) = match
     copy_object(adapter, candidate, None, registry, limits.snapshot, work) {
-    Err(error) => return Err(Adapt(error))
+    Err(error) => return Err(Adapt(candidate_error(error)))
     Ok(result) => result
   }
   let projected = match
@@ -122,10 +136,7 @@ pub fn[T, E] rebuild(
         registry,
         None,
       )
-      if rejected.code() == LimitExceeded {
-        return Err(Adapt(rejected))
-      }
-      return Err(Adapt(failure(InvalidAdapter, rejected.path(), None)))
+      return Err(Adapt(candidate_error(rejected)))
     }
     Ok(value) => value
   }

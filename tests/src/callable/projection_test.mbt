@@ -130,6 +130,49 @@ fn identity_entry(
 }
 
 ///|
+test "C-10 Option and both Result outputs preserve branch and nested value identity" {
+  let choice = @core.TypeRef::builtin(Result, [scalar(Int64), scalar(String)]).unwrap()
+  let option = @core.TypeRef::builtin(Option, [choice]).unwrap()
+  let desc = signature("option_result", [option], option)
+  let (invoker, grant) = make_invoker(
+    identity_entry(desc, option),
+    desc,
+    metadata([], [option]),
+  )
+  let nothing = @core.Value::none(option).unwrap()
+  let empty = returned(
+    run(invoker, desc, grant, [nothing], limits=budget(2, depth=0)).unwrap(),
+  )
+  assert_true(empty.type_ref() == option)
+  assert_true(empty.as_option() is Ok(None))
+  let wide = @core.Value::int64(9007199254740993L)
+  let message = @core.Value::string("rejected").unwrap()
+  for
+    i, branch in [
+      @core.Value::ok(choice, wide),
+      @core.Value::err(choice, message),
+    ] {
+    let input = @core.Value::some(option, branch.unwrap()).unwrap()
+    let output = returned(
+      run(invoker, desc, grant, [input], limits=budget(6, depth=2)).unwrap(),
+    )
+    let result = output.as_option().unwrap().unwrap()
+    assert_true(result.type_ref() == choice)
+    match (i, result.as_result().unwrap()) {
+      (0, Ok(number)) => assert_eq(number.as_int64(), Ok(9007199254740993L))
+      (1, Err(text)) => assert_eq(text.as_string(), Ok("rejected"))
+      _ => fail("wrong Result branch")
+    }
+    failure(
+      run(invoker, desc, grant, [input], limits=budget(5)),
+      LimitExceeded,
+      Return,
+      execution=Entered,
+    )
+  }
+}
+
+///|
 test "C-10 closed recursive enum, tuple payloads and Double special values round-trip" {
   let number = scalar(Double)
   let link = named("Chain", [number])

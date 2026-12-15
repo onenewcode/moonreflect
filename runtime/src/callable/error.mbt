@@ -103,6 +103,9 @@ pub fn CallError::argument_index(self : CallError) -> Int32? {
 
 ///|
 /// Return a fresh array relative to the individual argument or output root.
+/// Argument paths must also exist in the input. For a failed projection, keep
+/// the longest prefix permitted by frozen metadata, including either public
+/// Result branch and the first rejected descent on a depth limit failure.
 /// Setup, resolution and receiver errors have an empty path.
 pub fn CallError::path(self : CallError) -> Array[@core.PathSegment] {
   self.location.copy()

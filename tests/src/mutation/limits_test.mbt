@@ -232,6 +232,73 @@ test "W-06 contexts expire together after success and failure, including ignored
 }
 
 ///|
+test "W-02 W-06 copy checks latch the first failure and retain the public owner location" {
+  let s = schema()
+  let source = user()
+  let edits = [edit([@core.Field(1)], string("Bo"))]
+  for mode in [0, 1, 2, 3, 4] {
+    let (writer, grant) = @write.Rebuilder::new(
+      s.reader(),
+      fn(_, _) { true },
+      fn(user, root) {
+        if mode >= 3 {
+          if user.display_name != "Bo" {
+            return copy_user(user, root)
+          }
+          if mode == 3 {
+            return Err(@core.ReflectError::new(@core.UnsupportedType, []))
+          }
+          return Err(
+            @core.ReflectError::new(@core.TypeMismatch, [@core.Field(3)]),
+          )
+        }
+        try {
+          let field = checked(root.descend(Some(@core.Field(3))))
+          match mode {
+            0 => ignore(field.descend(Some(@core.Case(3))))
+            1 => ignore(checked(field.case(3)).case(3))
+            _ => {
+              let hidden = checked(root.descend(None))
+              ignore(checked(hidden.case(99999)).check_children(10001))
+            }
+          }
+          // A later check must preserve the first failure, even if ignored.
+          ignore(root.check_children(-1))
+          Ok(user)
+        } catch {
+          SamplingFailure(error) => Err(error)
+        }
+      },
+      apply_profile,
+      fn(_) { Ok(()) },
+    )
+    let result = @write.rebuild(
+      writer,
+      source,
+      grant,
+      edits,
+      s.registry,
+      bounds(),
+    )
+    match mode {
+      0 =>
+        expect_failure(result, @write.UnsupportedType, [@core.Field(3)], None)
+      1 =>
+        expect_failure(
+          result,
+          @write.UnsupportedType,
+          [@core.Field(3), @core.Case(3)],
+          None,
+        )
+      2 => expect_failure(result, @write.LimitExceeded, [], None)
+      3 => expect_failure(result, @write.UnsupportedType, [], None)
+      _ => expect_failure(result, @write.InvalidAdapter, [@core.Field(3)], None)
+    }
+    assert_eq(source.display_name, "Ada")
+  }
+}
+
+///|
 priv struct Link[T] {
   item : T
   mut next : Link[T]?
@@ -336,6 +403,18 @@ test "W-06 W-07 closed Link[Int64] finite recursion, Option child and a bounded 
     run(),
     @write.LimitExceeded,
     [@core.Field(2), @core.Index(0), @core.Field(2), @core.Index(0)],
+    None,
+  )
+  let over_depth = []
+  for _ in 0..<32 {
+    over_depth.push(@core.PathSegment::Field(2))
+    over_depth.push(@core.Index(0))
+  }
+  over_depth.push(@core.Field(1))
+  expect_failure(
+    @write.rebuild(writer, link, grant, [edit], registry, bounds()),
+    @write.LimitExceeded,
+    over_depth,
     None,
   )
   link.next = None

@@ -174,6 +174,8 @@ test "public render composes every block once using the same graph and FIFO" {
   assert_true(descriptors.contains("next"))
   assert_true(encoders.contains("ctx.int(value)"))
   assert_true(encoders.contains("ctx.none("))
+  assert_true(encoders.contains("value.next"))
+  assert_false(encoders.contains("value.hidden"))
   assert_false(encoders.contains("ctx.string(value)"))
   assert_true(adapters.contains("adapter_N_emit_Node_2"))
   assert_true(register.contains("builder.add_batch([desc_"))

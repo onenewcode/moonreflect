@@ -12,37 +12,48 @@ fn prepare_arguments(
   proof_require: args.length() <= 10000 && profile.length() == args.length(),
   proof_ensure: result => prepared(args, profile, result),
 } {
-  for index = 0, depth = 0; index < args.length(); {
-    let child = args[index]
-    let remaining = if index == 0 {
-      999999 - args.length()
-    } else {
-      profile[index - 1]
+  let mut depth = 0
+  let mut failed_at = -1
+  for index = 0; index < args.length(); index = index + 1 {
+    if failed_at < 0 {
+      let child = args[index]
+      let remaining = if index == 0 {
+        999999 - args.length()
+      } else {
+        profile[index - 1]
+      }
+      let nodes = child.canonical.length()
+      if child.depth_cache < 0 ||
+        child.depth_cache >= 64 ||
+        nodes == 0 ||
+        nodes > remaining ||
+        child.edge_count < 0 ||
+        child.edge_count > remaining - nodes {
+        failed_at = index
+      } else {
+        profile[index] = remaining - nodes - child.edge_count
+        if child.depth_cache >= depth {
+          depth = child.depth_cache + 1
+        }
+      }
     }
-    let nodes = child.canonical.length()
-    if child.depth_cache < 0 ||
-      child.depth_cache >= 64 ||
-      nodes == 0 ||
-      nodes > remaining ||
-      child.edge_count < 0 ||
-      child.edge_count > remaining - nodes {
-      break AtLimit(index)
-    }
-    profile[index] = remaining - nodes - child.edge_count
-    let new_depth = if child.depth_cache >= depth {
-      child.depth_cache + 1
-    } else {
-      depth
-    }
-    continue index + 1, new_depth
-  } nobreak {
-    Prepared(depth)
   } where {
     proof_invariant: 0 <= index && index <= args.length(),
     proof_invariant: profile.length() == args.length(),
-    proof_invariant: charged_prefix(args, profile, index),
-    proof_invariant: maximum_depth(args, index, depth),
-    proof_yield: result => prepared(args, profile, result),
+    proof_invariant: failed_at == -1 ||
+    (
+      0 <= failed_at &&
+      failed_at < index &&
+      charged_prefix(args, profile, failed_at) &&
+      !fits_argument(args[failed_at], before_argument(profile, failed_at))
+    ),
+    proof_invariant: failed_at >= 0 || charged_prefix(args, profile, index),
+    proof_invariant: failed_at >= 0 || maximum_depth(args, index, depth),
+  }
+  if failed_at >= 0 {
+    AtLimit(failed_at)
+  } else {
+    Prepared(depth)
   }
 }
 

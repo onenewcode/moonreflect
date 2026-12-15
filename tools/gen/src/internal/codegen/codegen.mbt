@@ -80,11 +80,14 @@ fn source_type_expr(expr : @schema.TypeExpr) -> String {
 }
 
 ///|
-fn declaration_docs(declaration : @schema.DeclarationExpr) -> Array[String] {
+fn declaration_docs(
+  declaration : @schema.DeclarationExpr,
+  projected : Bool,
+) -> Array[String] {
   let lines = [
     "///|",
     "/// Schema-owned \{declaration.kind} `\{declaration.ns}.\{declaration.name}` at schema version \{declaration.schema_version}.",
-    "/// Representation is private; use the generated constructors and typed root adapters.",
+    "/// Representation is private; use the generated constructors.",
     "/// Type identity describes the schema and never permits an arbitrary cast.",
   ]
   if !declaration.parameters.is_empty() {
@@ -94,33 +97,54 @@ fn declaration_docs(declaration : @schema.DeclarationExpr) -> Array[String] {
   }
   if declaration.kind == "struct" {
     for field in declaration.fields {
-      let exposure = if field.reflect { "included" } else { "excluded" }
+      let exposure = if projected && field.reflect {
+        "included"
+      } else {
+        "excluded"
+      }
       lines.push(
-        "/// Field `\{field.name}` (id \{field.id}): `\{source_type_expr(field.type_expr)}`; \{exposure} from reflection.",
+        "/// Field `\{field.name}` (id \{field.id}) has type `\{source_type_expr(field.type_expr)}` and is \{exposure} in this projection.",
       )
     }
   } else {
     for item in declaration.cases {
-      let exposure = if item.reflect { "included" } else { "excluded" }
+      let exposure = if projected && item.reflect {
+        "included"
+      } else {
+        "excluded"
+      }
       lines.push(
-        "/// Case `\{item.name}` (id \{item.id}) is \{exposure} from reflection.",
+        "/// Case `\{item.name}` (id \{item.id}) is \{exposure} in this projection.",
       )
     }
   }
   lines.push(
     "/// Constructors retain supplied values, including mutable nested arrays; construction is not a snapshot.",
   )
-  lines.push(
-    "/// Snapshot through a generated typed adapter to obtain recursively isolated projected values.",
-  )
+  if projected {
+    lines.push(
+      "/// Snapshot through a generated typed root adapter to obtain recursively isolated projected values.",
+    )
+  } else {
+    lines.push(
+      "/// This declaration is outside the public graph of the selected roots. Registration omits its descriptors.",
+    )
+  }
   lines
 }
 
 ///|
-fn source_declaration(declaration : @schema.DeclarationExpr) -> String {
+fn source_declaration(
+  declaration : @schema.DeclarationExpr,
+  projected : Bool,
+) -> String {
   let params = type_params(declaration)
   if declaration.kind == "struct" {
-    let lines : Array[String] = declaration_docs(declaration)
+    let lines : Array[String] = declaration_docs(declaration, projected)
+    // Source-only fields have constructors but deliberately no generated reader.
+    if !projected || !declaration.fields.filter(fn(f) { !f.reflect }).is_empty() {
+      lines.push("#warnings(\"-unused_field\")")
+    }
     lines.push("pub struct \{declaration.name}\{params} {")
     for field in declaration.fields {
       lines.push("  priv \{field.name} : \{source_type_expr(field.type_expr)}")
@@ -161,6 +185,11 @@ fn source_declaration(declaration : @schema.DeclarationExpr) -> String {
   } else {
     let repr = declaration.name + "Repr"
     let lines : Array[String] = []
+    if !projected {
+      lines.push("#warnings(\"-unused_constructor-unused_field\")")
+    } else if has_hidden_payload(declaration) {
+      lines.push("#warnings(\"-unused_field\")")
+    }
     lines.push("priv enum \{repr}\{params} {")
     for case_item in declaration.cases {
       let payload = match case_item.payload {
@@ -188,8 +217,11 @@ fn source_declaration(declaration : @schema.DeclarationExpr) -> String {
     }
     lines.push("}")
     lines.push("")
-    for line in declaration_docs(declaration) {
+    for line in declaration_docs(declaration, projected) {
       lines.push(line)
+    }
+    if !projected {
+      lines.push("#warnings(\"-unused_field\")")
     }
     lines.push("pub struct \{declaration.name}\{params} {")
     lines.push("  priv repr : \{repr}\{params}")
@@ -234,7 +266,7 @@ fn source_declaration(declaration : @schema.DeclarationExpr) -> String {
             )
           }
         @schema.PayloadExpr::Named(fields) => {
-          if fields.is_empty() && case_item.reflect {
+          if projected && fields.is_empty() && case_item.reflect {
             lines.push(
               "/// The named payload has zero fields and retains its named shape in reflection.",
             )
@@ -246,7 +278,11 @@ fn source_declaration(declaration : @schema.DeclarationExpr) -> String {
           }
         }
       }
-      if case_item.reflect {
+      if !projected {
+        lines.push(
+          "/// This source case belongs to a type outside the selected public graph.",
+        )
+      } else if case_item.reflect {
         lines.push(
           "/// The generated adapter projects only authorized payload members within runtime snapshot budgets.",
         )
@@ -267,6 +303,23 @@ fn source_declaration(declaration : @schema.DeclarationExpr) -> String {
     }
     lines.join("\n")
   }
+}
+
+///|
+fn has_hidden_payload(declaration : @schema.DeclarationExpr) -> Bool {
+  for item in declaration.cases {
+    match item.payload {
+      @schema.PayloadExpr::Unit => ()
+      @schema.PayloadExpr::Tuple(_) => if !item.reflect { return true }
+      @schema.PayloadExpr::Named(fields) =>
+        for field in fields {
+          if !item.reflect || !field.reflect {
+            return true
+          }
+        }
+    }
+  }
+  false
 }
 
 ///|
@@ -357,8 +410,14 @@ fn generated_types_unchecked(schema : @schema.ResolvedSchema) -> String {
   let blocks : Array[String] = []
   blocks.push("// Generated by moonreflect-gen-mbt. DO NOT EDIT.")
   blocks.push("")
+  let projected : Map[String, Unit] = Map([])
+  for instance in public_graph(schema) {
+    projected.set(instance.declaration.name, ())
+  }
   for declaration in @schema.ordered_declarations(schema) {
-    blocks.push(source_declaration(declaration))
+    blocks.push(
+      source_declaration(declaration, projected.contains(declaration.name)),
+    )
   }
   blocks.join("\n") + "\n"
 }

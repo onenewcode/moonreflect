@@ -65,21 +65,14 @@ fn encode_builtin(value : @schema.TypeRef) -> String {
 ///|
 fn encode_struct(instance : @schema.Instance) -> String {
   let lines : Array[String] = []
-  lines.push(
-    "fn \{encode_fn_of(instance.type_ref)}(value : \{source_type_of_ref(instance.type_ref)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {",
-  )
   let child_count = instance.fields.filter(fn(f) { f.reflect }).length()
+  let parameter = if child_count == 0 { "_value" } else { "value" }
+  lines.push(
+    "fn \{encode_fn_of(instance.type_ref)}(\{parameter} : \{source_type_of_ref(instance.type_ref)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {",
+  )
   lines.push(
     "  match ctx.check_children(\{child_count}) { Ok(_) => (), Err(e) => return Err(e) }",
   )
-  if instance.fields.is_empty() {
-    lines.push("  ignore(value)")
-  }
-  for field in instance.fields {
-    if !field.reflect {
-      lines.push("  ignore(value.\{field.name})")
-    }
-  }
   for field in instance.fields {
     if field.reflect {
       lines.push(
@@ -113,41 +106,19 @@ fn encode_enum(instance : @schema.Instance) -> String {
   lines.push("  match value.repr {")
   for case_item in instance.cases {
     if !case_item.reflect {
-      match case_item.payload {
-        @schema.ResolvedPayload::Unit =>
-          lines.push(
-            "    \{repr}::\{case_item.name} => ctx.projection_unavailable()",
-          )
-        @schema.ResolvedPayload::Tuple(items) => {
-          let names : Array[String] = []
-          for i, _ in items {
-            names.push("v\{i.to_string()}")
-          }
-          lines.push("    \{repr}::\{case_item.name}(\{names.join(", ")}) => {")
-          for name in names {
-            lines.push("      ignore(\{name})")
-          }
-          lines.push("      ctx.projection_unavailable()")
-          lines.push("    }")
-        }
-        @schema.ResolvedPayload::Named(fields) => {
-          let names : Array[String] = []
-          for index, _ in fields {
-            names.push("_hidden_\{index}")
-          }
-          let pattern = if names.is_empty() {
-            ""
-          } else {
-            "(" + names.join(", ") + ")"
-          }
-          lines.push("    \{repr}::\{case_item.name}\{pattern} => {")
-          for name in names {
-            lines.push("      ignore(\{name})")
-          }
-          lines.push("      ctx.projection_unavailable()")
-          lines.push("    }")
-        }
+      let arity = match case_item.payload {
+        @schema.ResolvedPayload::Unit => 0
+        @schema.ResolvedPayload::Tuple(items) => items.length()
+        @schema.ResolvedPayload::Named(fields) => fields.length()
       }
+      let pattern = if arity == 0 {
+        ""
+      } else {
+        "(" + Array::make(arity, "_").join(", ") + ")"
+      }
+      lines.push(
+        "    \{repr}::\{case_item.name}\{pattern} => ctx.projection_unavailable()",
+      )
       continue
     }
     match case_item.payload {
@@ -184,13 +155,7 @@ fn encode_enum(instance : @schema.Instance) -> String {
       @schema.ResolvedPayload::Named(fields) => {
         let names : Array[String] = []
         for index, field in fields {
-          names.push(
-            if field.reflect {
-              "v\{index}"
-            } else {
-              "_hidden_\{index}"
-            },
-          )
+          names.push(if field.reflect { "v\{index}" } else { "_" })
         }
         let pattern = if names.is_empty() {
           ""
@@ -212,8 +177,6 @@ fn encode_enum(instance : @schema.Instance) -> String {
               "      let e\{index.to_string()} = match \{encode_fn_of(field.type_ref)}(\{names[index]}, c\{index.to_string()}) { Ok(v) => v, Err(e) => return Err(e) }",
             )
             entries.push("(\{field.id.to_string()}, e\{index.to_string()})")
-          } else {
-            lines.push("      ignore(\{names[index]})")
           }
         }
         lines.push(
@@ -230,8 +193,8 @@ fn encode_enum(instance : @schema.Instance) -> String {
 
 ///|
 /// Renders deterministic private bounded encoders for the authorized graph.
-/// Generated code checks child/depth/node budgets before traversal and leaves hidden
-/// members unavailable to reflection. The function itself performs no host effects.
+/// Generated code checks child/depth/node budgets before traversal, omits hidden
+/// field accesses and matches hidden payloads with wildcards. Rendering has no host effects.
 pub fn generated_encode_functions(schema : @schema.ResolvedSchema) -> String {
   let instances = public_graph(schema)
   encoder_blocks(instances, render_references(schema.ordered_roots, instances))

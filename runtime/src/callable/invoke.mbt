@@ -91,6 +91,8 @@ fn[T] Invocation::project(
           adapter.type_ref(),
           None,
           error.path(),
+          max_depth=self.limits.max_depth(),
+          limit_failure=error.code() == @core.LimitExceeded,
         ),
         receipt,
       })

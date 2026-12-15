@@ -129,3 +129,153 @@ test "C-04 C-05 adapter errors keep only actual Case Field Option Result and Arr
   )
   assert_eq(callbacks.val, 0)
 }
+
+///|
+test "C-05 Result projections keep the deepest declared path on success and business errors" {
+  let left = named("Left", [])
+  let right = named("Right", [])
+  let inner = @core.TypeRef::builtin(Result, [left, right]).unwrap()
+  let outer = @core.TypeRef::builtin(Result, [inner, inner]).unwrap()
+  let link = @core.FieldDesc::new(1, "link", inner).unwrap()
+  let details = named("Details", [])
+  let nested = @core.FieldDesc::new(2, "details", details).unwrap()
+  let reason = @core.FieldDesc::new(3, "reason", scalar(String)).unwrap()
+  let branch = @core.CaseDesc::new(
+    4,
+    "Rejected",
+    @core.CasePayload::named([reason]).unwrap(),
+  ).unwrap()
+  let registry = metadata(
+    [
+      @core.TypeDesc::structure(left, 0, [link]).unwrap(),
+      @core.TypeDesc::structure(right, 0, [link, nested]).unwrap(),
+      @core.TypeDesc::enumeration(details, 0, [branch]).unwrap(),
+    ],
+    [outer],
+  )
+  let desc = @calls.CallableDesc::new(
+    key("project"),
+    [@calls.Parameter::new(1, "mode", scalar(Int)).unwrap()],
+    outer,
+    outer,
+    None,
+  ).unwrap()
+  let codec : @calls.ArgsCodec[Int32, Unit] = @calls.ArgsCodec::new()
+    .append(
+      scalar(Int),
+      fn(input) {
+        let n = input.as_int().unwrap()
+        if n < 0 {
+          Err(Reject((), []))
+        } else {
+          Ok(n)
+        }
+      },
+      fn(_, n) { n },
+    )
+    .unwrap()
+  let visible : Array[@core.PathSegment] = [Index(0)]
+  for _ in 0..<30 {
+    visible.push(Index(0))
+    visible.push(Field(1))
+  }
+  visible.append([Index(0), Field(2), Case(4), Field(3)])
+  let requested = visible.copy()
+  requested.push(Field(99999))
+  let projection = @access.Adapter::new(outer, fn(_ : Unit, _) {
+    Err(@core.ReflectError::new(ProjectionUnavailable, requested))
+  })
+  let entered = Ref(0)
+  let operation = @calls.Callable::new(
+    desc,
+    codec,
+    fn(mode) {
+      entered.val += 1
+      if mode == 0 {
+        Ok(())
+      } else {
+        Err(())
+      }
+    },
+    projection,
+    projection,
+  ).unwrap()
+  let (invoker, grant) = make_invoker(operation.erase(), desc, registry)
+  failure(
+    run(invoker, desc, grant, [@core.Value::int(0)]),
+    ProjectionUnavailable,
+    Return,
+    execution=Entered,
+    path=visible,
+  )
+  failure(
+    run(invoker, desc, grant, [@core.Value::int(1)]),
+    ProjectionUnavailable,
+    BusinessProjection,
+    execution=Entered,
+    path=visible,
+  )
+  failure(
+    run(invoker, desc, grant, [@core.Value::int(-1)]),
+    ProjectionUnavailable,
+    BusinessProjection,
+    index=Some(0),
+    path=visible,
+  )
+  requested[2] = Field(99999)
+  failure(
+    run(invoker, desc, grant, [@core.Value::int(1)]),
+    ProjectionUnavailable,
+    BusinessProjection,
+    execution=Entered,
+    path=[Index(0), Index(0)],
+  )
+  assert_eq(entered.val, 3)
+}
+
+///|
+test "C-05 C-06 failed descent preserves the first over-limit output location" {
+  let tree = named("Tree", [])
+  let branch = @core.CaseDesc::new(
+    1,
+    "Next",
+    @core.CasePayload::tuple([tree]).unwrap(),
+  ).unwrap()
+  let registry = metadata(
+    [@core.TypeDesc::enumeration(tree, 0, [branch]).unwrap()],
+    [],
+  )
+  let desc = signature("deep", [], tree)
+  let projection = @access.Adapter::new(tree, fn(_ : Unit, root) {
+    let mut level = root
+    for _ in 0..<65 {
+      match level.case(1).descend(@core.Index(0)) {
+        Err(error) => return Err(error)
+        Ok(child) => level = child
+      }
+    }
+    level.projection_unavailable()
+  })
+  let operation = @calls.Callable::new(
+    desc,
+    @calls.ArgsCodec::new(),
+    fn(_) { Ok(()) },
+    projection,
+    text_adapter(),
+  ).unwrap()
+  let (invoker, grant) = make_invoker(operation.erase(), desc, registry)
+  for depth in [0, 1, 63, 64] {
+    let path = []
+    for _ in 0..<(depth + 1) {
+      path.push(@core.PathSegment::Case(1))
+      path.push(@core.Index(0))
+    }
+    failure(
+      run(invoker, desc, grant, [], limits=budget(100, depth~)),
+      LimitExceeded,
+      Return,
+      execution=Entered,
+      path~,
+    )
+  }
+}

@@ -187,6 +187,8 @@ fn check_projection(
           proof_assert next_depth == depth ||
             next_depth == child.depth_value + 1
           proof_assert ∀ prior : Int32,
+            0 <= prior && prior < index + 1 → prior < index || prior == index
+          proof_assert ∀ prior : Int32,
             0 <= prior && prior < index + 1 →
             projected_child(projection, prior).depth_value < next_depth
           proof_assert next_depth == 0 ||

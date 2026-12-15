@@ -91,7 +91,11 @@ Generated types belong to the schema and use private representation with explici
 constructors. Private descriptor helpers support public registration and typed
 adapters for the authorized reflection graph. Snapshot adapters recursively copy projected values within the
 runtime budgets; callers must keep the source stable during sampling. They do not
-retain source objects in the returned snapshot.
+retain source objects in the returned snapshot. Encoders omit hidden struct
+field accesses and match hidden enum payload slots with `_`. A declaration
+reachable only through a hidden field still has constructors. Generated
+types scope `#warnings` to intentionally unread private fields and variants
+while consumers continue to compile with `--deny-warn`.
 
 The old `moonreflect/dev gen` entry forwards to this source-built artifact with
 unchanged arguments, cwd, streams and exit code. It remains available in 0.1.0 and
@@ -165,8 +169,8 @@ The `builtin` package exposes only `Array[Int]`. The `nested` package uses two
 files with mutually recursive declarations, generic arguments, a nested array,
 a named type reached only through a `Result` argument, and a hidden named
 payload field. Its variants also
-reverse file order. The encoder discards the hidden slot without projecting its
-type or name.
+reverse file order. The hidden slot contains a struct and an enum that can
+both be constructed. The consumer checks that neither enters the registry.
 
 `python3 tools/gen/evidence/finish.py documentation` runs independently from
 a fresh checkout. It checks every generator package for `native`, rebuilds the

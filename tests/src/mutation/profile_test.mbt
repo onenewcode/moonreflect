@@ -575,3 +575,88 @@ test "W-02 W-04 owner cannot leak hidden error paths or modify unrelated project
     }
   }
 }
+
+///|
+test "W-02 W-04 a hidden branch introduced by the owner is an invalid candidate" {
+  let s = schema()
+  let source = user()
+  let original = source.labels
+  let corrupt = Ref(true)
+  let (writer, grant) = owner(s, apply=fn(candidate, request) {
+    if corrupt.val {
+      candidate.labels[0] = "discarded"
+      return Ok({ ..candidate, delivery: Secret, })
+    }
+    apply_profile(candidate, request)
+  })
+  let request = [edit([@core.Field(1)], string("Bo"))]
+  let run = fn(user) {
+    @write.rebuild(writer, user, grant, request, s.registry, bounds())
+  }
+  expect_failure(
+    run({ ..source, delivery: Secret, }),
+    @write.ProjectionUnavailable,
+    [@core.Field(3)],
+    None,
+  )
+  expect_failure(run(source), @write.InvalidAdapter, [@core.Field(3)], None)
+  assert_eq(original, ["A", "B"])
+  assert_true(source.delivery is Ship(address=["west"]))
+  corrupt.val = false
+  let result = run(source).unwrap()
+  assert_eq(result.display_name, "Bo")
+  assert_true(result.delivery is Ship(address=["west"]))
+}
+
+///|
+test "W-02 W-03 diagnostic names identify each public category without payloads" {
+  let codes : Array[(@write.WriteCode, String)] = [
+    (WriteUnavailable, "WriteUnavailable"),
+    (InvalidPatch, "InvalidPatch"),
+    (UnknownType, "UnknownType"),
+    (UnsupportedType, "UnsupportedType"),
+    (KindMismatch, "KindMismatch"),
+    (TypeMismatch, "TypeMismatch"),
+    (UnknownField, "UnknownField"),
+    (UnknownCase, "UnknownCase"),
+    (IndexOutOfBounds, "IndexOutOfBounds"),
+    (ProjectionUnavailable, "ProjectionUnavailable"),
+    (LimitExceeded, "LimitExceeded"),
+    (InvalidAdapter, "InvalidAdapter"),
+  ]
+  for i, (code, name) in codes {
+    assert_eq(@debug.to_string(code), name)
+    for j, (other, _) in codes {
+      assert_eq(code == other, i == j)
+    }
+  }
+}
+
+///|
+test "W-02 W-03 owner domain paths cannot carry a hidden suffix across a changed branch" {
+  let s = schema()
+  let source = { ..user(), delivery: Collect, }
+  let delivery = @core.Value::enum_tuple(s.delivery, 2, [@core.Value::int(5)]).unwrap()
+  let edits = [
+    edit([@core.Field(3)], delivery),
+    edit([@core.Field(1)], string("Bo")),
+  ]
+  let path : Array[@core.PathSegment] = [Field(3), Case(2), Index(0)]
+  let (writer, grant) = owner(s, apply=fn(user, request) {
+    if request.path() is [@core.Field(1)] {
+      return Err(@write.Rejected("conflict", path))
+    }
+    apply_profile(user, request)
+  })
+  let run = fn() {
+    @write.rebuild(writer, source, grant, edits, s.registry, bounds())
+  }
+  guard run() is Err(@write.Business("conflict", public_path)) else {
+    fail("expected a public domain error on the replacement branch")
+  }
+  path.push(Field(99999))
+  assert_eq(public_path, [Field(3), Case(2), Index(0)])
+  expect_failure(run(), @write.InvalidAdapter, [], Some(1))
+  assert_true(source.delivery is Collect)
+  assert_eq(source.display_name, "Ada")
+}

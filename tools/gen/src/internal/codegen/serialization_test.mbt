@@ -62,10 +62,11 @@ test "file and root permutations preserve recursive generic IR and complete outp
   assert_eq(graph.ordered_roots.length(), 2)
   assert_eq(@schema.public_instances(graph).length(), 2)
   assert_true(types.contains("pub struct Secret"))
-  assert_true(reflect.contains("Named(v0, _hidden_1)"))
+  assert_true(types.contains("outside the public graph of the selected roots"))
+  assert_true(reflect.contains("Named(v0, _)"))
   assert_true(reflect.contains("(v0, c0)"))
   assert_true(reflect.contains("@core.FieldDesc::new(8, \"visible\""))
-  assert_true(reflect.contains("ignore(_hidden_1)"))
+  assert_false(reflect.contains("_hidden_1"))
   assert_false(reflect.contains("private_value"))
   assert_false(reflect.contains("(private_value, c"))
   assert_false(@codegen.generated_descriptors(graph).contains("private_value"))
@@ -85,6 +86,42 @@ test "file and root permutations preserve recursive generic IR and complete outp
   assert_not_eq(@schema.canonical_ir_text(changed), canonical)
   assert_not_eq(@codegen.generate_types_checked(changed).unwrap(), types)
   assert_not_eq(@codegen.generated_reflect_source(changed), reflect)
+}
+
+///|
+test "hidden fields and cases are omitted from source reads and payload bindings" {
+  let text =
+    #|{"format_version":1,"namespace":"hidden","declarations":[
+    #|  {"name":"Private","kind":"struct","schema_version":1,"parameters":[],"fields":[
+    #|    {"id":1,"name":"secret","type":{"builtin":"String"}}
+    #|  ]},
+    #|  {"name":"Event","kind":"enum","schema_version":1,"parameters":[],"cases":[
+    #|    {"id":1,"name":"Tuple","payload":{"kind":"tuple","items":[{"builtin":"Bool"},{"builtin":"Int"}]}},
+    #|    {"id":2,"name":"Named","payload":{"kind":"named","fields":[{"id":1,"name":"s","type":{"builtin":"Int"}}]}},
+    #|    {"id":3,"name":"Empty","payload":{"kind":"named","fields":[]}},
+    #|    {"id":4,"name":"Visible","reflect":true,"payload":{"kind":"named","fields":[
+    #|      {"id":1,"name":"secret","type":{"builtin":"Int"}},
+    #|      {"id":2,"name":"shown","reflect":true,"type":{"builtin":"Int"}}
+    #|    ]}}
+    #|  ]}
+    #|],"roots":[{"named":{"name":"Private","namespace":"hidden","schema_version":1}},
+    #|           {"named":{"name":"Event","namespace":"hidden","schema_version":1}}]}
+  let parsed = @schema.parse_schema(text).unwrap()
+  let graph = @schema.resolve_schema(@schema.merge_schemas([parsed]).unwrap()).unwrap()
+  let output = @codegen.generated_reflect_source(graph)
+  assert_true(@codegen.generated_types(graph).contains("priv secret : String"))
+  assert_false(output.contains("secret"))
+  assert_true(
+    output.contains("EventRepr::Tuple(_, _) => ctx.projection_unavailable()"),
+  )
+  assert_true(
+    output.contains("EventRepr::Named(_) => ctx.projection_unavailable()"),
+  )
+  assert_true(
+    output.contains("EventRepr::Empty => ctx.projection_unavailable()"),
+  )
+  assert_true(output.contains("EventRepr::Visible(_, v1)"))
+  assert_true(output.contains("(v1, c1)"))
 }
 
 ///|
