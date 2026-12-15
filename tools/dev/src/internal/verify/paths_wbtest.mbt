@@ -7,7 +7,7 @@ test "native generator selection uses the compiler artifact rather than a guesse
     let binary = (@path.Path(directory) / @path.Path(name)).to_string()
     let message = @host.json_object([
       ("$message_type", @host.json_string("artifact")),
-      ("package", @host.json_string("moonreflect/gen/cmd/main")),
+      ("package", @host.json_string("onenewcode/moonreflect_gen/cmd/main")),
       ("target_backend", @host.json_string("native")),
       ("path", @host.json_string(binary)),
     ]).stringify()
@@ -24,7 +24,7 @@ test "native generator selection uses the compiler artifact rather than a guesse
   assert_eq(generator_artifact("not JSON"), None)
   assert_eq(
     generator_artifact(
-      "{\"$message_type\":\"artifact\",\"package\":\"moonreflect/gen/cmd/main\",\"target_backend\":\"native\",\"path\":\"relative\"}",
+      "{\"$message_type\":\"artifact\",\"package\":\"onenewcode/moonreflect_gen/cmd/main\",\"target_backend\":\"native\",\"path\":\"relative\"}",
     ),
     None,
   )

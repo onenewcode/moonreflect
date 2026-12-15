@@ -1,0 +1,57 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "onenewcode/moonreflect/callable/internal/protocol"
+
+// Values
+pub const MAX_ARGUMENTS : Int32 = 256
+
+pub const MAX_ENTRIES : Int32 = 10000
+
+pub const MAX_NODES : Int32 = 100000
+
+pub const MAX_REFERENCES : Int32 = 100000
+
+pub fn clamp_remaining(Int32, Int32) -> Int32
+
+pub fn deduct_remaining(Int32, Int32, Int32) -> Int32
+
+pub fn enter_business(ReceiptState) -> ReceiptState
+
+pub fn fits_argument_limit(Int32, Int32) -> Bool
+
+pub fn receipt_for_post_entry_error() -> ReceiptState
+
+pub fn receipt_for_pre_entry_error() -> ReceiptState
+
+pub fn receipt_for_projection(Bool) -> ReceiptState
+
+pub fn receipt_is_monotone(ReceiptState, ReceiptState) -> Bool
+
+pub fn release(Bool) -> Bool
+
+pub fn try_acquire(Bool) -> GuardTransition
+
+pub fn valid_max_arguments(Int32) -> Bool
+
+pub fn valid_registry_limits(Int32, Int32) -> Bool
+
+// Errors
+
+// Types and methods
+pub(all) enum GuardDecision {
+  Acquired
+  RejectCallInProgress
+}
+
+pub(all) struct GuardTransition {
+  next_busy : Bool
+  decision : GuardDecision
+}
+
+pub(all) enum ReceiptState {
+  NotStarted
+  Entered
+}
+
+// Type aliases
+
+// Traits

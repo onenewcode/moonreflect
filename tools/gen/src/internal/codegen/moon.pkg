@@ -1,6 +1,6 @@
 proof_enabled = true
 
 import {
-  "moonreflect/gen/internal/schema",
-  "moonreflect/gen/internal/codegen/internal/render",
+  "onenewcode/moonreflect_gen/internal/schema",
+  "onenewcode/moonreflect_gen/internal/codegen/internal/render",
 }

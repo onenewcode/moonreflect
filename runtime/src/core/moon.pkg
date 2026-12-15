@@ -1,5 +1,5 @@
 import {
-  "moonreflect/moonreflect/core/internal/summary",
+  "onenewcode/moonreflect/core/internal/summary",
 }
 
 proof_enabled = true

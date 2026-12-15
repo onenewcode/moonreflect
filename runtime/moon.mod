@@ -1,4 +1,4 @@
-name = "moonreflect/moonreflect"
+name = "onenewcode/moonreflect"
 
 version = "0.1.0"
 
@@ -9,3 +9,5 @@ readme = "README.md"
 description = "Explicit structural reflection, typed adapters and isolated snapshots for MoonBit"
 
 repository = "https://github.com/onenewcode/moonreflect"
+
+license = "MIT"

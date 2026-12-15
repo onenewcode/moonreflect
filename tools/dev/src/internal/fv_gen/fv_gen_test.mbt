@@ -21,7 +21,7 @@ test "gen_roots and gen_packages inventory" {
 ///|
 test "tokenize_tast handles interpolation, comments, and type stripping" {
   let toks = @fv_gen.tokenize_tast(
-    "let x : Array[Int] = \"a\\{foo(1)}b\" // comment\n@moonreflect/gen/internal/schema.bar(x)",
+    "let x : Array[Int] = \"a\\{foo(1)}b\" // comment\n@onenewcode/moonreflect_gen/internal/schema.bar(x)",
   )
   assert_eq(toks, [
     "let", "x", ":", "Array", "=", "\"a\"", "«", "foo", "(", "1", ")", "»", "\"b\"",

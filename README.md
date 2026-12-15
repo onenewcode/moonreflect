@@ -6,12 +6,12 @@ moonreflect 提供显式类型元数据、注册表、typed `Adapter[T]` 和递�
 
 | 成员 | 角色与导航 | 对外分发 |
 | --- | --- | --- |
-| `runtime/` | `moonreflect/moonreflect`；[库使用指南](runtime/README.md)、[公共 API](docs/api/README.md) | 依赖库产品；发布验收另行完成 |
-| `tools/gen/` | `moonreflect/gen`；[用户 schema 生成 CLI](tools/gen/README.md) | native CLI 产品；安装与发布以实际验证为准 |
+| `runtime/` | `onenewcode/moonreflect`；[库使用指南](runtime/README.md)、[公共 API](docs/api/README.md) | 依赖库产品；发布验收另行完成 |
+| `tools/gen/` | `onenewcode/moonreflect_gen`；[用户 schema 生成 CLI](tools/gen/README.md) | native CLI 产品；安装与发布以实际验证为准 |
 | `tools/dev/` | `moonreflect/dev`；[维护者验收与证据工具](tools/dev/README.md) | 否 |
 | `tests/` | `moonreflect/tests`；[独立公共消费者与基准](tests/README.md) | 否 |
 
-四成员均使用 `source = "src"`。库的五个公共包位于 `moonreflect/moonreflect/` 下。`core` 定义身份、元数据与值，`registry` 导入 core，`access` 导入两者。两个可选扩展分别导入这三个包，使用方可独立选择。
+四成员均使用 `source = "src"`。库的五个公共包位于 `onenewcode/moonreflect/` 下。`core` 定义身份、元数据与值，`registry` 导入 core，`access` 导入两者。两个可选扩展分别导入这三个包，使用方可独立选择。
 
 - [mutation](docs/api/mutation.md) 由业务包签发 `WriteGrant[T]`，校验一批 `Edit` 后重建递归隔离的新 `T`。授权和原子性见 [ADR-0002](docs/adr/0002-m6-w-typed-rebuild.md)。
 - [callable](docs/api/callable.md) 通过 `CallRegistry` 显式登记同步函数或绑定接收者，`Invoker` 按授权调用并报告业务函数是否已进入。取消和副作用边界见 [ADR-0003](docs/adr/0003-m6-c-typed-callable.md)。

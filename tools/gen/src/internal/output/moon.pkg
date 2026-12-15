@@ -1,10 +1,10 @@
 import {
   "moonbitlang/core/json",
   "moonbitlang/core/encoding/utf8",
-  "moonreflect/gen/internal/schema",
-  "moonreflect/gen/internal/codegen",
-  "moonreflect/gen/internal/host",
-  "moonreflect/gen/internal/output/internal/validate",
+  "onenewcode/moonreflect_gen/internal/schema",
+  "onenewcode/moonreflect_gen/internal/codegen",
+  "onenewcode/moonreflect_gen/internal/host",
+  "onenewcode/moonreflect_gen/internal/output/internal/validate",
 }
 
 import {

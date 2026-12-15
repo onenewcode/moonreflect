@@ -1,9 +1,9 @@
 import {
   "moonbitlang/core/env",
   "moonbitlang/core/async/stdio",
-  "moonreflect/gen/internal/schema",
-  "moonreflect/gen/internal/output",
-  "moonreflect/gen/internal/host",
+  "onenewcode/moonreflect_gen/internal/schema",
+  "onenewcode/moonreflect_gen/internal/output",
+  "onenewcode/moonreflect_gen/internal/host",
 }
 
 supported_targets = "-all+native"

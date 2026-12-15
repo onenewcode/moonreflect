@@ -28,7 +28,7 @@ fn forward_artifact(output : String) -> String? {
   for line in output.split("\n") {
     let json = @json.parse(line.to_owned()) catch { _ => @json.null }
     if forward_string(json, "$message_type") == "artifact" &&
-      forward_string(json, "package") == "moonreflect/gen/cmd/main" &&
+      forward_string(json, "package") == "onenewcode/moonreflect_gen/cmd/main" &&
       forward_string(json, "target_backend") == "native" {
       let path = forward_string(json, "path")
       if artifact is Some(_) || !@path.Path(path).is_absolute() {

@@ -488,7 +488,9 @@ fn check_protocol(
 
 ///|
 async fn validate_forward(ctx : ValidateContext) -> Unit {
-  let gen = build_artifact(ctx, "tools/gen", "moonreflect/gen/cmd/main")
+  let gen = build_artifact(
+    ctx, "tools/gen", "onenewcode/moonreflect_gen/cmd/main",
+  )
   let dev = build_artifact(ctx, "tools/dev", "moonreflect/dev/cmd/main")
   let cwd = ctx.evidence + "/moonreflect qa forward " + @async.now().to_string()
   @fs.mkdir(cwd, recursive=true, allow_existing=true)

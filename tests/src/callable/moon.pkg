@@ -1,7 +1,7 @@
 import {
   "moonbitlang/core/debug",
-  "moonreflect/moonreflect/core",
-  "moonreflect/moonreflect/registry",
-  "moonreflect/moonreflect/access",
-  "moonreflect/moonreflect/callable" @calls,
+  "onenewcode/moonreflect/core",
+  "onenewcode/moonreflect/registry",
+  "onenewcode/moonreflect/access",
+  "onenewcode/moonreflect/callable" @calls,
 } for "test"

@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moonreflect/moonreflect/registry/internal/order"
+package "onenewcode/moonreflect/registry/internal/order"
 
 import {
   "moonbitlang/core/debug",

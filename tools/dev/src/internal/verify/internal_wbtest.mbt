@@ -79,7 +79,7 @@ async test "runtime internal packages accept family and reject siblings and outs
   @fs.mkdir(outside + "/src", recursive=true, allow_existing=true)
   @fs.write_text(
     outside + "/moon.mod",
-    "name = \"moonreflect/boundary-outsider\"\nsource = \"src\"\nimport {\n  \"moonreflect/moonreflect@0.1.0\",\n}\n",
+    "name = \"moonreflect/boundary-outsider\"\nsource = \"src\"\nimport {\n  \"onenewcode/moonreflect@0.1.0\",\n}\n",
   )
   @fs.write_text(
     workspace + "/moon.work",
@@ -94,7 +94,7 @@ async test "runtime internal packages accept family and reject siblings and outs
       ),
       ("access", "budget", "core", "@budget.charge(0, 1, 1)", "1"),
     ] {
-    let package_name = "moonreflect/moonreflect/" + family + "/internal/" + name
+    let package_name = "onenewcode/moonreflect/" + family + "/internal/" + name
     let manifest = "import {\n  \"" + package_name + "\",\n}\n"
     let source = "///|\n/// Return the selected internal kernel result for the boundary control.\npub fn boundary_probe() -> Int { " +
       expression +
@@ -113,7 +113,7 @@ async test "runtime internal packages accept family and reject siblings and outs
         if kind == "public-outside" {
           @fs.write_text(
             outside + "/src/moon.pkg",
-            "import {\n  \"moonreflect/moonreflect/core\",\n}\n",
+            "import {\n  \"onenewcode/moonreflect/core\",\n}\n",
           )
           @fs.write_text(
             outside + "/src/probe.mbt",

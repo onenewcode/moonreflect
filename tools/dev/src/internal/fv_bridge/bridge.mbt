@@ -520,7 +520,7 @@ pub async fn ProofRun::typed_tree(
   let steps = self.run_cmd(label + "-selection", dry_cmd)
   ignore(self.run_cmd(label + "-build", base_cmd))
   let matches : Array[Array[String]] = []
-  let target_pkg = "moonreflect/moonreflect/" + package_name
+  let target_pkg = "onenewcode/moonreflect/" + package_name
   for line in steps.split("\n") {
     let trimmed = line.to_owned().trim().to_owned()
     if trimmed == "" {

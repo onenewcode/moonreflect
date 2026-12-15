@@ -121,7 +121,19 @@ fn[Key : Eq] closed_worklist(
             target >= keys.length() {
             break false
           }
-          let next = if target == seen { seen + 1 } else { seen }
+          let next = if target == seen {
+            proof_assert ∀ selected : ReadOnlyArray[Bool],
+              selected.length() == keys.length() &&
+              closed_selection(trace, selected) →
+              owner == -1 || selected[owner]
+            proof_assert ∀ selected : ReadOnlyArray[Bool],
+              selected.length() == keys.length() &&
+              closed_selection(trace, selected) →
+              selected[seen]
+            seen + 1
+          } else {
+            seen
+          }
           continue offset + 1, owner, next
         }
       }

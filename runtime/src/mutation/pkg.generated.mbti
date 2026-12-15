@@ -1,11 +1,11 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moonreflect/moonreflect/mutation"
+package "onenewcode/moonreflect/mutation"
 
 import {
   "moonbitlang/core/debug",
-  "moonreflect/moonreflect/access",
-  "moonreflect/moonreflect/core",
-  "moonreflect/moonreflect/registry",
+  "onenewcode/moonreflect/access",
+  "onenewcode/moonreflect/core",
+  "onenewcode/moonreflect/registry",
 }
 
 // Values

@@ -1,6 +1,6 @@
 import {
   "moonbitlang/core/immut/hashmap",
-  "moonreflect/moonreflect/core",
-  "moonreflect/moonreflect/registry/internal/transition",
-  "moonreflect/moonreflect/registry/internal/order",
+  "onenewcode/moonreflect/core",
+  "onenewcode/moonreflect/registry/internal/transition",
+  "onenewcode/moonreflect/registry/internal/order",
 }

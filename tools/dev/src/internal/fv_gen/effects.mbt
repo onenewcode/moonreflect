@@ -38,7 +38,7 @@ pub fn gen_core_pins() -> Array[(String, String)] {
 }
 
 ///|
-const GEN_PREFIX : String = "moonreflect/gen/internal/"
+const GEN_PREFIX : String = "onenewcode/moonreflect_gen/internal/"
 
 ///|
 fn library_ops() -> Array[String] {

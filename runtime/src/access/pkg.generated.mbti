@@ -1,9 +1,9 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moonreflect/moonreflect/access"
+package "onenewcode/moonreflect/access"
 
 import {
-  "moonreflect/moonreflect/core",
-  "moonreflect/moonreflect/registry",
+  "onenewcode/moonreflect/core",
+  "onenewcode/moonreflect/registry",
 }
 
 // Values

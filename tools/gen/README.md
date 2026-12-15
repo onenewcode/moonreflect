@@ -1,8 +1,8 @@
 # moonreflect generation CLI
 
-`moonreflect/gen@0.1.0` is the independent native schema generator. It has no
+`onenewcode/moonreflect_gen@0.1.0` is the independent native schema generator. It has no
 runtime build dependency. Generated package imports use the API of
-`moonreflect/moonreflect@0.1.0`; the consuming module declares that exact runtime
+`onenewcode/moonreflect@0.1.0`; the consuming module declares that exact runtime
 dependency in its `moon.mod`.
 The schema format and generated runtime API remain the `native-1` compatibility
 protocol. TypeKey is schema identity and never permits an unchecked cast.
@@ -18,7 +18,7 @@ moon -C tools/gen build src/cmd/main --target native --release --deny-warn --out
 ```
 
 The artifact record has `$message_type` `artifact`, package
-`moonreflect/gen/cmd/main`, target_backend `native` and one absolute `path`.
+`onenewcode/moonreflect_gen/cmd/main`, target_backend `native` and one absolute `path`.
 The artifact accepts generation flags directly, without a `gen` subcommand.
 To run directly from this checkout:
 
@@ -31,7 +31,7 @@ moon -C tools/gen run src/cmd/main --target native -- --schema ../../tests/fixtu
 Relative paths use the program's invocation directory. `moon -C tools/gen`
 changes that directory to the module, explaining the `../../` paths above.
 The checked-in example schema is `tests/fixtures/schema/minimal.json`; it is
-available only in the repository checkout, outside the `moonreflect/gen`
+available only in the repository checkout, outside the `onenewcode/moonreflect_gen`
 module. Use an absolute or module-relative path to your own schema elsewhere.
 Inputs are explicit UTF-8 files, not stdin. `--schema FILE` is repeatable and at
 least one is required. Exactly one mode is required:
@@ -113,7 +113,7 @@ in one atomic call. This works with an empty `declarations` array. The runtime
 synthesizes container descriptors during `freeze` and always includes scalar
 types. Other schemas keep using `RegistryBuilder::add_batch`.
 
-The workspace runtime is `moonreflect/moonreflect@0.1.0`. The CLI
+The workspace runtime is `onenewcode/moonreflect@0.1.0`. The CLI
 does not inspect an installed runtime or choose a runtime dependency version;
 its generated `moon.pkg` names packages, while the consuming module owns version
 selection. Compatibility with another runtime version requires separate consumer
@@ -246,7 +246,7 @@ moon run src/cmd/main --target native -- --schema /path/to/schema.json --out /pa
 The first command reports the executable artifact path as JSON. The remaining
 commands invoke the same executable package through the module-local source tree;
 they do not need the repository workspace or `moonreflect/dev`. The generated
-package imports `moonreflect/moonreflect@0.1.0`, so compiling generated output
+package imports `onenewcode/moonreflect@0.1.0`, so compiling generated output
 requires that runtime package as a separate dependency. The generator itself has
 no runtime build dependency.
 
@@ -256,7 +256,7 @@ use the path printed by `moon package`:
 ```sh
 moon package --list
 moon package
-unzip /path/to/moonreflect-gen-0.1.0.zip -d /path/to/unpacked-gen
+unzip /path/to/onenewcode-moonreflect_gen-0.1.0.zip -d /path/to/unpacked-gen
 ```
 
 In the source checkout, `tools/gen/evidence/stage-two-handoff.md` records the

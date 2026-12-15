@@ -2,7 +2,7 @@ proof_enabled = true
 
 import {
   "moonbitlang/core/json",
-  "moonreflect/gen/internal/schema/identity",
-  "moonreflect/gen/internal/proof",
-  "moonreflect/gen/internal/schema/internal/measure",
+  "onenewcode/moonreflect_gen/internal/schema/identity",
+  "onenewcode/moonreflect_gen/internal/proof",
+  "onenewcode/moonreflect_gen/internal/schema/internal/measure",
 }

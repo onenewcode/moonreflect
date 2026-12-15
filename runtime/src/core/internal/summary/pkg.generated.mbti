@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moonreflect/moonreflect/core/internal/summary"
+package "onenewcode/moonreflect/core/internal/summary"
 
 import {
   "moonbitlang/core/debug",

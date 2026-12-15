@@ -20,7 +20,7 @@ moon -C tools/dev run src/cmd/main --target native -- bench
 
 `api-baseline` 检查所选 runtime 和 tests 包的每一份 `pkg.generated.mbti`。`moon info` 同时指定 `wasm-gc`、`js` 和 `native`，缺失基线或重新生成后出现差异都会使验收失败。每个编译拒绝点与正对照使用同一隔离目录、相同目标后端和同一条 `moon check consumer --target <backend>` 命令。报告聚合同时检查这三项、场景 ID、退出码与预期诊断。新增场景须同步工具中的固定 ID 集和统一清单。`snapshot` 要求清单中的所有场景逐点执行。
 
-生成相关 suite 每次用 `moon -C tools/gen build src/cmd/main --target native --release --deny-warn --output-json` 构建，并只接受 `moonreflect/gen/cmd/main` 的唯一 native 绝对产物路径，不通过 PATH 或旧内嵌实现选择生成器。报告记录 artifact SHA256。生成器按实际清单的全部九包参与 unit tests，包含 schema measure、codegen render 与 identity proof 内包。五类真实 schema（含单独的 `Array[Int]` 根） 的消费者分别执行三后端完整矩阵，保留所有权、确定性与 `--check` 的不修复行为。`gen` 是至少到 0.2.0 通知期保留的薄转发，继承调用 cwd、stdout/stderr 与退出码。
+生成相关 suite 每次用 `moon -C tools/gen build src/cmd/main --target native --release --deny-warn --output-json` 构建，并只接受 `onenewcode/moonreflect_gen/cmd/main` 的唯一 native 绝对产物路径，不通过 PATH 或旧内嵌实现选择生成器。报告记录 artifact SHA256。生成器按实际清单的全部九包参与 unit tests，包含 schema measure、codegen render 与 identity proof 内包。五类真实 schema（含单独的 `Array[Int]` 根） 的消费者分别执行三后端完整矩阵，保留所有权、确定性与 `--check` 的不修复行为。`gen` 是至少到 0.2.0 通知期保留的薄转发，继承调用 cwd、stdout/stderr 与退出码。
 
 suite 接受 `--root PATH` 和 `--evidence-dir PATH`。默认从当前目录向上寻找仓库；路径和进程参数使用数组，不拼 shell。证据默认写 `_build/evidence/<suite>/report.json` 和逐命令日志；所有版本、实际执行数、原始退出码、诊断、日志摘要、HEAD 与源文件摘要均记录。未提交字节标 `draft-worktree`，不能用于 release 或精确 clone 签收。源摘要覆盖 runtime、全部 tests 源/fixture、两个工具和工作区/契约配置。
 
@@ -38,6 +38,6 @@ Windows/Linux 主机执行未由 macOS 的三后端测试替代。实际运行�
 
 2026-12-12 的 Linux 新树复跑：全包 `matrix` 的 35 条命令退出码均为 0，debug/release 合计执行 1002 次测试；源码包发现包含新增 internal 包。`prove` 发现六包并实际尝试两种 prelude 共 12 次，全部退出 255：runtime 缺少 SMT solver，gen 被锁定 CLI 的 wasm 后端选择拒绝。顶层退出 1，结果为 NOT PROVED；没有证明目标被签收，V2-FV 仍为 0/7。proof 失败及空目标的退出门使用显式异常，Python `-O` 优化模式不能消除；无构建回归另覆盖命令失败、缺报告、零目标及零 valid。原始日志与逐命令退出码见 `_build/evidence/v2-sync/A/`。这些运行不代表视觉验收、许可或发布通过。
 
-`moon -C tools/dev run src/cmd/main --target native -- legacy-callers --check` 读取当前检出的 `tools/dev/evidence/legacy-public-seams.json`，核对冻结的完整 SHA256，并从 Git 逐项读取 `3377b18` 源码。运行时需要保留该提交的历史。清单缺失、指向符号链接、字节漂移或已有审计报告与重算结果不符时退出 1。`--check` 只读，去掉该参数会在 `_build/evidence/legacy-callers/` 写出检查结果。
+`moon -C tools/dev run src/cmd/main --target native -- legacy-callers --check` 读取当前检出的 `tools/dev/evidence/legacy-public-seams.json`，核对冻结的完整 SHA256，并从 Git 逐项读取 `3377b18`（或在重写后的主线历史中读取对应源码树提交 `ad4179e`）的源码。运行时需要保留对应源码提交的历史。清单缺失、指向符号链接、字节漂移或已有审计报告与重算结果不符时退出 1。`--check` 只读，去掉该参数会在 `_build/evidence/legacy-callers/` 写出检查结果。
 
 384 个候选中 298 次绑定到旧 dev API（296 个源行），86 次排除为同名命中（82 个源行）。同一行多次出现按顺序分别保留。旧顶层 `run` 仅确认 `main.mbt:3` 的调用。`Report::run`、`@process.run`、其他类型的 `to_string` 和独立旧 generator lib 调用均保留绑定依据。范围限于冻结候选，不覆盖字符串插值、高阶引用、类型／常量使用或仓库外消费者。

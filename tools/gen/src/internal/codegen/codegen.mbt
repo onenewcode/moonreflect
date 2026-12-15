@@ -424,9 +424,9 @@ fn generated_types_unchecked(schema : @schema.ResolvedSchema) -> String {
 
 ///|
 /// Returns package configuration importing runtime core, registry and access.
-/// The consumer module must depend on moonreflect/moonreflect@0.1.0.
+/// The consumer module must depend on onenewcode/moonreflect@0.1.0.
 pub fn generated_moon_pkg() -> String {
-  "import {\n  \"moonreflect/moonreflect/core\",\n  \"moonreflect/moonreflect/registry\",\n  \"moonreflect/moonreflect/access\",\n}\n"
+  "import {\n  \"onenewcode/moonreflect/core\",\n  \"onenewcode/moonreflect/registry\",\n  \"onenewcode/moonreflect/access\",\n}\n"
 }
 
 ///|

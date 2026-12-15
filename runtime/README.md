@@ -1,14 +1,14 @@
 # moonreflect runtime
 
-`moonreflect/moonreflect` provides explicit schema identities and metadata,
+`onenewcode/moonreflect` provides explicit schema identities and metadata,
 atomic registration, typed read-only adapters, recursively isolated Value
 snapshots and a generic walker. The module version is `0.1.0`. The read-only
-workflow uses `moonreflect/moonreflect/core`, `moonreflect/moonreflect/registry`
-and `moonreflect/moonreflect/access`. Two additional public packages support
+workflow uses `onenewcode/moonreflect/core`, `onenewcode/moonreflect/registry`
+and `onenewcode/moonreflect/access`. Two additional public packages support
 owner-authorized rebuilding and synchronous invocation. Each imports the three
 read-only packages and works independently of the other extension.
 
-A consumer declares `moonreflect/moonreflect@0.1.0` as a module dependency and
+A consumer declares `onenewcode/moonreflect@0.1.0` as a module dependency and
 imports the packages it uses in `moon.pkg`. During repository development,
 `moon.work` resolves the local runtime member. This describes the dependency
 identity; it does not claim that the version has been uploaded to Mooncakes.
@@ -16,9 +16,9 @@ Public distribution remains pending the rights holder's license decision.
 
 ```moonbit
 import {
-  "moonreflect/moonreflect/core",
-  "moonreflect/moonreflect/registry",
-  "moonreflect/moonreflect/access",
+  "onenewcode/moonreflect/core",
+  "onenewcode/moonreflect/registry",
+  "onenewcode/moonreflect/access",
 }
 ```
 
@@ -43,7 +43,7 @@ synthesizes their descriptors. Each array can contain up to 10000 entries.
 `Adapter[T]`. A TypeKey or TypeRef is schema identity and cannot authorize a
 cast or recover an arbitrary object's fields.
 
-For an isolated update, import `moonreflect/moonreflect/mutation`. The owner
+For an isolated update, import `onenewcode/moonreflect/mutation`. The owner
 creates a `Rebuilder[T, E]` and matching `WriteGrant[T]`, supplies a recursive
 copy operation for all state including private descendants, and validates the
 candidate. `rebuild` accepts disjoint replacements of authorized public paths
@@ -52,7 +52,7 @@ restrict mutations to the private candidate. The example on `rebuild` shows
 how to create an isolated `Edit`. The repository's `tests/src/mutation`
 consumers exercise the complete rebuilding workflow.
 
-For an explicit synchronous call, import `moonreflect/moonreflect/callable`.
+For an explicit synchronous call, import `onenewcode/moonreflect/callable`.
 Register typed codecs and result adapters with a function or a bound method,
 freeze the call registry against the metadata registry, and issue a grant for
 the selected keys. `Invoker::invoke` distinguishes `NotStarted` from `Entered`.

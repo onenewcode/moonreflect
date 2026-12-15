@@ -18,7 +18,8 @@ fn generator_artifact(output : String) -> String? {
   for line in output.split("\n") {
     let value = @json.parse(line.to_owned()) catch { _ => @json.null }
     if @host.get_string(value, "$message_type") == "artifact" &&
-      @host.get_string(value, "package") == "moonreflect/gen/cmd/main" &&
+      @host.get_string(value, "package") ==
+      "onenewcode/moonreflect_gen/cmd/main" &&
       @host.get_string(value, "target_backend") == "native" {
       let path = @host.get_string(value, "path")
       if artifact is Some(_) || !@path.Path(path).is_absolute() {
@@ -162,7 +163,7 @@ async fn generated_workspace(
     @host.copy_tree(fixtures + "/generator/consumer", directory, templates=true)
     @fs.write_text(
       directory + "/moon.pkg",
-      "import {\n  \"moonreflect/moonreflect/core\",\n  \"moonreflect/moonreflect/registry\",\n  \"moonreflect/moonreflect/access\",\n  \"moonreflect/moonreflect/" +
+      "import {\n  \"onenewcode/moonreflect/core\",\n  \"onenewcode/moonreflect/registry\",\n  \"onenewcode/moonreflect/access\",\n  \"onenewcode/moonreflect/" +
       generated_pkg +
       "\",\n} for \"test\"\n",
     )

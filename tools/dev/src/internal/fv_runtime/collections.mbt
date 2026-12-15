@@ -715,7 +715,7 @@ pub async fn verify_collections(
     @fv_bridge.read_text(prod_dir + "/moon.pkg"),
   )
   if manifest_text !=
-    "import { \"moonreflect/moonreflect/core/internal/summary\", } proof_enabled = true" {
+    "import { \"onenewcode/moonreflect/core/internal/summary\", } proof_enabled = true" {
     fail("unexpected core package configuration")
   }
   let builtin : Map[String, String] = Map([])
