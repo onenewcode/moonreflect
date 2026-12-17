@@ -1,51 +1,97 @@
-# moonreflect：MoonBit 反射框架
+# moonreflect
 
-`moonreflect` 提供显式类型元数据、原子注册表、typed `Adapter[T]`、递归隔离的只读 `Value` 快照，以及可选的授权重建（`mutation`）与同步调用（`callable`）扩展。`TypeKey` 仅表示 schema 身份，不是类型强转证明；框架不依赖任意对象字段发现、内存布局、FFI 或后端属性扫描。
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-onenewcode%2Fmoonreflect-blue)](https://mooncakes.io/docs/onenewcode/moonreflect)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Targets](https://img.shields.io/badge/targets-wasm--gc%20%7C%20js%20%7C%20native-informational)](#packages)
 
-## Workspace 结构
+English | [简体中文](README.zh-CN.md)
 
-| 成员 | 模块名 | 角色 |
+**Explicit, type-safe structural reflection for MoonBit** — immutable type metadata, atomic registries, typed `Adapter[T]` projections, recursively isolated read-only `Value` snapshots, plus optional capability-gated rebuilding (`mutation`), synchronous invocation (`callable`), and standalone schema code generation (`moonreflect_gen`).
+
+## Why moonreflect?
+
+- **Explicit & type-safe**: `TypeKey` and `TypeRef` represent schema identity only — never a proof for unchecked casts, FFI tricks, memory-layout probing, or backend property scanning.
+- **Recursively isolated snapshots**: Completed `Value` trees retain no source object, encoder closure, or session; mutating source data or returned collections never alters a snapshot.
+- **Bounded by design**: Inclusive limits on depth (`64`), logical nodes (`100000`), children per node (`10000`), and UTF-8 text bytes (`1048576`) prevent runaway traversals and report structured paths.
+- **Opt-in extensions**: Add owner-authorized isolated rebuilding (`mutation`) or synchronous typed function/method invocation (`callable`) independently without paying for what you don't import.
+- **Deterministic codegen**: Generate types, descriptors, and adapters explicitly from JSON schemas via `onenewcode/moonreflect_gen`, with read-only `--check` drift verification for CI.
+- **Zero FFI, cross-backend**: Pure MoonBit runtime verified on `wasm-gc`, `js`, and `native`.
+
+## Installation
+
+Add the runtime library from [mooncakes.io](https://mooncakes.io/docs/onenewcode/moonreflect):
+
+```sh
+moon add onenewcode/moonreflect
+```
+
+Import the packages you need in `moon.pkg`:
+
+```moonbit
+import {
+  "onenewcode/moonreflect/core",
+  "onenewcode/moonreflect/registry",
+  "onenewcode/moonreflect/access",
+}
+```
+
+## Quick Start
+
+Define a descriptor, freeze it in a `Registry`, project a typed MoonBit value through `Adapter[T]` into an isolated `Value`, and traverse it generically with `walk` (see executable `mbt check` examples in each package's `README.mbt.md`):
+
+```moonbit
+// 1. Declare nominal schema identity & descriptor
+let int_type = @core.TypeRef::builtin(@core.Int, []).unwrap()
+let key = @core.TypeKey::new("example.model", "Point", 1).unwrap()
+let point_type = @core.TypeRef::named(key, []).unwrap()
+let desc = @core.TypeDesc::structure(point_type, 0, [
+  @core.FieldDesc::new(1, "x", int_type).unwrap(),
+  @core.FieldDesc::new(2, "y", int_type).unwrap(),
+]).unwrap()
+
+// 2. Register atomically and freeze
+let builder = @registry.RegistryBuilder::new()
+builder.add_batch([desc]).unwrap()
+let registry = builder.freeze().unwrap()
+
+// 3. Project a typed value into an isolated read-only Value snapshot
+let adapter = @access.Adapter::new(point_type, fn(p : (Int32, Int32), s) {
+  let x = match s.descend(@core.Field(1)) {
+    Ok(c) => match c.int(p.0) { Ok(v) => v; Err(e) => return Err(e) }
+    Err(e) => return Err(e)
+  }
+  let y = match s.descend(@core.Field(2)) {
+    Ok(c) => match c.int(p.1) { Ok(v) => v; Err(e) => return Err(e) }
+    Err(e) => return Err(e)
+  }
+  s.structure(desc, [(1, x), (2, y)])
+})
+
+let snap = @access.snapshot(
+  adapter,
+  (3, 4),
+  registry,
+  @access.SnapshotLimits::default(),
+).unwrap()
+assert_eq(snap.get_field(1).unwrap().as_int(), Ok(3))
+assert_eq(snap.get_field(2).unwrap().as_int(), Ok(4))
+```
+
+## Packages
+
+The runtime module (`onenewcode/moonreflect`) exports five public packages. Full API reference docs are generated directly from source `///` comments and `README.mbt.md` on [mooncakes.io](https://mooncakes.io/docs/onenewcode/moonreflect):
+
+| Package | Role | Guide |
 | --- | --- | --- |
-| `runtime/` | `onenewcode/moonreflect` | 核心反射库（[使用指南](runtime/README.md)） |
-| `tools/gen/` | `onenewcode/moonreflect_gen` | 原生 schema 代码生成 CLI（[使用指南](tools/gen/README.md)） |
-| `tools/dev/` | `moonreflect/dev` | 维护者验收与矩阵工具（[说明](tools/dev/README.md)，不发布） |
-| `tests/` | `moonreflect/tests` | 独立公共消费者测试与基准（[说明](tests/README.md)，不发布） |
+| `onenewcode/moonreflect/core` | Nominal `TypeKey`/`TypeRef`, immutable `TypeDesc`, `ReflectError`, and isolated `Value` | [core/README.mbt.md](runtime/src/core/README.mbt.md) |
+| `onenewcode/moonreflect/registry` | Atomic batch staging, repair-on-error, explicit builtin roots, and frozen `Registry` | [registry/README.mbt.md](runtime/src/registry/README.mbt.md) |
+| `onenewcode/moonreflect/access` | Typed `Adapter[T]`, budgeted `snapshot`, and generic `walk` traversal | [access/README.mbt.md](runtime/src/access/README.mbt.md) |
+| `onenewcode/moonreflect/mutation` | *(Optional)* Owner-authorized `WriteGrant[T]` batch rebuilding with full deep-copy isolation | [mutation/README.mbt.md](runtime/src/mutation/README.mbt.md) |
+| `onenewcode/moonreflect/callable` | *(Optional)* Synchronous typed function & bound-method `CallRegistry` with execution receipts | [callable/README.mbt.md](runtime/src/callable/README.mbt.md) |
 
-`runtime/` 导出五个公共包（全部使用 `source = "src"`）：
-- `onenewcode/moonreflect/core`：身份（`TypeKey` / `TypeRef`）、元数据描述符、错误与不可变 `Value`
-- `onenewcode/moonreflect/registry`：批量原子注册、修复与冻结
-- `onenewcode/moonreflect/access`：typed `Adapter[T]`、隔离快照与通用遍历
-- `onenewcode/moonreflect/mutation`（可选）：由业务包签发 `WriteGrant[T]`，校验 `Edit` 批次后重建隔离的新对象
-- `onenewcode/moonreflect/callable`（可选）：显式登记同步函数或绑定接收者，通过 `Invoker` 按授权调用并返回执行收据
+## Schema Code Generator
 
-## API 文档
-
-公共 API 文档直接维护在源码 `///` 注释与 `pkg.generated.mbti` 中，由 MoonBit 自动生成：
-
-```sh
-moon -C runtime doc
-moon -C runtime doc --serve
-```
-
-## 常用命令
-
-当前锁定工具链基线：`moon 0.1.20261207`、`moonc v1.0.0-rc2+ca74ebe6d`。
-
-```sh
-moon fmt --check
-moon -C runtime test --target native --deny-warn
-moon -C tests test --target native --deny-warn
-moon -C tools/gen test --target native --deny-warn
-moon -C tools/dev test --target native --deny-warn
-```
-
-跨后端完整矩阵（`runtime` + `tests` 覆盖 `wasm-gc`、`js`、`native` 的 `check` / `test` / `test --release` / `build --release`，以及两个工具的 `native` 矩阵）：
-
-```sh
-moon -C tools/dev run src/cmd/main --target native -- matrix
-```
-
-使用独立生成器校验、生成与检查漂移：
+[`onenewcode/moonreflect_gen`](https://mooncakes.io/docs/onenewcode/moonreflect_gen) is a standalone native CLI that validates JSON schemas, emits canonical IR, generates formatted MoonBit types/adapters, and checks for drift without running during ordinary builds:
 
 ```sh
 moon -C tools/gen run src/cmd/main --target native -- --schema ../../tests/fixtures/schema/minimal.json --validate
@@ -53,11 +99,27 @@ moon -C tools/gen run src/cmd/main --target native -- --schema ../../tests/fixtu
 moon -C tools/gen run src/cmd/main --target native -- --schema ../../tests/fixtures/schema/minimal.json --out ../../_build/generated-example --check
 ```
 
-`moon -C` 会切换工作目录到 `tools/gen/`，因此示例中的相对路径以 `tools/gen/` 为基准。生成器支持 `--validate`、`--emit-ir`、`--out` 和只读 `--check`；成功退出 `0`，漂移退出 `1`，输入或输出错误退出 `2`。
+See [tools/gen/README.md](tools/gen/README.md) for schema limits, output ownership, and exit codes.
 
-## 开发约定与许可
+## Workspace & Development
 
-- 协作约定：[AGENTS.md](AGENTS.md)
-- Git 工作流：[docs/development/vcs-workflow.md](docs/development/vcs-workflow.md)
-- 公共 API 文档与测试规则：[docs/development/public-api-docs-and-tests.md](docs/development/public-api-docs-and-tests.md)
-- 许可证：[MIT](LICENSE)
+| Member | Module | Purpose |
+| --- | --- | --- |
+| `runtime/` | `onenewcode/moonreflect` | Publishable reflection runtime library ([README](runtime/README.md)) |
+| `tools/gen/` | `onenewcode/moonreflect_gen` | Publishable native schema generator CLI ([README](tools/gen/README.md)) |
+| `tools/dev/` | `moonreflect/dev` | Maintainer matrix & verification runner ([README](tools/dev/README.md), internal) |
+| `tests/` | `moonreflect/tests` | Independent black-box consumer tests & benchmarks ([README](tests/README.md), internal) |
+
+Common development commands (pinned toolchain: `moon 0.1.20261207`, `moonc v1.0.0-rc2+ca74ebe6d`):
+
+```sh
+moon fmt --check
+moon -C runtime doc --serve
+moon -C tools/dev run src/cmd/main --target native -- matrix
+```
+
+Contributor guidelines: [AGENTS.md](AGENTS.md) · [Git Workflow](docs/development/vcs-workflow.md) · [Public API Docs & Testing Rules](docs/development/public-api-docs-and-tests.md)
+
+## License
+
+Licensed under the [MIT License](LICENSE).
