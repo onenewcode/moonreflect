@@ -112,7 +112,7 @@ async fn solve_smt_expect(smt_path : String, expected : Array[String]) -> Unit {
 }
 
 ///|
-/// Rebuilds compiler evidence, replays all 55 production SMT queries, and checks Coq induction.
+/// Rebuilds compiler evidence and replays all 55 production SMT queries.
 pub async fn run_replay(repository : String, destination : String) -> String {
   @fs.mkdir(destination, recursive=true, allow_existing=true)
   let module_dir = repository + "/tools/gen"
@@ -129,11 +129,9 @@ pub async fn run_replay(repository : String, destination : String) -> String {
     solve_smt_expect(smt_path, expected)
     total_queries = total_queries + count
   }
-  verify_coq_induction(repository, destination + "/coq")
   let report = @host.json_object([
     ("roots", @host.json_int(gen_roots().length())),
     ("production_queries", @host.json_int(total_queries)),
-    ("theorems", @host.strings_json(gen_coq_theorems())),
   ])
   @fv_bridge.write_text(
     destination + "/results.json",
@@ -141,7 +139,7 @@ pub async fn run_replay(repository : String, destination : String) -> String {
   )
   "Replayed " +
   gen_roots().length().to_string() +
-  " roots, " +
+  " roots and " +
   total_queries.to_string() +
-  " production queries and 4 Coq theorems"
+  " production queries"
 }

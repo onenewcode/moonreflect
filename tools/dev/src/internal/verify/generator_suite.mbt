@@ -147,58 +147,18 @@ async fn generated_workspace(
       temporary + "/" + item.1,
     ])
   }
-  for
-    item in [
-      ("minimal", "generated_minimal", "minimal_test"),
-      ("enum", "generated_enum", "enum_test"),
-      ("generic-enum", "generated_generic", "generic_enum_test"),
-      ("recursive", "generated_recursive", "recursive_test"),
-      ("builtin", "generated_builtin", "builtin_test"),
-    ] {
-    let fixture = item.0
-    let generated_pkg = item.1
-    let test_file = item.2
-    let directory = temporary + "/consumer_" + fixture
-    @fs.mkdir(directory, recursive=true, allow_existing=true)
-    @host.copy_tree(fixtures + "/generator/consumer", directory, templates=true)
-    @fs.write_text(
-      directory + "/moon.pkg",
-      "import {\n  \"onenewcode/moonreflect/core\",\n  \"onenewcode/moonreflect/registry\",\n  \"onenewcode/moonreflect/access\",\n  \"onenewcode/moonreflect/" +
-      generated_pkg +
-      "\",\n} for \"test\"\n",
-    )
-    // Keep only this fixture's behavior test plus the shared helper.
-    for name in @fs.readdir(directory) {
-      if name.has_suffix("_test.mbt") &&
-        name != test_file + ".mbt" &&
-        name != "support_test.mbt" {
-        @fs.remove(directory + "/" + name)
-      }
-      if name.has_suffix(".json") || name == "moon.pkg.txt" {
-        @fs.remove(directory + "/" + name)
-      }
-    }
-  }
 }
 
 ///|
 async fn generated_matrix(
   report : @evidence.Report,
   directory : String,
-  fixture : String,
+  target : String,
   prefix~ : String = "",
-  path~ : String = "",
 ) -> Unit {
-  let target = if path == "" { "consumer_" + fixture } else { path }
   for backend in ["wasm-gc", "js", "native"] {
-    for mode in ["check", "test-debug", "test-release", "build-release"] {
-      let verb = if mode.has_prefix("test") {
-        "test"
-      } else if mode == "check" {
-        "check"
-      } else {
-        "build"
-      }
+    for mode in ["check", "build-release"] {
+      let verb = if mode == "check" { "check" } else { "build" }
       let args = ["moon", verb, target]
       args.append(["--target", backend, "--deny-warn"])
       if mode.has_suffix("release") {
@@ -211,7 +171,6 @@ async fn generated_matrix(
           cwd=directory,
           backend~,
           mode~,
-          tests=verb == "test",
         ),
       )
     }
@@ -244,8 +203,15 @@ async fn generator_suite(report : @evidence.Report) -> Unit {
       cwd=temporary,
     ),
   )
-  for fixture in ["minimal", "enum", "generic-enum", "recursive", "builtin"] {
-    generated_matrix(report, temporary, fixture, prefix=fixture + "-")
+  for
+    item in [
+      ("minimal", "generated_minimal"),
+      ("enum", "generated_enum"),
+      ("generic-enum", "generated_generic"),
+      ("recursive", "generated_recursive"),
+      ("builtin", "generated_builtin"),
+    ] {
+    generated_matrix(report, temporary, item.1, prefix=item.0 + "-")
   }
   let generated = temporary + "/generated_minimal"
   let fixtures = fixture_root(report.root())

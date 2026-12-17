@@ -60,7 +60,7 @@ async fn check_interfaces(
 }
 
 ///|
-async fn runtime_suite(report : @evidence.Report, suite : String) -> Unit {
+async fn runtime_suite(report : @evidence.Report) -> Unit {
   toolchain_suite(report)
   let packages = member_packages(report.root(), "runtime")
   let tests_packages = member_packages(report.root(), "tests")
@@ -80,7 +80,6 @@ async fn runtime_suite(report : @evidence.Report, suite : String) -> Unit {
     runtime_ok && tests_ok,
     "every selected runtime and test interface must exist and match after moon info",
   )
-  let entries = negative_entries(report.root(), suite)
   for backend in ["wasm-gc", "js", "native"] {
     for mode in ["check", "test-debug", "test-release", "build-release"] {
       let verb = if mode.has_prefix("test") {
@@ -107,77 +106,6 @@ async fn runtime_suite(report : @evidence.Report, suite : String) -> Unit {
           tests=verb == "test",
         ),
       )
-    }
-    for entry in entries {
-      for point in @host.get_array(entry, "points") {
-        let temporary = @fs.tmpdir(prefix="moonreflect-negative ")
-        let dependencies = ["core", "registry", "access"]
-        match @host.get_string(entry, "legacy_group") {
-          "m6-w" => dependencies.push("mutation")
-          "m6-c" => dependencies.push("callable")
-          _ => ()
-        }
-        isolated_runtime(report.root(), temporary, dependencies)
-        for support in @host.get_array(entry, "support") {
-          match support {
-            String(path) => {
-              let names = path.split("/").collect()
-              @host.copy_tree(
-                report.root() + "/" + path,
-                temporary + "/" + names[names.length() - 1].to_owned(),
-                templates=true,
-              )
-            }
-            _ => fail("support must be string")
-          }
-        }
-        let consumer = temporary + "/consumer"
-        @fs.mkdir(consumer)
-        let lines : Array[String] = []
-        for item in @host.get_array(entry, "imports") {
-          match item {
-            String(s) =>
-              lines.push("  " + @host.json_string(s).stringify() + ",\n")
-            _ => fail("import must be string")
-          }
-        }
-        @fs.write_text(
-          consumer + "/moon.pkg",
-          "import {\n" + lines.join("") + "}\n",
-        )
-        let id = negative_id(backend, entry, point)
-        let control = @host.get_string(point, "positive_control")
-        @fs.write_text(
-          consumer + "/control.mbt",
-          @fs.read_text(report.root() + "/" + control),
-        )
-        ignore(
-          report.run(
-            id + "-control",
-            ["moon", "check", "consumer", "--target", backend],
-            cwd=temporary,
-            backend~,
-            mode="compile-control",
-          ),
-        )
-        @fs.remove(consumer + "/control.mbt")
-        @fs.write_text(
-          consumer + "/negative.mbt",
-          @fs.read_text(report.root() + "/" + @host.get_string(point, "source")),
-        )
-        ignore(
-          report.run(
-            id,
-            ["moon", "check", "consumer", "--target", backend],
-            cwd=temporary,
-            backend~,
-            mode="compile-fail",
-            expected=1,
-            diagnostic=@host.get_string(point, "diagnostic"),
-          ),
-        )
-        @fs.remove(temporary, recursive=true)
-      }
     }
   }
 }

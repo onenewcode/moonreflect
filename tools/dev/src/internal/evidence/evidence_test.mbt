@@ -57,7 +57,8 @@ test "execution metadata requires both pinned core source digests" {
 ///|
 async test "candidate report public workflow records logs and fails closed" {
   let mut path = @path.Path(@env.current_dir().unwrap_or(".")).resolve()
-  while !@fs.exists(path.to_string() + "/spec/contract.md") {
+  while !(@fs.exists(path.to_string() + "/moon.work") &&
+        @fs.exists(path.to_string() + "/runtime/moon.mod")) {
     path = path.dirname()
   }
   let root = path.to_string()

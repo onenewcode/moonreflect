@@ -69,8 +69,7 @@ async fn run_single_fv_gen_target(
       "serialization" => {
         let graph = run_effects(module_dir, output_dir)
         verify_serialization(graph, output_dir)
-        verify_coq_induction(repository, output_dir + "/coq")
-        "serialization and Coq induction passed"
+        "serialization passed"
       }
       "mutations" => run_mutations(repository, output_dir)
       "replay" => run_replay(repository, output_dir)

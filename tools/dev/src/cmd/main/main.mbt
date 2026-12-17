@@ -47,7 +47,8 @@ async fn forward_root() -> String? {
   for start in [cwd, @path.Path(executable).dirname().to_string()] {
     let mut directory = @path.Path(start).resolve()
     while true {
-      if @fs.exists(directory.to_string() + "/spec/contract.md") &&
+      if @fs.exists(directory.to_string() + "/moon.work") &&
+        @fs.exists(directory.to_string() + "/runtime/moon.mod") &&
         @fs.exists(directory.to_string() + "/tools/gen/moon.mod") {
         return Some(directory.to_string())
       }

@@ -39,7 +39,7 @@ pub async fn make_report(
     evidence,
     suite,
     revision: source_revision,
-    contract: @host.sha256_hex(@fs.read_binary(root + "/spec/contract.md")),
+    contract: @host.sha256_hex(@fs.read_binary(root + "/moon.work")),
     candidate,
     manifest,
     state: if committed == candidate {

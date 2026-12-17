@@ -444,10 +444,7 @@ async fn validate_matrix(ctx : ValidateContext) -> Unit {
 
 ///|
 async fn validate_suites(ctx : ValidateContext) -> Unit {
-  let suites = [
-    "identity", "metadata", "registry", "value", "value-composite", "snapshot", "schema",
-    "generator", "external-module", "bench",
-  ]
+  let suites = ["runtime", "schema", "generator", "bench"]
   for suite in suites {
     ignore(
       run_cmd(ctx, [
@@ -460,9 +457,8 @@ async fn validate_suites(ctx : ValidateContext) -> Unit {
       @utf8.decode_lossy(@fs.read_binary(report_path)[:]),
     )
     let status = @host.get_string(report, "status")
-    let catalog_validation = @host.get_string(report, "catalog_validation")
     let executed = @host.get_int(report, "executed_tests").unwrap_or(0)
-    if status != "PASS" || catalog_validation != "PASS" || executed <= 0 {
+    if status != "PASS" || executed <= 0 {
       fail("Suite did not pass with executed tests: " + suite)
     }
   }

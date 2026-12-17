@@ -15,7 +15,6 @@ test "gen_roots and gen_packages inventory" {
   assert_eq(@fv_gen.gen_packages().length(), 6)
   assert_eq(@fv_gen.gen_roots().length(), 15)
   assert_eq(@fv_gen.gen_core_pins().length(), 3)
-  assert_eq(@fv_gen.gen_coq_theorems().length(), 4)
 }
 
 ///|

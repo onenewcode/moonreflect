@@ -1,11 +1,7 @@
 ///|
-/// Selects candidate-bound source/configuration paths: workspace and contract files, runtime, tools, and all tests. Markdown is excluded; no fixture catalog is consulted.
+/// Selects candidate-bound source/configuration paths: workspace files, runtime, tools, and tests. Markdown is excluded.
 pub fn bound_path(name : String) -> Bool {
-  if name == "moon.mod" ||
-    name == "moon.work" ||
-    name == "moon.lock" ||
-    name == "spec/contract.md" ||
-    name == "spec/schema-format.md" {
+  if name == "moon.mod" || name == "moon.work" || name == "moon.lock" {
     return true
   }
   if name.has_suffix(".md") {

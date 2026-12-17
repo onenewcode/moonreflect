@@ -79,7 +79,8 @@ async fn isolated_runtime(
 ///|
 async fn repository_root(cwd : String) -> String {
   let mut path = @path.Path(cwd).resolve()
-  while !@fs.exists(path.to_string() + "/spec/contract.md") {
+  while !(@fs.exists(path.to_string() + "/moon.work") &&
+        @fs.exists(path.to_string() + "/runtime/moon.mod")) {
     let parent = path.dirname()
     if parent == path {
       return cwd

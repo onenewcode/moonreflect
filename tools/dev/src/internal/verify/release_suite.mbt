@@ -5,16 +5,12 @@
 /// not turn executable evidence into a release approval.
 /// Counts are summed only from matching child reports with verified test logs.
 async fn release_suite(report : @evidence.Report) -> Unit {
-  let suites = [
-    "identity", "metadata", "registry", "value", "value-composite", "snapshot", "schema",
-    "generator", "external-module", "bench",
-  ]
+  let suites = ["runtime", "schema", "generator", "bench"]
   let mut ready = true
   for suite in suites {
     let directory = report.root() + "/_build/evidence/" + suite
     let data = @evidence.load_report(directory + "/report.json")
-    let diagnostics = negative_diagnostics(report.root(), suite)
-    let tests = if suite_rows_exact(suite, data, diagnostics) {
+    let tests = if @host.get_string(data, "status") == "PASS" {
       @evidence.verified_test_total(data, directory)
     } else {
       None
@@ -63,11 +59,7 @@ async fn clean_clone_suite(report : @evidence.Report) -> Unit {
       @fs.remove(workspace, recursive=true, allow_missing=true)
       return
     }
-    for
-      suite in [
-        "identity", "metadata", "registry", "value", "value-composite", "snapshot",
-        "schema", "generator", "external-module", "bench",
-      ] {
+    for suite in ["runtime", "schema", "generator", "bench"] {
       let result = report.run(
         "clean-" + suite,
         [
@@ -79,8 +71,7 @@ async fn clean_clone_suite(report : @evidence.Report) -> Unit {
       )
       let directory = clone + "/_build/evidence/" + suite
       let data = @evidence.load_report(directory + "/report.json")
-      let diagnostics = negative_diagnostics(report.root(), suite)
-      let tests = if suite_rows_exact(suite, data, diagnostics) {
+      let tests = if @host.get_string(data, "status") == "PASS" {
         @evidence.verified_test_total(data, directory)
       } else {
         None

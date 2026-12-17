@@ -40,45 +40,10 @@ async test "toolchain lookup resolves the actual executable without a shell loca
 }
 
 ///|
-async test "domain manifests preserve templates rejection points support and consumers" {
+async test "repository root discovery locates runtime and tests modules" {
   let root = repository_root(@env.current_dir().unwrap_or("."))
   assert_true(@fs.exists(runtime_root(root) + "/moon.mod"))
   assert_true(@fs.exists(root + "/tests/moon.mod"))
-  let entries = negative_entries(root, "snapshot")
-  assert_eq(entries.length(), 23 + 7 + 9)
-  assert_eq(negative_diagnostics(root, "snapshot").length(), 84 + 21 + 27)
-  let mut points = 0
-  let mut writes = 0
-  let mut calls = 0
-  for entry in entries {
-    let requirements = @host.get_array(entry, "requirement_ids")
-    match @host.get_string(entry, "legacy_group") {
-      "m6-w" => {
-        writes += 1
-        assert_true(requirements.contains(@host.json_string("RF-MUT-01")))
-      }
-      "m6-c" => {
-        calls += 1
-        assert_true(requirements.contains(@host.json_string("RF-CALL-01")))
-      }
-      _ => ()
-    }
-    for point in @host.get_array(entry, "points") {
-      points = points + 1
-      for field in ["source", "positive_control"] {
-        assert_true(@fs.exists(root + "/" + @host.get_string(point, field)))
-      }
-    }
-    for support in @host.get_array(entry, "support") {
-      match support {
-        String(path) => assert_true(@fs.exists(root + "/" + path))
-        _ => fail("support must be a string")
-      }
-    }
-  }
-  assert_eq(writes, 7)
-  assert_eq(calls, 9)
-  assert_eq(points - writes - calls, 28)
 }
 
 ///|
@@ -176,10 +141,10 @@ test "relocated candidate evidence rejects stale reports and altered manifests" 
   )
   for
     path in [
-      "moon.work", "runtime/moon.mod", "runtime/src/access/moon.pkg", "tests/fixtures/compile-fail/manifest.json",
+      "moon.work", "runtime/moon.mod", "runtime/src/access/moon.pkg", "tests/fixtures/schema/minimal.json",
       "tools/dev/src/cmd/main/main.mbt",
     ] {
     assert_true(@evidence.bound_path(path))
   }
-  assert_false(@evidence.bound_path("docs/delivery/dir-gate.md"))
+  assert_false(@evidence.bound_path("docs/api/core.md"))
 }

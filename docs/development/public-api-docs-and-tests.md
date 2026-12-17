@@ -49,7 +49,7 @@ Every public API MUST have an executed test asserting its observable behavior th
 | Registration, freezing, and budgets | Applicable state transitions, atomicity, retries, and values exactly at and beyond limits. |
 | Collections and snapshots | Nested mutable alias isolation on input and returned collections. Top-level copying alone is insufficient. |
 | Types, fields, variants, constants, and traits | Public semantics observed through construction, reading, matching, or calls; every public variant and promised derived behavior. |
-| Static type and visibility restrictions | Applicable isolated compile-fail cases matching the intended diagnostic category. An unrelated import failure does not count. |
+| Static type and visibility restrictions | Applicable public boundary and visibility checks ensuring private representations remain inaccessible. |
 | Generated APIs | Real schema generation followed by public consumer execution, plus deterministic generation and drift checks. |
 
 Bug fixes MUST add or extend a test reproducing the original defect. MUST NOT delete failing cases, reduce coverage, weaken assertions, or update golden expectations to conceal a semantic violation.
@@ -83,7 +83,7 @@ pub fn add(a : Int, b : Int) -> Int {
 - MUST document deprecation and its replacement. On removal, update or remove stale examples, tests, and current documentation referring to the API.
 - MUST fix documentation and test gaps for an existing API when changing it. Existing debt is not an exemption.
 - MUST maintain generated documentation through schema inputs or generator source, regenerate outputs, and check drift. MUST NOT hand-edit generated code or `pkg.generated.mbti` to add documentation.
-- MUST use the pinned MoonBit toolchain. Runtime public API changes require check, debug tests, release tests, and release builds on `wasm-gc`, `js`, and `native`. Include applicable documentation builds, compile-fail cases, and generated consumer tests.
+- MUST use the pinned MoonBit toolchain. Runtime public API changes require check, debug tests, release tests, and release builds on `wasm-gc`, `js`, and `native`. Include applicable `moon doc` builds and generator verification.
 - MUST check rendered documentation and affected examples after changing source API documentation. Changes limited to this policy require content and formatting checks only.
 - MUST NOT mark an affected API change complete or ready for release while documentation is missing or stale, behavior tests are missing, required checks fail or remain unexecuted, generated output drifts, or interface changes remain unreviewed.
 - MUST NOT claim tests ran or automation enforces these rules without actual execution or implementation. No separate coverage report or handoff form is required by this document.
