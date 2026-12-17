@@ -1,6 +1,6 @@
 # 独立公共消费者与测试资产
 
-本模块 `moonreflect/tests@0.1.0` 显式依赖 `onenewcode/moonreflect`，源码根为 `src`：
+本模块 `moonreflect/tests@0.1.1` 显式依赖 `onenewcode/moonreflect`，源码根为 `src`：
 
 - `src/conformance`：通过 `core` / `registry` / `access` 公共接口验证身份、元数据、注册冻结、值快照隔离、预算与遍历行为
 - `src/mutation`：独立测试 `mutation` 扩展的授权重建、私有状态隔离、预算边界与失败原子性

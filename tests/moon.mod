@@ -1,9 +1,9 @@
 name = "moonreflect/tests"
 
-version = "0.1.0"
+version = "0.1.1"
 
 source = "src"
 
 import {
-  "onenewcode/moonreflect@0.1.0",
+  "onenewcode/moonreflect@0.1.1",
 }

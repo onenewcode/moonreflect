@@ -32,7 +32,7 @@ async test "internal packages accept descendants and reject three external consu
   @fs.mkdir(outside + "/src", recursive=true)
   @fs.write_text(
     outside + "/moon.mod",
-    "name = \"moonreflect/outsider\"\nsource = \"src\"\nimport {\n  \"moonreflect/dev@0.1.0\",\n}\n",
+    "name = \"moonreflect/outsider\"\nsource = \"src\"\nimport {\n  \"moonreflect/dev@0.1.1\",\n}\n",
   )
   @fs.write_text(outside + "/src/check.mbt", "fn allowed() -> Int { 1 }\n")
   @fs.write_text(
@@ -79,7 +79,7 @@ async test "runtime internal packages accept family and reject siblings and outs
   @fs.mkdir(outside + "/src", recursive=true, allow_existing=true)
   @fs.write_text(
     outside + "/moon.mod",
-    "name = \"moonreflect/boundary-outsider\"\nsource = \"src\"\nimport {\n  \"onenewcode/moonreflect@0.1.0\",\n}\n",
+    "name = \"moonreflect/boundary-outsider\"\nsource = \"src\"\nimport {\n  \"onenewcode/moonreflect@0.1.1\",\n}\n",
   )
   @fs.write_text(
     workspace + "/moon.work",

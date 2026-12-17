@@ -1,6 +1,6 @@
 # moonreflect 维护者工具
 
-`moonreflect/dev@0.1.0` 仅用于仓库内部验收与矩阵验证，不对外发布。`runtime` 与 `tools/gen` 均不依赖本模块。
+`moonreflect/dev@0.1.1` 仅用于仓库内部验收与矩阵验证，不对外发布。`runtime` 与 `tools/gen` 均不依赖本模块。
 
 ## 检查与单元测试
 

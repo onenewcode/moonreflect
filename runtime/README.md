@@ -2,7 +2,7 @@
 
 `onenewcode/moonreflect` provides explicit schema identities and metadata,
 atomic registration, typed read-only adapters, recursively isolated `Value`
-snapshots, and a generic walker. The module version is `0.1.0` (MIT License).
+snapshots, and a generic walker. The module version is `0.1.1` (MIT License).
 
 The read-only workflow uses `onenewcode/moonreflect/core`,
 `onenewcode/moonreflect/registry`, and `onenewcode/moonreflect/access`.
@@ -12,7 +12,7 @@ Two optional public packages extend the runtime independently:
 
 ## Dependency & Imports
 
-Declare `onenewcode/moonreflect@0.1.0` in `moon.mod` and import the packages you need in `moon.pkg`:
+Declare `onenewcode/moonreflect@0.1.1` in `moon.mod` and import the packages you need in `moon.pkg`:
 
 ```moonbit
 import {
