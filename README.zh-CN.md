@@ -1,12 +1,16 @@
-# moonreflect
+<div align="center">
+  <img src="assets/logo.svg" width="128" height="128" alt="moonreflect logo" />
+  <h1>moonreflect</h1>
+  <p><strong>面向 MoonBit 的显式、类型安全结构反射框架</strong></p>
+  <p>
+    <a href="https://mooncakes.io/docs/onenewcode/moonreflect"><img src="https://img.shields.io/badge/mooncakes.io-onenewcode%2Fmoonreflect-blue" alt="mooncakes.io" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
+    <a href="#公共包一览"><img src="https://img.shields.io/badge/targets-wasm--gc%20%7C%20js%20%7C%20native-informational" alt="Targets" /></a>
+  </p>
+  <p><a href="README.md">English</a> | 简体中文</p>
+</div>
 
-[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-onenewcode%2Fmoonreflect-blue)](https://mooncakes.io/docs/onenewcode/moonreflect)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Targets](https://img.shields.io/badge/targets-wasm--gc%20%7C%20js%20%7C%20native-informational)](#公共包一览)
-
-[English](README.md) | 简体中文
-
-**面向 MoonBit 的显式、类型安全结构反射框架** —— 提供不可变类型元数据、原子注册表、typed `Adapter[T]`、递归隔离的只读 `Value` 快照，以及可选的授权重建（`mutation`）、同步调用（`callable`）和独立 schema 代码生成工具（`moonreflect_gen`）。
+提供不可变类型元数据、原子注册表、typed `Adapter[T]`、递归隔离的只读 `Value` 快照，以及可选的授权重建（`mutation`）、同步调用（`callable`）和独立 schema 代码生成工具（`moonreflect_gen`）。
 
 ## 核心特性
 

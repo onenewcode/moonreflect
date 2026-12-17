@@ -1,12 +1,16 @@
-# moonreflect
+<div align="center">
+  <img src="assets/logo.svg" width="128" height="128" alt="moonreflect logo" />
+  <h1>moonreflect</h1>
+  <p><strong>Explicit, type-safe structural reflection for MoonBit</strong></p>
+  <p>
+    <a href="https://mooncakes.io/docs/onenewcode/moonreflect"><img src="https://img.shields.io/badge/mooncakes.io-onenewcode%2Fmoonreflect-blue" alt="mooncakes.io" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
+    <a href="#packages"><img src="https://img.shields.io/badge/targets-wasm--gc%20%7C%20js%20%7C%20native-informational" alt="Targets" /></a>
+  </p>
+  <p>English | <a href="README.zh-CN.md">简体中文</a></p>
+</div>
 
-[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-onenewcode%2Fmoonreflect-blue)](https://mooncakes.io/docs/onenewcode/moonreflect)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Targets](https://img.shields.io/badge/targets-wasm--gc%20%7C%20js%20%7C%20native-informational)](#packages)
-
-English | [简体中文](README.zh-CN.md)
-
-**Explicit, type-safe structural reflection for MoonBit** — immutable type metadata, atomic registries, typed `Adapter[T]` projections, recursively isolated read-only `Value` snapshots, plus optional capability-gated rebuilding (`mutation`), synchronous invocation (`callable`), and standalone schema code generation (`moonreflect_gen`).
+Immutable type metadata, atomic registries, typed `Adapter[T]` projections, recursively isolated read-only `Value` snapshots, plus optional capability-gated rebuilding (`mutation`), synchronous invocation (`callable`), and standalone schema code generation (`moonreflect_gen`).
 
 ## Why moonreflect?
 
