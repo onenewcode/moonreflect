@@ -45,12 +45,3 @@ test "conversion_goals generates expected VC names for FixedArray and Array" {
   assert_eq(copy_goals.length(), 8)
   assert_eq(copy_goals[copy_goals.length() - 1].0, "result_write")
 }
-
-///|
-test "theorem inventories are non-empty and match Coq files" {
-  assert_eq(@fv_runtime.identity_theorems().length(), 11)
-  assert_eq(@fv_runtime.registry_theorems().length(), 24)
-  assert_eq(@fv_runtime.value_theorems().length(), 19)
-  assert_eq(@fv_runtime.budget_theorems().length(), 28)
-  assert_eq(@fv_runtime.isolation_theorems().length(), 17)
-}

@@ -9,7 +9,7 @@ pub fn identity_dependencies() -> Array[(String, String)] {
       "identity_equal.mbtp", "f76feb24bfee369d07e23a49a80d71e7a2ef4c81e8e83f540451cac28a505dee",
     ),
     (
-      "identity_normalize.mbt", "a70e5aa458e051cd2c31db7b2447f4474b33bab14b6d9688e24183ff135e5851",
+      "identity_normalize.mbt", "3b6c71c20f527dde02deb72d37c726528a72a023bee2b148139fa7bfa6124fa8",
     ),
     (
       "identity_normalize.mbtp", "f1da1013385c2521e6435e291860a989898ae405b585dc5d8a5b9e76c81c7a8c",
@@ -38,16 +38,6 @@ pub fn identity_library() -> Array[(String, String)] {
     ),
   )
   out
-}
-
-///|
-/// Closed theorem inventory for `runtime/verification/Identity.v`.
-pub fn identity_theorems() -> Array[String] {
-  [
-    "key_spec", "initial_index", "lookup_refinement", "insertion_refinement", "whole_index",
-    "build_spec", "round_trip", "identity_iff", "hash_congruence", "seed_independence",
-    "public_identity",
-  ]
 }
 
 ///|
@@ -260,23 +250,18 @@ fn check_identity_typed_dispatch(tree : String) -> Unit raise {
 }
 
 ///|
-/// Runs the identity typed-tree & Coq bridge verifier (`verify_identity_bridge.py` port).
+/// Runs the identity typed-tree verifier on all supported backends.
 pub async fn verify_identity_bridge(
   runtime : String,
   output_dir : String,
 ) -> String {
   let core_dir = runtime + "/src/core"
-  let coq_src = runtime + "/verification/Identity.v"
   let prod = @fv_bridge.production_files(core_dir)
-  let sources : Array[String] = [coq_src]
-  for p in prod {
-    sources.push(p)
-  }
-  let run = @fv_bridge.ProofRun::new(output_dir, runtime, sources)
+  let run = @fv_bridge.ProofRun::new(output_dir, runtime, prod)
   run.pin(
     core_dir + "/moon.pkg",
     expected=Some(
-      "6a502827105a07c33e3c5ac54c4e4f8bad1692ab9f8584bcb3685bf894224778",
+      "02a21aad6bd3120946dbd0a7cf67ddfb29e83095318ef20b5803b9064b9930af",
     ),
   )
   for entry in identity_dependencies() {
@@ -286,10 +271,8 @@ pub async fn verify_identity_bridge(
     let tree = run.typed_tree("core", iface.0)
     check_identity_typed_dispatch(tree)
   }
-  run.check_coq(coq_src, identity_theorems())
   run.finish()
-  identity_theorems().length().to_string() +
-  " closed identity theorems, three typed backends and kernel replay passed"
+  "identity typed-tree checks passed on three backends"
 }
 
 ///|

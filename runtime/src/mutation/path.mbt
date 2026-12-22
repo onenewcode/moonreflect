@@ -74,7 +74,7 @@ fn resolve(
 // When an owner reader fails there is no Value to query. Restrict diagnostics
 // to paths admitted by metadata, including either public Result payload.
 fn declared_path(
-  registry : @registry.Registry,
+  registry : @read.Registry,
   identity : @core.TypeRef,
   path : Array[@core.PathSegment],
   offset : Int32,
@@ -125,7 +125,7 @@ fn declared_path(
         _ => false
       }
     }
-    (@core.Array, @core.Index(i)) if i >= 0 && i < @access.MAX_CHILDREN_LIMIT =>
+    (@core.Array, @core.Index(i)) if i >= 0 && i < @read.MAX_CHILDREN_LIMIT =>
       declared_path(registry, identity.args()[0], path, offset + 1, seen)
     (@core.Option, @core.Index(0)) =>
       declared_path(registry, identity.args()[0], path, offset + 1, seen)
@@ -145,7 +145,7 @@ fn declared_path(
 fn owner_error(
   error : @core.ReflectError,
   identity : @core.TypeRef,
-  registry : @registry.Registry,
+  registry : @read.Registry,
   projection : @core.Value?,
 ) -> WriteError {
   let path = error.path()

@@ -51,7 +51,7 @@ async test "required checks find nested packages only within selected member sou
   let temporary = @fs.tmpdir(prefix="moonreflect-package-selection ")
   for
     relative in [
-      "runtime/src/core", "runtime/src/registry", "runtime/src/registry/internal/transition",
+      "runtime/src/core", "runtime/src/read", "runtime/src/read/internal/transition",
       "runtime/src/without-manifest/nested", "runtime/_build/fake", "runtime/src/_build/fake",
       "runtime/.agents/worktrees/fake", "tests/src/foreign", "runtime/src/.hidden/fake",
     ] {
@@ -65,7 +65,7 @@ async test "required checks find nested packages only within selected member sou
     "",
   )
   assert_eq(member_packages(temporary, "runtime"), [
-    "src/core", "src/registry", "src/registry/internal/transition", "src/without-manifest/nested",
+    "src/core", "src/read", "src/read/internal/transition", "src/without-manifest/nested",
   ])
   @fs.symlink(
     target=temporary + "/tests/src/foreign",
@@ -82,8 +82,8 @@ async test "required checks find nested packages only within selected member sou
   let root = repository_root(@env.current_dir().unwrap_or("."))
   let runtime = member_packages(root, "runtime")
   assert_true(runtime.contains("src/core/internal/summary"))
-  assert_true(runtime.contains("src/registry/internal/transition"))
-  assert_true(runtime.contains("src/access/internal/budget"))
+  assert_true(runtime.contains("src/read/internal/transition"))
+  assert_true(runtime.contains("src/read/internal/budget"))
   let generator = member_packages(root, "tools/gen")
   assert_true(generator.contains("src/internal/proof"))
   assert_true(generator.contains("src/cmd/main"))
@@ -141,7 +141,7 @@ test "relocated candidate evidence rejects stale reports and altered manifests" 
   )
   for
     path in [
-      "moon.work", "runtime/moon.mod", "runtime/src/access/moon.pkg", "tests/fixtures/schema/minimal.json",
+      "moon.work", "runtime/moon.mod", "runtime/src/read/moon.pkg", "tests/fixtures/schema/minimal.json",
       "tools/dev/src/cmd/main/main.mbt",
     ] {
     assert_true(@evidence.bound_path(path))

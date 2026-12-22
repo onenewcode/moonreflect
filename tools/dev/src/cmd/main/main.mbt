@@ -63,7 +63,7 @@ async fn forward_root() -> String? {
 }
 
 ///|
-// Compatibility entry for dev 0.1.0, retained through at least the 0.2.0
+// Legacy dev gen forwarding entry, retained through at least the 0.2.1
 // notification period. The executable comes only from this source build.
 // Inherited streams and unchanged invocation cwd preserve the gen protocol.
 async fn dispatch_gen(args : Array[String]) -> Int32 {

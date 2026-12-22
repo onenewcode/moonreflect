@@ -28,10 +28,10 @@ test "mutation authorized rebuild of an isolated value" {
   let counter_type = @core.TypeRef::named(key, []).unwrap()
   let field = @core.FieldDesc::new(1, "value", int_type).unwrap()
   let desc = @core.TypeDesc::structure(counter_type, 0, [field]).unwrap()
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   builder.add_batch([desc]).unwrap()
   let registry = builder.freeze().unwrap()
-  let adapter = @access.Adapter::new(counter_type, fn(c : Array[Int32], s) {
+  let adapter = @read.Adapter::new(counter_type, fn(c : Array[Int32], s) {
     let f = match s.descend(@core.Field(1)) {
       Ok(child) => child
       Err(err) => return Err(err)

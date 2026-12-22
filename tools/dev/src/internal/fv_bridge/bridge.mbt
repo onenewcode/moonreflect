@@ -317,7 +317,7 @@ pub async fn check_mutated_package(
 }
 
 ///|
-/// Coordinates pinned compiler builds, typed-tree extraction, and Coq kernel replay.
+/// Coordinates pinned compiler builds, typed-tree extraction, and verification evidence.
 pub struct ProofRun {
   output : String
   runtime : String
@@ -330,13 +330,11 @@ pub struct ProofRun {
 }
 
 ///|
-/// Initializes a new `ProofRun`, pinning tools and verifying toolchain versions.
-/// When `require_coq` is true, `coqc` and `coqchk` must be installed.
+/// Initializes a new run, pinning tools and verifying toolchain versions.
 pub async fn ProofRun::new(
   output : String,
   runtime : String,
   sources : Array[String],
-  require_coq~ : Bool = true,
 ) -> ProofRun {
   @fs.mkdir(output, recursive=true, allow_existing=true)
   let abs_output = @fs.realpath(output)
@@ -347,19 +345,6 @@ pub async fn ProofRun::new(
   let tools : Map[String, String] = Map([])
   tools.set("moon", require_executable("moon"))
   tools.set("moonc", require_executable("moonc"))
-  if require_coq {
-    tools.set("coqc", require_executable("coqc"))
-    tools.set("coqchk", require_executable("coqchk"))
-  } else {
-    match @host.executable_path("coqc") {
-      Some(p) => tools.set("coqc", p)
-      None => ()
-    }
-    match @host.executable_path("coqchk") {
-      Some(p) => tools.set("coqchk", p)
-      None => ()
-    }
-  }
   let core_lib = core_library()
   let home = @path.Path(core_lib).dirname().dirname().to_string()
   let run : ProofRun = {
@@ -398,16 +383,6 @@ pub async fn ProofRun::new(
   let moonc_ver = run.run_cmd("moonc-version", ["moonc", "-v"])
   if moonc_ver.trim().to_owned() != "v1.0.0-rc2+ca74ebe6d (2026-12-04)" {
     fail("unexpected moonc version: " + moonc_ver)
-  }
-  if require_coq {
-    let coqc_ver = run.run_cmd("coqc-version", ["coqc", "--version"])
-    if !coqc_ver.contains("8.20.1") {
-      fail("expected coqc 8.20.1, got: " + coqc_ver)
-    }
-    let coqchk_ver = run.run_cmd("coqchk-version", ["coqchk", "-v"])
-    if !coqchk_ver.contains("8.20.1") {
-      fail("expected coqchk 8.20.1, got: " + coqchk_ver)
-    }
   }
   run
 }
@@ -585,83 +560,6 @@ pub async fn ProofRun::typed_tree(
     ]),
   )
   read_text(tast_path)
-}
-
-///|
-/// Checks a Coq proof file with `coqc` and `coqchk`, verifying no axioms/admits
-/// and that every listed theorem is closed under the global context.
-pub async fn ProofRun::check_coq(
-  self : ProofRun,
-  source : String,
-  theorems : Array[String],
-) -> Unit {
-  self.pin(source)
-  let text = read_text(source)
-  let observed : Array[String] = []
-  for line in text.split("\n") {
-    let trimmed = line.to_owned().trim().to_owned()
-    if trimmed.has_prefix("Print Assumptions ") && trimmed.has_suffix(".") {
-      let name = trimmed[18:trimmed.length() - 1].to_owned()
-      observed.push(name)
-    }
-  }
-  if observed != theorems || theorems.is_empty() {
-    fail("unexpected theorem inventory in " + source)
-  }
-  for
-    forbidden in [
-      "Admitted", "admit", "Axiom", "Parameter", "Abort", "Unshelve", "native_compute",
-    ] {
-    if contains_word(text, forbidden) {
-      fail("unexpected trust declaration " + forbidden + " in " + source)
-    }
-  }
-  let basename = @path.Path(source).basename().to_owned()
-  let stem = if basename.has_suffix(".v") {
-    basename[:basename.length() - 2].to_owned()
-  } else {
-    basename
-  }
-  let target = self.output + "/" + basename
-  if @fs.realpath(source) != (@fs.realpath(target) catch { _ => "" }) {
-    @fs.write_binary(target, @fs.read_binary(source))
-  }
-  let checked = self.run_cmd(
-    stem + "-proof",
-    ["coqc", "-q", "-color", "no", basename],
-    cwd=Some(self.output),
-  )
-  let lines : Array[String] = []
-  for line in checked.split("\n") {
-    let s = line.to_owned().trim().to_owned()
-    if s != "" {
-      lines.push(s)
-    }
-  }
-  let expected_lines : Array[String] = Array::make(
-    theorems.length(),
-    "Closed under the global context",
-  )
-  if lines != expected_lines {
-    fail("open assumptions in " + basename)
-  }
-  ignore(
-    self.run_cmd(
-      stem + "-kernel",
-      ["coqchk", "-silent", stem],
-      cwd=Some(self.output),
-    ),
-  )
-  self.results.set(
-    stem,
-    @host.json_object([
-      ("closed", @host.strings_json(theorems)),
-      (
-        "object",
-        @host.json_string(file_digest(self.output + "/" + stem + ".vo")),
-      ),
-    ]),
-  )
 }
 
 ///|

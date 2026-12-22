@@ -1,0 +1,25 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "onenewcode/moonreflect_gen/internal/output/internal/validate"
+
+// Values
+pub fn finish_hex_digest(Int32, Bool) -> Bool
+
+pub fn is_allowed_owned_code_unit(Int32) -> Bool
+
+pub fn is_lower_hex_code_unit(Int32) -> Bool
+
+pub fn step_hex_digest(Bool, Int32) -> Bool
+
+pub fn step_owned_name(Bool, Int32) -> Bool
+
+pub fn valid_hex_digest_length(Int32) -> Bool
+
+pub fn valid_owned_name_header(Int32, Bool, Bool, Bool) -> Bool
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

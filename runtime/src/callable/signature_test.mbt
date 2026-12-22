@@ -130,7 +130,7 @@ test "limits include both edges and cancellation is monotone across aliases" {
   assert_eq(defaults.max_nodes(), 100000)
   assert_eq(defaults.max_children(), 10000)
   assert_eq(defaults.max_text_bytes(), 1048576)
-  let tight = @access.SnapshotLimits::new(0, 2, 0, 4).unwrap()
+  let tight = @read.SnapshotLimits::new(0, 2, 0, 4).unwrap()
   for maximum in [0, 256] {
     let custom = @callable.CallLimits::new(maximum, tight).unwrap()
     assert_eq(custom.max_arguments(), maximum)

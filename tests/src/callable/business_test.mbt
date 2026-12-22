@@ -37,9 +37,7 @@ test "C-01 C-03 C-09 ordered checked Int64, Unit and non-enumerable authorizatio
       (left, right)
     })
     .unwrap()
-  let project = @access.Adapter::new(integer, fn(n, session) {
-    session.int64(n)
-  })
+  let project = @read.Adapter::new(integer, fn(n, session) { session.int64(n) })
   let sum_call = @calls.Callable::new(
     sum,
     codec,
@@ -51,7 +49,7 @@ test "C-01 C-03 C-09 ordered checked Int64, Unit and non-enumerable authorizatio
     ping,
     @calls.ArgsCodec::new(),
     fn(_) { Ok(()) },
-    @access.Adapter::new(unit, fn(_ : Unit, session) { session.unit() }),
+    @read.Adapter::new(unit, fn(_ : Unit, session) { session.unit() }),
     text_adapter(),
   ).unwrap()
   let missing = signature("missing", [], unit)

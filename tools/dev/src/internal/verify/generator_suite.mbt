@@ -130,7 +130,7 @@ async fn generated_workspace(
   report : @evidence.Report,
   temporary : String,
 ) -> Unit {
-  isolated_runtime(report.root(), temporary, ["core", "registry", "access"])
+  isolated_runtime(report.root(), temporary, ["core", "read"])
   let fixtures = fixture_root(report.root())
   for
     item in [

@@ -2,23 +2,22 @@
 
 `onenewcode/moonreflect` provides explicit schema identities and metadata,
 atomic registration, typed read-only adapters, recursively isolated `Value`
-snapshots, and a generic walker. The module version is `0.1.1` (MIT License).
+snapshots, and a generic walker. The module version is `0.2.1` (MIT License).
 
-The read-only workflow uses `onenewcode/moonreflect/core`,
-`onenewcode/moonreflect/registry`, and `onenewcode/moonreflect/access`.
+The read-only workflow uses `onenewcode/moonreflect/core` and
+`onenewcode/moonreflect/read`.
 Two optional public packages extend the runtime independently:
 - `onenewcode/moonreflect/mutation` — owner-authorized isolated rebuilding of new values
 - `onenewcode/moonreflect/callable` — registered synchronous functions and bound receivers
 
 ## Dependency & Imports
 
-Declare `onenewcode/moonreflect@0.1.1` in `moon.mod` and import the packages you need in `moon.pkg`:
+Declare `onenewcode/moonreflect@0.2.1` in `moon.mod` and import the packages you need in `moon.pkg`:
 
 ```moonbit
 import {
   "onenewcode/moonreflect/core",
-  "onenewcode/moonreflect/registry",
-  "onenewcode/moonreflect/access",
+  "onenewcode/moonreflect/read",
 }
 ```
 
@@ -35,11 +34,8 @@ from the repository root). Start with the executable examples attached to
   errors, and opaque `Value` snapshots. Internal collections are stored in private
   `ReadOnlyArray` fields; public constructors copy inputs and public getters return
   fresh copies.
-- **`registry`** stages a batch atomically before committing and freezes the resolved
-  graph into an immutable query object. Failed batches or freezes while `Open` can be
-  repaired and retried. Use `add_batch_with_roots` when registering standalone builtin
-  container roots such as `Array[Int]`.
-- **`access`** retains the MoonBit source type in `Adapter[T]`. A `TypeKey` or
+- **`read`** combines atomic metadata registration, typed `Adapter[T]` projection,
+  bounded `snapshot` sampling, and generic `walk` traversal. A `TypeKey` or
   `TypeRef` is schema identity only and never authorizes a cast or arbitrary object
   field discovery. `snapshot` enforces depth, node, child, and UTF-8 string budgets
   and guarantees that completed `Value` trees retain no source object, encoder closure,

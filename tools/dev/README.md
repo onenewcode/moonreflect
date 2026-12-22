@@ -1,6 +1,6 @@
 # moonreflect 维护者工具
 
-`moonreflect/dev@0.1.1` 仅用于仓库内部验收与矩阵验证，不对外发布。`runtime` 与 `tools/gen` 均不依赖本模块。
+`moonreflect/dev@0.2.1` 仅用于仓库内部验收与矩阵验证，不对外发布。`runtime` 与 `tools/gen` 均不依赖本模块。
 
 ## 检查与单元测试
 
@@ -27,8 +27,8 @@ moon -C tools/dev run src/cmd/main --target native -- <suite-or-mode> [--root PA
   - `forward`：验证 `dev gen` 兼容转发与独立 `tools/gen` 产物在退出码与输出流上完全一致
   - `reproduce`：执行 `release` 与 `clean-clone`
   - `prove`：对启用 `proof_enabled = true` 的包运行 `moon prove`
-- **形式化验证辅助**：
-  - `fv-runtime` / `fv-gen`：运行对应的静态分析、SMT 检查与变异回归
+- **验证辅助**：
+  - `fv-runtime` / `fv-gen`：运行静态分析、SMT、typed-tree 与变异回归；形式化证明由 MoonBit 原生 `moon prove` 执行
 - **兼容转发**：
   - `gen <args...>`：透传调用源码构建的 `tools/gen` 原生产物
 

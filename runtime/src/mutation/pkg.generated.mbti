@@ -3,13 +3,12 @@ package "onenewcode/moonreflect/mutation"
 
 import {
   "moonbitlang/core/debug",
-  "onenewcode/moonreflect/access",
   "onenewcode/moonreflect/core",
-  "onenewcode/moonreflect/registry",
+  "onenewcode/moonreflect/read",
 }
 
 // Values
-pub fn[T, E] rebuild(Rebuilder[T, E], T, WriteGrant[T], Array[Edit], @registry.Registry, RebuildLimits) -> Result[T, MutationFailure[E]]
+pub fn[T, E] rebuild(Rebuilder[T, E], T, WriteGrant[T], Array[Edit], @read.Registry, RebuildLimits) -> Result[T, MutationFailure[E]]
 
 // Errors
 
@@ -37,10 +36,10 @@ pub fn RebuildContext::descend(Self, @core.PathSegment?) -> Result[Self, @core.R
 
 type RebuildLimits
 pub fn RebuildLimits::default() -> Self
-pub fn RebuildLimits::new(Int32, Int32, Int32, @access.SnapshotLimits) -> Result[Self, WriteError]
+pub fn RebuildLimits::new(Int32, Int32, Int32, @read.SnapshotLimits) -> Result[Self, WriteError]
 
 type Rebuilder[T, E]
-pub fn[T, E] Rebuilder::new(@access.Adapter[T], (Array[@core.PathSegment], Bool) -> Bool, (T, RebuildContext) -> Result[T, @core.ReflectError], (T, Edit) -> Result[T, EditFailure[E]], (T) -> Result[Unit, (E, Array[@core.PathSegment])]) -> (Self[T, E], WriteGrant[T])
+pub fn[T, E] Rebuilder::new(@read.Adapter[T], (Array[@core.PathSegment], Bool) -> Bool, (T, RebuildContext) -> Result[T, @core.ReflectError], (T, Edit) -> Result[T, EditFailure[E]], (T) -> Result[Unit, (E, Array[@core.PathSegment])]) -> (Self[T, E], WriteGrant[T])
 
 #derive(Eq, @debug.Debug)
 pub(all) enum WriteCode {

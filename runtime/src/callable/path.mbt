@@ -40,7 +40,7 @@ fn advance_path(
       }
     }
     @core.Index(index) => {
-      if index < 0 || index >= @access.MAX_CHILDREN_LIMIT {
+      if index < 0 || index >= @read.MAX_CHILDREN_LIMIT {
         return
       }
       if selected is Some(payload) {
@@ -71,11 +71,11 @@ fn advance_path(
 // Follow only descriptor-approved segments. Arguments must also match the
 // actual immutable value, including case selection and collection length.
 fn public_prefix(
-  metadata : @registry.Registry,
+  metadata : @read.Registry,
   root : @core.TypeRef,
   source : @core.Value?,
   requested : Array[@core.PathSegment],
-  max_depth~ : Int32 = @access.MAX_DEPTH_LIMIT,
+  max_depth~ : Int32 = @read.MAX_DEPTH_LIMIT,
   limit_failure~ : Bool = false,
 ) -> Array[@core.PathSegment] {
   let path = []

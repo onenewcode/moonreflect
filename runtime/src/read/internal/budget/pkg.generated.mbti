@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "onenewcode/moonreflect/access/internal/budget"
+package "onenewcode/moonreflect/read/internal/budget"
 
 // Values
 pub fn charge(Int32, Int32, Int32) -> Int32

@@ -182,7 +182,7 @@ test "C-05 Result projections keep the deepest declared path on success and busi
   visible.append([Index(0), Field(2), Case(4), Field(3)])
   let requested = visible.copy()
   requested.push(Field(99999))
-  let projection = @access.Adapter::new(outer, fn(_ : Unit, _) {
+  let projection = @read.Adapter::new(outer, fn(_ : Unit, _) {
     Err(@core.ReflectError::new(ProjectionUnavailable, requested))
   })
   let entered = Ref(0)
@@ -246,7 +246,7 @@ test "C-05 C-06 failed descent preserves the first over-limit output location" {
     [],
   )
   let desc = signature("deep", [], tree)
-  let projection = @access.Adapter::new(tree, fn(_ : Unit, root) {
+  let projection = @read.Adapter::new(tree, fn(_ : Unit, root) {
     let mut level = root
     for _ in 0..<65 {
       match level.case(1).descend(@core.Index(0)) {

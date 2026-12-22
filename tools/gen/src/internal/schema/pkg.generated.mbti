@@ -1,0 +1,178 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "onenewcode/moonreflect_gen/internal/schema"
+
+import {
+  "moonbitlang/core/json",
+  "onenewcode/moonreflect_gen/internal/schema/identity",
+}
+
+// Values
+pub const MAX_DECLARATIONS : Int32 = 10000
+
+pub const MAX_INPUT_BYTES : Int32 = 8388608
+
+pub const MAX_SCHEMA_VERSION : Int32 = 2147483647
+
+pub fn builtin_arity(String) -> Result[Int32, SchemaError]
+
+pub fn canonical_ir_text(ResolvedSchema) -> String
+
+pub fn canonical_json(@json.Json) -> String
+
+pub fn compare_declarations(DeclarationExpr, DeclarationExpr) -> Int32
+
+pub fn compare_type_refs(@identity.TypeRef, @identity.TypeRef) -> Int32
+
+pub fn desc_fn_of(@identity.TypeRef) -> String
+
+pub fn encode_name(String) -> String
+
+pub fn error(String, String, String) -> SchemaError
+
+pub fn hex_of_char(Char) -> String
+
+pub fn merge_schemas(Array[ParsedSchema]) -> Result[SchemaSet, SchemaError]
+
+pub fn normalized_ir(ResolvedSchema) -> @json.Json
+
+pub fn ordered_declarations(ResolvedSchema) -> ReadOnlyArray[DeclarationExpr]
+
+pub fn parse_case_expr(@json.Json, String) -> Result[CaseExpr, SchemaError]
+
+pub fn parse_declaration_expr(@json.Json, String, String) -> Result[DeclarationExpr, SchemaError]
+
+pub fn parse_field_expr(@json.Json, String) -> Result[FieldExpr, SchemaError]
+
+pub fn parse_payload_expr(@json.Json, String) -> Result[PayloadExpr, SchemaError]
+
+pub fn parse_schema(String) -> Result[ParsedSchema, SchemaError]
+
+pub fn parse_schema_source(String, String) -> Result[ParsedSchema, SchemaError]
+
+pub fn parse_type_expr(@json.Json, String) -> Result[TypeExpr, SchemaError]
+
+pub fn public_instances(ResolvedSchema) -> Array[Instance]
+
+pub fn ref_fn_of(@identity.TypeRef) -> String
+
+pub fn resolve_schema(SchemaSet) -> Result[ResolvedSchema, SchemaError]
+
+pub fn resolve_type_expr(TypeExpr, Map[String, @identity.TypeRef], Map[String, DeclarationExpr], String, Int32) -> Result[@identity.TypeRef, SchemaError]
+
+pub fn type_ref_key(@identity.TypeRef) -> String
+
+pub fn validate_schema_set(SchemaSet) -> Result[Unit, SchemaError]
+
+// Errors
+
+// Types and methods
+pub struct CaseExpr {
+  id : Int32
+  name : String
+  payload : PayloadExpr
+  reflect : Bool
+}
+
+pub struct DeclarationExpr {
+  source : String
+  path : String
+  ns : String
+  name : String
+  schema_version : Int32
+  parameters : ReadOnlyArray[String]
+  kind : String
+  fields : ReadOnlyArray[FieldExpr]
+  cases : ReadOnlyArray[CaseExpr]
+}
+
+pub struct FieldExpr {
+  id : Int32
+  name : String
+  type_expr : TypeExpr
+  reflect : Bool
+}
+
+pub struct Instance {
+  type_ref : @identity.TypeRef
+  declaration : DeclarationExpr
+  fields : ReadOnlyArray[ResolvedField]
+  cases : ReadOnlyArray[ResolvedCase]
+}
+
+pub struct ParsedSchema {
+  source : String
+  ns : String
+  declarations : ReadOnlyArray[DeclarationExpr]
+  roots : ReadOnlyArray[TypeExpr]
+}
+
+pub enum PayloadExpr {
+  Unit
+  Tuple(ReadOnlyArray[TypeExpr])
+  Named(ReadOnlyArray[PayloadFieldExpr])
+}
+
+pub struct PayloadFieldExpr {
+  id : Int32
+  name : String
+  type_expr : TypeExpr
+  reflect : Bool
+}
+
+pub struct ResolvedCase {
+  id : Int32
+  name : String
+  payload : ResolvedPayload
+  reflect : Bool
+}
+
+pub struct ResolvedField {
+  id : Int32
+  name : String
+  type_ref : @identity.TypeRef
+  reflect : Bool
+}
+
+pub enum ResolvedPayload {
+  Unit
+  Tuple(ReadOnlyArray[@identity.TypeRef])
+  Named(ReadOnlyArray[ResolvedField])
+}
+
+pub struct ResolvedSchema {
+  declarations : ReadOnlyArray[DeclarationExpr]
+  roots : ReadOnlyArray[@identity.TypeRef]
+  ordered_roots : ReadOnlyArray[@identity.TypeRef]
+  instances : ReadOnlyArray[Instance]
+}
+
+pub struct SchemaError {
+  code : String
+  source : String
+  path : String
+  message : String
+}
+pub fn SchemaError::to_string(Self) -> String
+pub fn SchemaError::with_source(Self, String) -> Self
+
+pub struct SchemaSet {
+  root_sources : ReadOnlyArray[String]
+  root_paths : ReadOnlyArray[String]
+  declarations : ReadOnlyArray[DeclarationExpr]
+  roots : ReadOnlyArray[TypeExpr]
+}
+
+pub struct TypeExpr {
+  form : String
+  tag : String
+  ns : String
+  name : String
+  schema_version : Int32
+  parameter : String
+  args : ReadOnlyArray[TypeExpr]
+}
+
+// Type aliases
+pub using @identity {type TypeRef}
+
+// Traits

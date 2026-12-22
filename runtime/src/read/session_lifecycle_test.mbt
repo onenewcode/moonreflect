@@ -7,11 +7,11 @@ test "RF-VAL-01 shared nested sampling retries with fresh budgets and isolated o
   let root_type = @core.TypeRef::named(key, []).unwrap()
   let field = @core.FieldDesc::new(1, "matrix", matrix_type).unwrap()
   let descriptor = @core.TypeDesc::structure(root_type, 0, [field]).unwrap()
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   builder.add_batch([descriptor]).unwrap()
   let registry = builder.freeze().unwrap()
   let reads = [0]
-  let adapter = @access.Adapter::new(root_type, fn(
+  let adapter = @read.Adapter::new(root_type, fn(
     source : Array[Array[Int32]],
     session,
   ) {
@@ -58,8 +58,8 @@ test "RF-VAL-01 shared nested sampling retries with fresh budgets and isolated o
   })
   let shared = [4, 5]
   let source = [shared, shared]
-  let short = @access.SnapshotLimits::new(3, 7, 2, 0).unwrap()
-  let failure = match @access.snapshot(adapter, source, registry, short) {
+  let short = @read.SnapshotLimits::new(3, 7, 2, 0).unwrap()
+  let failure = match @read.snapshot(adapter, source, registry, short) {
     Err(error) => error
     Ok(_) => abort("the second occurrence must consume its own subtree budget")
   }
@@ -71,8 +71,8 @@ test "RF-VAL-01 shared nested sampling retries with fresh budgets and isolated o
   assert_eq(shared, [4, 5])
   assert_eq(source[0], [4, 5])
   assert_eq(source[1], [4, 5])
-  let exact = @access.SnapshotLimits::new(3, 8, 2, 0).unwrap()
-  let value = @access.snapshot(adapter, source, registry, exact).unwrap()
+  let exact = @read.SnapshotLimits::new(3, 8, 2, 0).unwrap()
+  let value = @read.snapshot(adapter, source, registry, exact).unwrap()
   assert_eq(reads[0], 7)
   assert_eq(value.node_count(), 8)
   assert_eq(value.depth(), 3)
@@ -101,7 +101,7 @@ test "RF-VAL-01 shared nested sampling retries with fresh budgets and isolated o
   assert_eq(shared, [99, 5])
   assert_eq(source[0], [99, 5])
   assert_eq(source[1], [99, 5])
-  let refreshed = @access.snapshot(adapter, source, registry, exact).unwrap()
+  let refreshed = @read.snapshot(adapter, source, registry, exact).unwrap()
   assert_eq(reads[0], 11)
   assert_eq(
     refreshed

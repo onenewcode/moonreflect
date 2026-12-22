@@ -36,27 +36,27 @@ fn adapter_fn_of(value : @schema.TypeRef) -> String {
 fn encode_builtin(value : @schema.TypeRef) -> String {
   let tag = value.tag
   if tag == "Unit" {
-    "fn \{encode_fn_of(value)}(_value : Unit, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.unit()\n}\n"
+    "fn \{encode_fn_of(value)}(_value : Unit, ctx : @read.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.unit()\n}\n"
   } else if tag == "Int" {
-    "fn \{encode_fn_of(value)}(value : Int32, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.int(value)\n}\n"
+    "fn \{encode_fn_of(value)}(value : Int32, ctx : @read.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.int(value)\n}\n"
   } else if tag == "String" {
-    "fn \{encode_fn_of(value)}(value : String, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.string(value)\n}\n"
+    "fn \{encode_fn_of(value)}(value : String, ctx : @read.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.string(value)\n}\n"
   } else if tag == "Bool" {
-    "fn \{encode_fn_of(value)}(value : Bool, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.bool(value)\n}\n"
+    "fn \{encode_fn_of(value)}(value : Bool, ctx : @read.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.bool(value)\n}\n"
   } else if tag == "Int64" {
-    "fn \{encode_fn_of(value)}(value : Int64, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.int64(value)\n}\n"
+    "fn \{encode_fn_of(value)}(value : Int64, ctx : @read.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.int64(value)\n}\n"
   } else if tag == "Double" {
-    "fn \{encode_fn_of(value)}(value : Double, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.double(value)\n}\n"
+    "fn \{encode_fn_of(value)}(value : Double, ctx : @read.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  ctx.double(value)\n}\n"
   } else if tag == "Array" {
     let item = value.args[0]
-    "fn \{encode_fn_of(value)}(value : \{source_type_of_ref(value)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  match ctx.check_children(value.length()) { Ok(_) => (), Err(e) => return Err(e) }\n  let items : Array[@core.Value] = []\n  for i, item in value {\n    let child = match ctx.descend(@core.PathSegment::Index(i)) { Ok(v) => v, Err(e) => return Err(e) }\n    let encoded = match \{encode_fn_of(item)}(item, child) { Ok(v) => v, Err(e) => return Err(e) }\n    items.push(encoded)\n  }\n  ctx.array(\{@schema.ref_fn_of(value)}(), items)\n}\n"
+    "fn \{encode_fn_of(value)}(value : \{source_type_of_ref(value)}, ctx : @read.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  match ctx.check_children(value.length()) { Ok(_) => (), Err(e) => return Err(e) }\n  let items : Array[@core.Value] = []\n  for i, item in value {\n    let child = match ctx.descend(@core.PathSegment::Index(i)) { Ok(v) => v, Err(e) => return Err(e) }\n    let encoded = match \{encode_fn_of(item)}(item, child) { Ok(v) => v, Err(e) => return Err(e) }\n    items.push(encoded)\n  }\n  ctx.array(\{@schema.ref_fn_of(value)}(), items)\n}\n"
   } else if tag == "Option" {
     let item = value.args[0]
-    "fn \{encode_fn_of(value)}(value : \{source_type_of_ref(value)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  match value {\n    None => ctx.none(\{@schema.ref_fn_of(value)}())\n    Some(item) => {\n      let child = match ctx.descend(@core.PathSegment::Index(0)) { Ok(v) => v, Err(e) => return Err(e) }\n      let encoded = match \{encode_fn_of(item)}(item, child) { Ok(v) => v, Err(e) => return Err(e) }\n      ctx.some(\{@schema.ref_fn_of(value)}(), encoded)\n    }\n  }\n}\n"
+    "fn \{encode_fn_of(value)}(value : \{source_type_of_ref(value)}, ctx : @read.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  match value {\n    None => ctx.none(\{@schema.ref_fn_of(value)}())\n    Some(item) => {\n      let child = match ctx.descend(@core.PathSegment::Index(0)) { Ok(v) => v, Err(e) => return Err(e) }\n      let encoded = match \{encode_fn_of(item)}(item, child) { Ok(v) => v, Err(e) => return Err(e) }\n      ctx.some(\{@schema.ref_fn_of(value)}(), encoded)\n    }\n  }\n}\n"
   } else if tag == "Result" {
     let ok_item = value.args[0]
     let err_item = value.args[1]
-    "fn \{encode_fn_of(value)}(value : \{source_type_of_ref(value)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  match value {\n    Ok(item) => {\n      let child = match ctx.descend(@core.PathSegment::Index(0)) { Ok(v) => v, Err(e) => return Err(e) }\n      let encoded = match \{encode_fn_of(ok_item)}(item, child) { Ok(v) => v, Err(e) => return Err(e) }\n      ctx.ok(\{@schema.ref_fn_of(value)}(), encoded)\n    }\n    Err(item) => {\n      let child = match ctx.descend(@core.PathSegment::Index(0)) { Ok(v) => v, Err(e) => return Err(e) }\n      let encoded = match \{encode_fn_of(err_item)}(item, child) { Ok(v) => v, Err(e) => return Err(e) }\n      ctx.err(\{@schema.ref_fn_of(value)}(), encoded)\n    }\n  }\n}\n"
+    "fn \{encode_fn_of(value)}(value : \{source_type_of_ref(value)}, ctx : @read.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {\n  match value {\n    Ok(item) => {\n      let child = match ctx.descend(@core.PathSegment::Index(0)) { Ok(v) => v, Err(e) => return Err(e) }\n      let encoded = match \{encode_fn_of(ok_item)}(item, child) { Ok(v) => v, Err(e) => return Err(e) }\n      ctx.ok(\{@schema.ref_fn_of(value)}(), encoded)\n    }\n    Err(item) => {\n      let child = match ctx.descend(@core.PathSegment::Index(0)) { Ok(v) => v, Err(e) => return Err(e) }\n      let encoded = match \{encode_fn_of(err_item)}(item, child) { Ok(v) => v, Err(e) => return Err(e) }\n      ctx.err(\{@schema.ref_fn_of(value)}(), encoded)\n    }\n  }\n}\n"
   } else {
     ""
   }
@@ -68,7 +68,7 @@ fn encode_struct(instance : @schema.Instance) -> String {
   let child_count = instance.fields.filter(fn(f) { f.reflect }).length()
   let parameter = if child_count == 0 { "_value" } else { "value" }
   lines.push(
-    "fn \{encode_fn_of(instance.type_ref)}(\{parameter} : \{source_type_of_ref(instance.type_ref)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {",
+    "fn \{encode_fn_of(instance.type_ref)}(\{parameter} : \{source_type_of_ref(instance.type_ref)}, ctx : @read.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {",
   )
   lines.push(
     "  match ctx.check_children(\{child_count}) { Ok(_) => (), Err(e) => return Err(e) }",
@@ -101,7 +101,7 @@ fn encode_enum(instance : @schema.Instance) -> String {
   let repr = instance.declaration.name + "Repr"
   let lines : Array[String] = []
   lines.push(
-    "fn \{encode_fn_of(instance.type_ref)}(value : \{source_type_of_ref(instance.type_ref)}, ctx : @access.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {",
+    "fn \{encode_fn_of(instance.type_ref)}(value : \{source_type_of_ref(instance.type_ref)}, ctx : @read.SnapshotSession) -> Result[@core.Value, @core.ReflectError] {",
   )
   lines.push("  match value.repr {")
   for case_item in instance.cases {
@@ -230,7 +230,7 @@ pub fn generated_adapters(schema : @schema.ResolvedSchema) -> String {
   for value in schema.ordered_roots {
     let name = adapter_fn_of(value)
     blocks.push(
-      "///|\n/// Returns the typed snapshot adapter for `\{source_type_of_ref(value)}`.\n/// Its TypeRef is schema identity, never proof permitting a cast. Register this schema\n/// and freeze the registry before calling runtime snapshot with explicit limits.\n/// Snapshot recursively copies authorized projected values and retains no source object;\n/// source mutable state must remain stable during the call. Hidden cases return\n/// ProjectionUnavailable; other structured errors and paths follow the runtime API.\n/// The factory captures only identity and encoder code and is reusable across snapshots.\npub fn \{name}() -> @access.Adapter[\{source_type_of_ref(value)}] {\n  @access.Adapter::new(\{@schema.ref_fn_of(value)}(), \{encode_fn_of(value)})\n}\n",
+      "///|\n/// Returns the typed snapshot adapter for `\{source_type_of_ref(value)}`.\n/// Its TypeRef is schema identity, never proof permitting a cast. Register this schema\n/// and freeze the registry before calling runtime snapshot with explicit limits.\n/// Snapshot recursively copies authorized projected values and retains no source object;\n/// source mutable state must remain stable during the call. Hidden cases return\n/// ProjectionUnavailable; other structured errors and paths follow the runtime API.\n/// The factory captures only identity and encoder code and is reusable across snapshots.\npub fn \{name}() -> @read.Adapter[\{source_type_of_ref(value)}] {\n  @read.Adapter::new(\{@schema.ref_fn_of(value)}(), \{encode_fn_of(value)})\n}\n",
     )
   }
   blocks.join("\n")

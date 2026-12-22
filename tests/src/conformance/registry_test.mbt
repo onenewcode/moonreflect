@@ -39,15 +39,15 @@ fn[T] reg_error(
 }
 
 ///|
-fn reg_limits(nodes : Int32, edges : Int32) -> @registry.RegistryBuilder {
-  @registry.RegistryBuilder::with_limits(
-    expect_ok(@registry.GraphLimits::new(nodes, edges)),
+fn reg_limits(nodes : Int32, edges : Int32) -> @read.RegistryBuilder {
+  @read.RegistryBuilder::with_limits(
+    expect_ok(@read.GraphLimits::new(nodes, edges)),
   )
 }
 
 ///|
 test "RF-REG-01 empty registry core scalars and absent containers" {
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   let registry = expect_ok(builder.freeze())
   let tags = [
     @core.BuiltinTag::Unit,
@@ -137,7 +137,7 @@ test "RF-REG-01 add idempotence conflicts and atomic rollback" {
   let empty_a = reg_struct(a, [])
   let field_a = reg_struct(a, [reg_field(1, "value", int_ref())])
   let empty_b = reg_struct(b, [])
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch([empty_a, empty_a]))
   expect_ok(builder.add_batch([empty_a]))
   assert_true(
@@ -157,7 +157,7 @@ test "RF-REG-01 add idempotence conflicts and atomic rollback" {
   assert_eq(registry.descriptors().length(), 7)
   assert_true(expect_ok(registry.lookup(a)) == empty_a)
   assert_true(reg_error(registry.lookup(b), @core.ErrorCode::UnknownType))
-  let fresh = @registry.RegistryBuilder::new()
+  let fresh = @read.RegistryBuilder::new()
   assert_true(
     reg_error(
       fresh.add_batch([empty_a, field_a]),
@@ -213,7 +213,7 @@ test "RF-REG-01 a staged conflict preserves prior roots and permits repair" {
   let conflict = reg_struct(a, [reg_field(1, "value", int_ref())])
   let staged = reg_struct(b, [])
 
-  let rollback = @registry.RegistryBuilder::new()
+  let rollback = @read.RegistryBuilder::new()
   expect_ok(rollback.add_batch([committed]))
   assert_true(
     reg_error(
@@ -225,7 +225,7 @@ test "RF-REG-01 a staged conflict preserves prior roots and permits repair" {
   assert_true(expect_ok(unchanged.lookup(a)) == committed)
   assert_true(reg_error(unchanged.lookup(b), @core.ErrorCode::UnknownType))
 
-  let retry = @registry.RegistryBuilder::new()
+  let retry = @read.RegistryBuilder::new()
   let builder_alias = retry
   expect_ok(retry.add_batch([committed]))
   assert_true(
@@ -277,7 +277,7 @@ test "RF-REG-01 a failed staged declaration and its edges do not survive retry" 
 
 ///|
 test "RF-REG-01 frozen state shared aliases and error precedence" {
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   let builder_alias = builder
   ignore(expect_ok(builder.freeze()))
   assert_true(
@@ -299,7 +299,7 @@ test "RF-REG-01 frozen state shared aliases and error precedence" {
 test "RF-REG-01 failed freeze remains open and missing refs can be repaired" {
   let a = reg_ref("A", [])
   let b = reg_ref("B", [])
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch([reg_struct(a, [reg_field(1, "next", b)])]))
   assert_true(reg_error(builder.freeze(), @core.ErrorCode::UnresolvedType))
   expect_ok(builder.add_batch([reg_struct(b, [reg_field(1, "back", a)])]))
@@ -318,7 +318,7 @@ test "RF-REG-01 finite self recursion and builtin closure" {
   let result = expect_ok(
     @core.TypeRef::builtin(@core.BuiltinTag::Result, [option, int_ref()]),
   )
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(
     builder.add_batch([reg_struct(node, [reg_field(1, "children", result)])]),
   )
@@ -437,7 +437,7 @@ test "RF-REG-01 empty named payloads and units consume zero edges" {
 test "RF-ID-01 generic args are public graph edges" {
   let secret = reg_ref("Secret", [])
   let box = reg_ref("Box", [secret])
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch([reg_struct(box, [])]))
   assert_true(reg_error(builder.freeze(), @core.ErrorCode::UnresolvedType))
   expect_ok(builder.add_batch([reg_struct(secret, [])]))
@@ -456,7 +456,7 @@ test "RF-ID-01 referenced wrong arity differs from missing instance" {
       (wrong, @core.ErrorCode::InvalidArity),
       (missing, @core.ErrorCode::UnresolvedType),
     ] {
-    let builder = @registry.RegistryBuilder::new()
+    let builder = @read.RegistryBuilder::new()
     expect_ok(
       builder.add_batch([
         reg_struct(one, []),
@@ -474,7 +474,7 @@ test "RF-ID-01 declaration arity and struct skeleton consistency across instance
     @core.TypeRef::builtin(@core.BuiltinTag::String, []),
   )
   let string_box = reg_ref("Box", [string_ref])
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(
     builder.add_batch([reg_struct(int_box, [reg_field(1, "value", int_ref())])]),
   )
@@ -530,7 +530,7 @@ test "RF-ID-01 enum skeleton payload distinctions and case local ids" {
       metadata_case(2, "B", tuple1),
     ]),
   )
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch([base]))
   for
     cases in [
@@ -565,7 +565,7 @@ test "RF-META-01 input and registry arrays remain isolated" {
   let root = reg_ref("Root", [])
   let original = reg_struct(root, [reg_field(1, "value", int_ref())])
   let input = [original]
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch(input))
   input.clear()
   let registry = expect_ok(builder.freeze())
@@ -581,7 +581,7 @@ test "RF-REG-01 strict budget validation and mandatory six scalars" {
   for (nodes, edges) in [(-1, 0), (0, -1), (10001, 0), (0, 100001)] {
     assert_true(
       reg_error(
-        @registry.GraphLimits::new(nodes, edges),
+        @read.GraphLimits::new(nodes, edges),
         @core.ErrorCode::LimitExceeded,
       ),
     )
@@ -667,7 +667,7 @@ test "RF-REG-01 enum payload and type args edges have exact budgets" {
 ///|
 test "RF-REG-01 batch length cap precedence and rollback" {
   let desc = reg_struct(reg_ref("A", []), [])
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   assert_true(
     reg_error(
       builder.add_batch(Array::make(10001, desc)),
@@ -684,10 +684,10 @@ test "RF-REG-01 default node budget exact10000 plus one fails without freezing" 
   for i = 0; i < 9994; i = i + 1 {
     roots.push(reg_struct(reg_ref("N\{i}", []), []))
   }
-  let exact = @registry.RegistryBuilder::new()
+  let exact = @read.RegistryBuilder::new()
   expect_ok(exact.add_batch(roots))
   assert_eq(expect_ok(exact.freeze()).descriptors().length(), 10000)
-  let over = @registry.RegistryBuilder::new()
+  let over = @read.RegistryBuilder::new()
   roots.push(reg_struct(reg_ref("Extra", []), []))
   expect_ok(over.add_batch(roots))
   assert_true(reg_error(over.freeze(), @core.ErrorCode::LimitExceeded))
@@ -704,7 +704,7 @@ test "RF-REG-01 default edge budget exact100000 plus one rejected atomically" {
   for i = 0; i < 10; i = i + 1 {
     roots.push(reg_struct(reg_ref("Wide\{i}", []), fields))
   }
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch(roots))
   let extra = reg_ref("Extra", [])
   assert_true(
@@ -735,8 +735,8 @@ test "RF-REG-01 normalized ordering independent of insertion with numeric versio
   )
   let box_string = reg_ref("Box", [string_ref])
   let expected = [a2, a10, box_int, box_string, z]
-  let forward = @registry.RegistryBuilder::new()
-  let reverse = @registry.RegistryBuilder::new()
+  let forward = @read.RegistryBuilder::new()
+  let reverse = @read.RegistryBuilder::new()
   expect_ok(forward.add_batch(expected.map(fn(r) { reg_struct(r, []) })))
   expect_ok(
     reverse.add_batch([
@@ -771,7 +771,7 @@ test "RF-REG-01 deeply shared TypeRef DAG comparison does not unfold exponential
   }
   let box_left = reg_ref("Box", [left])
   let box_right = reg_ref("Box", [right])
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(
     builder.add_batch([reg_struct(box_right, []), reg_struct(box_left, [])]),
   )
@@ -787,7 +787,7 @@ test "RF-REG-01 errors follow input order rather than validation phases" {
   let original = reg_struct(a, [])
   let conflict = reg_struct(a, [reg_field(1, "value", int_ref())])
   let builtin = expect_ok(@core.TypeDesc::builtin(int_ref()))
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch([original]))
   assert_true(
     reg_error(
@@ -832,7 +832,7 @@ test "RF-ID-01 struct and enum named payload ordered field skeletons" {
     [reg_field(1, "renamed", int_ref()), second],
     [first],
   ]
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch([reg_struct(a, fields)]))
   for bad in variants {
     assert_true(
@@ -842,7 +842,7 @@ test "RF-ID-01 struct and enum named payload ordered field skeletons" {
       ),
     )
   }
-  let enum_builder = @registry.RegistryBuilder::new()
+  let enum_builder = @read.RegistryBuilder::new()
   let enum_a = expect_ok(
     @core.TypeDesc::enumeration(a, 1, [
       metadata_case(1, "Named", expect_ok(@core.CasePayload::named(fields))),

@@ -1,6 +1,0 @@
-import {
-  "onenewcode/moonreflect/core",
-  "onenewcode/moonreflect/registry",
-  "onenewcode/moonreflect/access/internal/budget",
-  "onenewcode/moonreflect/access/internal/walker",
-}

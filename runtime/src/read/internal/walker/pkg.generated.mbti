@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "onenewcode/moonreflect/access/internal/walker"
+package "onenewcode/moonreflect/read/internal/walker"
 
 import {
   "moonbitlang/core/debug",

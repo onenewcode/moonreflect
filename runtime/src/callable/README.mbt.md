@@ -27,11 +27,11 @@ and bound methods.
 test "callable register, freeze, grant, and invoke" {
   let unit_type = @core.TypeRef::builtin(@core.Unit, []).unwrap()
   let int_type = @core.TypeRef::builtin(@core.Int, []).unwrap()
-  let registry = @registry.RegistryBuilder::new().freeze().unwrap()
+  let registry = @read.RegistryBuilder::new().freeze().unwrap()
   let key = @callable.CallableKey::new("example.rpc", "answer", 1).unwrap()
   let desc = @callable.CallableDesc::new(key, [], int_type, unit_type, None).unwrap()
-  let ok_adapter = @access.Adapter::new(int_type, fn(v : Int32, s) { s.int(v) })
-  let err_adapter = @access.Adapter::new(unit_type, fn(_ : Unit, s) { s.unit() })
+  let ok_adapter = @read.Adapter::new(int_type, fn(v : Int32, s) { s.int(v) })
+  let err_adapter = @read.Adapter::new(unit_type, fn(_ : Unit, s) { s.unit() })
   let func = @callable.Callable::new(
     desc,
     @callable.ArgsCodec::new(),

@@ -3,9 +3,8 @@ package "onenewcode/moonreflect/callable"
 
 import {
   "moonbitlang/core/debug",
-  "onenewcode/moonreflect/access",
   "onenewcode/moonreflect/core",
-  "onenewcode/moonreflect/registry",
+  "onenewcode/moonreflect/read",
 }
 
 // Values
@@ -57,8 +56,8 @@ pub fn CallError::stage(Self) -> CallStage
 type CallLimits
 pub fn CallLimits::default() -> Self
 pub fn CallLimits::max_arguments(Self) -> Int32
-pub fn CallLimits::new(Int32, @access.SnapshotLimits) -> Result[Self, CallError]
-pub fn CallLimits::snapshot_limits(Self) -> @access.SnapshotLimits
+pub fn CallLimits::new(Int32, @read.SnapshotLimits) -> Result[Self, CallError]
+pub fn CallLimits::snapshot_limits(Self) -> @read.SnapshotLimits
 
 pub(all) enum CallOutcome {
   Returned(@core.Value)
@@ -70,7 +69,7 @@ pub fn CallRegistry::describe(Self, CallableKey, InvokeGrant) -> Result[Callable
 
 type CallRegistryBuilder
 pub fn CallRegistryBuilder::add_batch(Self, Array[CallableEntry]) -> Result[Unit, CallError]
-pub fn CallRegistryBuilder::freeze(Self, @registry.Registry) -> Result[(CallRegistry, CallAuthority), CallError]
+pub fn CallRegistryBuilder::freeze(Self, @read.Registry) -> Result[(CallRegistry, CallAuthority), CallError]
 pub fn CallRegistryBuilder::new() -> Self
 pub fn CallRegistryBuilder::with_limits(Int32, Int32) -> Result[Self, CallError]
 
@@ -92,7 +91,7 @@ pub(all) enum CallStage {
 
 type Callable[A, R, E]
 pub fn[A, R, E] Callable::erase(Self[A, R, E]) -> CallableEntry
-pub fn[A, R, E] Callable::new(CallableDesc, ArgsCodec[A, E], (A) -> Result[R, E], @access.Adapter[R], @access.Adapter[E]) -> Result[Self[A, R, E], CallError]
+pub fn[A, R, E] Callable::new(CallableDesc, ArgsCodec[A, E], (A) -> Result[R, E], @read.Adapter[R], @read.Adapter[E]) -> Result[Self[A, R, E], CallError]
 
 type CallableDesc
 pub fn CallableDesc::business_type(Self) -> @core.TypeRef
@@ -136,7 +135,7 @@ pub fn Invoker::new(CallRegistry) -> Self
 
 type Method[S, A, R, E]
 pub fn[S, A, R, E] Method::bind(Self[S, A, R, E], ReceiverGrant[S]) -> Result[Callable[A, R, E], CallError]
-pub fn[S, A, R, E] Method::new(CallableDesc, ArgsCodec[A, E], S, @core.TypeRef?, (S, A) -> Result[R, E], @access.Adapter[R], @access.Adapter[E]) -> Result[(Self[S, A, R, E], ReceiverGrant[S]), CallError]
+pub fn[S, A, R, E] Method::new(CallableDesc, ArgsCodec[A, E], S, @core.TypeRef?, (S, A) -> Result[R, E], @read.Adapter[R], @read.Adapter[E]) -> Result[(Self[S, A, R, E], ReceiverGrant[S]), CallError]
 
 type Parameter
 pub fn Parameter::id(Self) -> Int32

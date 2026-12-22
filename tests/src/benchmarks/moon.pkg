@@ -1,6 +1,5 @@
 import {
   "onenewcode/moonreflect/core",
-  "onenewcode/moonreflect/registry",
-  "onenewcode/moonreflect/access",
+  "onenewcode/moonreflect/read",
   "moonbitlang/core/bench",
 } for "test"

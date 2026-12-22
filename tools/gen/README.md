@@ -1,8 +1,8 @@
 # moonreflect generation CLI
 
-`onenewcode/moonreflect_gen@0.1.1` (MIT License) is the standalone native schema
+`onenewcode/moonreflect_gen@0.2.1` (MIT License) is the standalone native schema
 code generator for `moonreflect`. It has no runtime build dependency; generated
-packages import `onenewcode/moonreflect@0.1.1` and the consuming module declares
+packages import `onenewcode/moonreflect@0.2.1` and the consuming module declares
 that dependency in its `moon.mod`.
 
 The CLI, filesystem host, and output packages target `native`. Pure internal
@@ -63,7 +63,7 @@ To package and run from an unpacked archive:
 
 ```sh
 moon -C tools/gen package
-unzip /path/to/onenewcode-moonreflect_gen-0.1.1.zip -d /path/to/unpacked-gen
+unzip /path/to/onenewcode-moonreflect_gen-0.2.1.zip -d /path/to/unpacked-gen
 cd /path/to/unpacked-gen
 moon run src/cmd/main --target native -- --schema /path/to/schema.json --validate
 ```

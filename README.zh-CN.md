@@ -34,8 +34,7 @@ moon add onenewcode/moonreflect
 ```moonbit
 import {
   "onenewcode/moonreflect/core",
-  "onenewcode/moonreflect/registry",
-  "onenewcode/moonreflect/access",
+  "onenewcode/moonreflect/read",
 }
 ```
 
@@ -54,12 +53,12 @@ let desc = @core.TypeDesc::structure(point_type, 0, [
 ]).unwrap()
 
 // 2. 原子批量注册并冻结
-let builder = @registry.RegistryBuilder::new()
+let builder = @read.RegistryBuilder::new()
 builder.add_batch([desc]).unwrap()
 let registry = builder.freeze().unwrap()
 
 // 3. 通过 typed Adapter 采样为隔离的只读 Value 快照
-let adapter = @access.Adapter::new(point_type, fn(p : (Int32, Int32), s) {
+let adapter = @read.Adapter::new(point_type, fn(p : (Int32, Int32), s) {
   let x = match s.descend(@core.Field(1)) {
     Ok(c) => match c.int(p.0) { Ok(v) => v; Err(e) => return Err(e) }
     Err(e) => return Err(e)
@@ -71,11 +70,11 @@ let adapter = @access.Adapter::new(point_type, fn(p : (Int32, Int32), s) {
   s.structure(desc, [(1, x), (2, y)])
 })
 
-let snap = @access.snapshot(
+let snap = @read.snapshot(
   adapter,
   (3, 4),
   registry,
-  @access.SnapshotLimits::default(),
+  @read.SnapshotLimits::default(),
 ).unwrap()
 assert_eq(snap.get_field(1).unwrap().as_int(), Ok(3))
 assert_eq(snap.get_field(2).unwrap().as_int(), Ok(4))
@@ -83,13 +82,12 @@ assert_eq(snap.get_field(2).unwrap().as_int(), Ok(4))
 
 ## 公共包一览
 
-运行时模块（`onenewcode/moonreflect`）导出五个公共包。完整 API 文档由源码 `///` 注释和 `README.mbt.md` 自动生成并托管于 [mooncakes.io](https://mooncakes.io/docs/onenewcode/moonreflect)：
+运行时模块（`onenewcode/moonreflect`）导出四个公共包。完整 API 文档由源码 `///` 注释和 `README.mbt.md` 自动生成并托管于 [mooncakes.io](https://mooncakes.io/docs/onenewcode/moonreflect)：
 
 | 包名 | 职责 | 包文档 |
 | --- | --- | --- |
 | `onenewcode/moonreflect/core` | 名义身份（`TypeKey` / `TypeRef`）、不可变元数据、`ReflectError` 与隔离 `Value` | [core/README.mbt.md](runtime/src/core/README.mbt.md) |
-| `onenewcode/moonreflect/registry` | 原子批量暂存、失败修复重试、显式内建根注册与冻结 `Registry` | [registry/README.mbt.md](runtime/src/registry/README.mbt.md) |
-| `onenewcode/moonreflect/access` | typed `Adapter[T]`、有界 `snapshot` 采样与通用 `walk` 遍历 | [access/README.mbt.md](runtime/src/access/README.mbt.md) |
+| `onenewcode/moonreflect/read` | 注册表生命周期、typed `Adapter[T]`、有界 `snapshot` 采样与通用 `walk` 遍历 | [read/README.mbt.md](runtime/src/read/README.mbt.md) |
 | `onenewcode/moonreflect/mutation` | *（可选）* 由业务包签发 `WriteGrant[T]`，校验 `Edit` 批次后深拷贝重建新对象 | [mutation/README.mbt.md](runtime/src/mutation/README.mbt.md) |
 | `onenewcode/moonreflect/callable` | *（可选）* 同步函数与绑定接收者的 `CallRegistry` 及带执行收据的 `Invoker` | [callable/README.mbt.md](runtime/src/callable/README.mbt.md) |
 

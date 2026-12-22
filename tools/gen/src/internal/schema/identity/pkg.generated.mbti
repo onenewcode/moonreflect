@@ -1,0 +1,26 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "onenewcode/moonreflect_gen/internal/schema/identity"
+
+// Values
+pub fn builtin(String, Array[TypeRef]) -> TypeRef
+
+pub fn is_within_depth_limit(TypeRef) -> Bool
+
+pub fn named(String, String, Int32, Array[TypeRef]) -> TypeRef
+
+// Errors
+
+// Types and methods
+#derive(Eq, Hash)
+pub struct TypeRef {
+  form : String
+  tag : String
+  ns : String
+  name : String
+  schema_version : Int32
+  args : ReadOnlyArray[TypeRef]
+}
+
+// Type aliases
+
+// Traits

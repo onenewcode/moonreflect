@@ -34,7 +34,7 @@ pub fn[E] ArgsCodec::new() -> ArgsCodec[Unit, E] {
 /// Append one required position. The 257th fails `LimitExceeded` at
 /// Registration before copying the signature. Earlier codecs stay usable.
 /// For each invocation the framework first checks the entire argument with
-/// `access.snapshot` under the shared remaining budget, then calls `decode`
+/// `read.snapshot` under the shared remaining budget, then calls `decode`
 /// once. `combine` receives the earlier result and the new typed argument.
 /// Conversion must be pure, allocate independent mutable results, use only
 /// authorized constructors and avoid retaining input or mutable global state.
@@ -52,7 +52,7 @@ pub fn[A, E, U, B] ArgsCodec::append(
   }
   let types = self.types.copy()
   types.push(type_ref)
-  let reader = @access.Adapter::new(type_ref, fn(value : @core.Value, _) {
+  let reader = @read.Adapter::new(type_ref, fn(value : @core.Value, _) {
     Ok(value)
   })
   Ok({
@@ -69,7 +69,7 @@ pub fn[A, E, U, B] ArgsCodec::append(
       }
       let value = call.inputs[index]
       match
-        @access.snapshot(reader, value, call.metadata, call.remaining_limits()) {
+        @read.snapshot(reader, value, call.metadata, call.remaining_limits()) {
         Err(error) =>
           return Err(Framework(call.argument_error(index, type_ref, error)))
         Ok(_) =>

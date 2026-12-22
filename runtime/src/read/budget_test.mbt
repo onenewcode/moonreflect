@@ -1,9 +1,9 @@
 ///|
 test "RF-VAL-01 depth and node transitions share counters without sharing limits across contexts" {
-  let limits = @access.SnapshotLimits::new(2, 2, 0, 0).unwrap()
-  let context = @access.SnapshotContext::new(limits)
+  let limits = @read.SnapshotLimits::new(2, 2, 0, 0).unwrap()
+  let context = @read.SnapshotContext::new(limits)
   let shared_context = context
-  let fresh = @access.SnapshotContext::new(limits)
+  let fresh = @read.SnapshotContext::new(limits)
   let path = [@core.Field(1), @core.Case(2), @core.Index(3)]
 
   shared_context.take_node([]).unwrap()

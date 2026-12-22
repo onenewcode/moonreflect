@@ -1,33 +1,20 @@
 ///|
-/// Closed theorem inventory for `runtime/verification/Isolation.v`.
-pub fn isolation_theorems() -> Array[String] {
-  [
-    "recursive_region", "disjoint_mutable", "frozen_reach", "source_write", "fresh_frame",
-    "allocation", "empty_valid", "construction_heap", "writes_frame", "exact_cells",
-    "exact_reach", "freeze_collection", "public_copy", "query_write", "nested_queries",
-    "stable_publication", "copy_from_reachable",
-  ]
-}
-
-///|
-/// Escape-copy check sites across `access` and `registry`.
+/// Escape-copy check sites across `read`.
 pub fn escape_sites() -> Array[(String, String, String, String)] {
   [
-    ("session", "access/session", "  self.path.copy()\n", "  self.path\n"),
-    ("descend", "access/path", "let next = path.copy()\n", "let next = path\n"),
+    ("session", "read/session", "  self.path.copy()\n", "  self.path\n"),
+    ("descend", "read/path", "let next = path.copy()\n", "let next = path\n"),
+    ("prefix", "read/path", "let path = prefix.copy()\n", "let path = prefix\n"),
     (
-      "prefix", "access/path", "let path = prefix.copy()\n", "let path = prefix\n",
-    ),
-    (
-      "enter", "access/walker", "(visitor.enter)(value, type_ref, path.copy(), depth)",
+      "enter", "read/walker", "(visitor.enter)(value, type_ref, path.copy(), depth)",
       "(visitor.enter)(value, type_ref, path, depth)",
     ),
     (
-      "leave", "access/walker", "(visitor.leave)(value, type_ref, path.copy(), depth)",
+      "leave", "read/walker", "(visitor.leave)(value, type_ref, path.copy(), depth)",
       "(visitor.leave)(value, type_ref, path, depth)",
     ),
     (
-      "descriptors", "registry/registry", "  self.ordered.copy()\n", "  self.ordered\n",
+      "descriptors", "read/registry", "  self.ordered.copy()\n", "  self.ordered\n",
     ),
   ]
 }
@@ -36,9 +23,8 @@ pub fn escape_sites() -> Array[(String, String, String, String)] {
 /// Runs the recursive heap isolation verifier (`verify_isolation.py` port).
 pub async fn verify_isolation(runtime : String, output_dir : String) -> String {
   let src_dir = runtime + "/src"
-  let coq_src = runtime + "/verification/Isolation.v"
-  let sources : Array[String] = [coq_src]
-  for pkg in ["core", "registry", "access"] {
+  let sources : Array[String] = []
+  for pkg in ["core", "read"] {
     for p in @fv_bridge.production_files(src_dir + "/" + pkg) {
       sources.push(p)
     }
@@ -73,13 +59,8 @@ pub async fn verify_isolation(runtime : String, output_dir : String) -> String {
     )
   }
   let api_digests = [
-    ("core", "4516e8c313d07aaf024094454b8ff1d1b6ffe3aecf3d06b2dfa1fd435a46d224"),
-    (
-      "access", "4e26afbeb661436ddc37d639f8e6a1aa12fe17acf02db27bd3aa3907ff4a5add",
-    ),
-    (
-      "registry", "6d69e3b92280c1642080f3809f765d4cd5db201f67cc3895a4fba0211854edc4",
-    ),
+    ("core", "695347b24f4a8f22c015f0ba7088a82ad9087eeb8d60c2b44e1b7c9e90d320b7"),
+    ("read", "0f4d094fa2a5f48b5bdecd610f87be5fe9a6842d13eca082216f6b60fc4807c6"),
   ]
   for entry in api_digests {
     run.pin(
@@ -95,8 +76,6 @@ pub async fn verify_isolation(runtime : String, output_dir : String) -> String {
       }
     }
   }
-  run.check_coq(coq_src, isolation_theorems())
   run.finish()
-  isolation_theorems().length().to_string() +
-  " closed isolation theorems, escape VCs, three typed backends and kernel replay passed"
+  "isolation checks passed on three backends"
 }

@@ -44,23 +44,23 @@ pub fn Invoker::new(registry : CallRegistry) -> Invoker {
 
 ///|
 priv struct Invocation {
-  metadata : @registry.Registry
+  metadata : @read.Registry
   inputs : Array[@core.Value]
   cancel : CancelToken
   authorized : () -> Bool
-  limits : @access.SnapshotLimits
+  limits : @read.SnapshotLimits
   mut remaining : Int32
 }
 
 ///|
-fn Invocation::remaining_limits(self : Invocation) -> @access.SnapshotLimits {
+fn Invocation::remaining_limits(self : Invocation) -> @read.SnapshotLimits {
   // A successful snapshot consumes at most the remaining budget. All other
   // limits are copied from a validated SnapshotLimits, so this cannot widen one.
   let remaining = @protocol.clamp_remaining(
     self.remaining,
     self.limits.max_nodes(),
   )
-  @access.SnapshotLimits::new(
+  @read.SnapshotLimits::new(
     self.limits.max_depth(),
     remaining,
     self.limits.max_children(),
@@ -71,7 +71,7 @@ fn Invocation::remaining_limits(self : Invocation) -> @access.SnapshotLimits {
 ///|
 fn[T] Invocation::project(
   self : Invocation,
-  adapter : @access.Adapter[T],
+  adapter : @read.Adapter[T],
   output : T,
   origin : BusinessOrigin?,
 ) -> Result[CallReport, CallError] {
@@ -83,7 +83,7 @@ fn[T] Invocation::project(
     @protocol.receipt_for_projection(is_arg_rejection),
   )
   match
-    @access.snapshot(adapter, output, self.metadata, self.remaining_limits()) {
+    @read.snapshot(adapter, output, self.metadata, self.remaining_limits()) {
     Err(error) =>
       Err({
         category: reflect_code(error.code()),
@@ -158,9 +158,7 @@ fn[A, R, E] Callable::run(
 ///   let key = @callable.CallableKey::new("example", "ping", 1).unwrap()
 ///   let unit = @core.TypeRef::builtin(@core.Unit, []).unwrap()
 ///   let desc = @callable.CallableDesc::new(key, [], unit, unit, None).unwrap()
-///   let encode = @access.Adapter::new(unit, fn(_ : Unit, session) {
-///     session.unit()
-///   })
+///   let encode = @read.Adapter::new(unit, fn(_ : Unit, session) { session.unit() })
 ///   let operation = @callable.Callable::new(
 ///     desc,
 ///     @callable.ArgsCodec::new(),
@@ -170,7 +168,7 @@ fn[A, R, E] Callable::run(
 ///   ).unwrap()
 ///   let builder = @callable.CallRegistryBuilder::new()
 ///   builder.add_batch([operation.erase()]).unwrap()
-///   let metadata = @registry.RegistryBuilder::new().freeze().unwrap()
+///   let metadata = @read.RegistryBuilder::new().freeze().unwrap()
 ///   let (registry, authority) = builder.freeze(metadata).unwrap()
 ///   let report = @callable.Invoker::new(registry)
 ///     .invoke(

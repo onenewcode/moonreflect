@@ -18,7 +18,7 @@ fn utf8_bytes_within(value : String, max_bytes : Int32) -> Bool {
 ///|
 fn validate_value(
   value : @core.Value,
-  registry : @registry.Registry,
+  registry : Registry,
   limits : SnapshotLimits,
   path : Array[@core.PathSegment],
   budget : Array[Int32],
@@ -102,7 +102,7 @@ fn validate_value(
       }
       let payload = case.payload()
       match payload.kind() {
-        @core.Unit =>
+        @core.PayloadKind::Unit =>
           match (value.items(), value.fields()) {
             (Err(_), Err(_)) => Ok(())
             _ => Err(access_error(@core.TypeMismatch, path))

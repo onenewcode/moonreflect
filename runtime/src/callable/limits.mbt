@@ -4,7 +4,7 @@
 /// collection size and UTF-8 byte limits apply locally at each value root.
 struct CallLimits {
   count : Int32
-  limits : @access.SnapshotLimits
+  limits : @read.SnapshotLimits
 }
 
 ///|
@@ -13,7 +13,7 @@ struct CallLimits {
 /// A zero argument limit still permits a zero-argument function.
 pub fn CallLimits::new(
   max_arguments : Int32,
-  snapshot_limits : @access.SnapshotLimits,
+  snapshot_limits : @read.SnapshotLimits,
 ) -> Result[CallLimits, CallError] {
   if !@protocol.valid_max_arguments(max_arguments) {
     return Err(registration_error(LimitExceeded, None))
@@ -25,7 +25,7 @@ pub fn CallLimits::new(
 /// Permit 256 arguments, depth 64 (root 0), 100000 logical nodes in total,
 /// 10000 children per collection and 1048576 UTF-8 bytes per string.
 pub fn CallLimits::default() -> CallLimits {
-  { count: MAX_ARGUMENTS, limits: @access.SnapshotLimits::default(), }
+  { count: MAX_ARGUMENTS, limits: @read.SnapshotLimits::default(), }
 }
 
 ///|
@@ -36,7 +36,7 @@ pub fn CallLimits::max_arguments(self : CallLimits) -> Int32 {
 
 ///|
 /// Return the immutable configured snapshot limits before any node charges.
-pub fn CallLimits::snapshot_limits(self : CallLimits) -> @access.SnapshotLimits {
+pub fn CallLimits::snapshot_limits(self : CallLimits) -> @read.SnapshotLimits {
   self.limits
 }
 

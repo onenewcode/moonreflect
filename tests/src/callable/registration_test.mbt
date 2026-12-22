@@ -137,7 +137,7 @@ test "C-04 C-06 signatures are checked before callbacks and unknown positions bl
   failure(builder.add_batch([]), RegistryFrozen, Registration)
   failure(builder.freeze(registry), RegistryFrozen, Registration)
   let missing_output = signature("missing_result", [], model)
-  let projector = @access.Adapter::new(model, fn(_ : Unit, session) {
+  let projector = @read.Adapter::new(model, fn(_ : Unit, session) {
     session.structure(descriptor, [])
   })
   let bound = @calls.Callable::new(
