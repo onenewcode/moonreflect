@@ -96,7 +96,7 @@ pub fn CallRegistryBuilder::add_batch(
 /// change during execution. Reading any signature requires an `InvokeGrant`.
 struct CallRegistry {
   entries : Map[CallableKey, CallableEntry]
-  metadata : @registry.Registry
+  metadata : @read.Registry
   seal : Ref[Bool]
 }
 
@@ -125,7 +125,7 @@ struct InvokeGrant {
 /// and its sole grant issuer. Later add or freeze attempts fail `RegistryFrozen`.
 pub fn CallRegistryBuilder::freeze(
   self : CallRegistryBuilder,
-  metadata : @registry.Registry,
+  metadata : @read.Registry,
 ) -> Result[(CallRegistry, CallAuthority), CallError] {
   if self.frozen {
     return Err(registration_error(RegistryFrozen, None))

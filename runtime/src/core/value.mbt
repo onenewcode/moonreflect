@@ -38,7 +38,7 @@ priv enum ValuePayload {
 /// children per node, and 1048576 UTF-8 bytes per string. Shared children count
 /// once per occurrence, not once per allocation. No Eq or serialization contract
 /// is exported. Factory validity alone does not establish agreement with a
-/// registry or a source projection; use typed `access.snapshot` for that workflow.
+/// registry or a source projection; use typed `read.snapshot` for that workflow.
 struct Value {
   type_ref_value : TypeRef
   payload : ValuePayload

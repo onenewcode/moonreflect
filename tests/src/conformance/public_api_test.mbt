@@ -215,15 +215,15 @@ test "RF-META-01 public descriptor Eq includes IDs names types and payload order
 
 ///|
 test "RF-VAL-01 public limits constants boundaries and getters" {
-  assert_eq(@access.MAX_DEPTH_LIMIT, 64)
-  assert_eq(@access.MAX_NODE_LIMIT, 100000)
-  assert_eq(@access.MAX_CHILDREN_LIMIT, 10000)
-  assert_eq(@access.MAX_TEXT_LIMIT, 1048576)
-  let defaults = @access.SnapshotLimits::default()
-  assert_eq(defaults.max_depth(), @access.MAX_DEPTH_LIMIT)
-  assert_eq(defaults.max_nodes(), @access.MAX_NODE_LIMIT)
-  assert_eq(defaults.max_children(), @access.MAX_CHILDREN_LIMIT)
-  assert_eq(defaults.max_text_bytes(), @access.MAX_TEXT_LIMIT)
+  assert_eq(@read.MAX_DEPTH_LIMIT, 64)
+  assert_eq(@read.MAX_NODE_LIMIT, 100000)
+  assert_eq(@read.MAX_CHILDREN_LIMIT, 10000)
+  assert_eq(@read.MAX_TEXT_LIMIT, 1048576)
+  let defaults = @read.SnapshotLimits::default()
+  assert_eq(defaults.max_depth(), @read.MAX_DEPTH_LIMIT)
+  assert_eq(defaults.max_nodes(), @read.MAX_NODE_LIMIT)
+  assert_eq(defaults.max_children(), @read.MAX_CHILDREN_LIMIT)
+  assert_eq(defaults.max_text_bytes(), @read.MAX_TEXT_LIMIT)
   for
     (depth, nodes, children, text) in [
       (-1, 0, 0, 0),
@@ -237,27 +237,27 @@ test "RF-VAL-01 public limits constants boundaries and getters" {
     ] {
     assert_true(
       snapshot_error(
-        @access.SnapshotLimits::new(depth, nodes, children, text),
+        @read.SnapshotLimits::new(depth, nodes, children, text),
         @core.LimitExceeded,
         [],
       ),
     )
   }
-  let zero = expect_ok(@access.SnapshotLimits::new(0, 0, 0, 0))
+  let zero = expect_ok(@read.SnapshotLimits::new(0, 0, 0, 0))
   assert_eq(zero.max_depth(), 0)
   assert_eq(zero.max_nodes(), 0)
   assert_eq(zero.max_children(), 0)
   assert_eq(zero.max_text_bytes(), 0)
-  let walks = @access.WalkLimits::default()
+  let walks = @read.WalkLimits::default()
   assert_eq(walks.max_depth(), 64)
   assert_eq(walks.max_visits(), 100000)
-  let independent = expect_ok(@access.WalkLimits::new(65, 100001))
+  let independent = expect_ok(@read.WalkLimits::new(65, 100001))
   assert_eq(independent.max_depth(), 65)
   assert_eq(independent.max_visits(), 100001)
   for (depth, visits) in [(-1, 0), (0, -1)] {
     assert_true(
       snapshot_error(
-        @access.WalkLimits::new(depth, visits),
+        @read.WalkLimits::new(depth, visits),
         @core.LimitExceeded,
         [],
       ),
@@ -267,8 +267,8 @@ test "RF-VAL-01 public limits constants boundaries and getters" {
 
 ///|
 test "RF-VAL-01 public SnapshotContext exact budgets failures and shared state" {
-  let limits = expect_ok(@access.SnapshotLimits::new(1, 2, 1, 4))
-  let context = @access.SnapshotContext::new(limits)
+  let limits = expect_ok(@read.SnapshotLimits::new(1, 2, 1, 4))
+  let context = @read.SnapshotContext::new(limits)
   let shared_context = context
   assert_eq(context.max_depth(), 1)
   assert_eq(context.max_nodes(), 2)
@@ -322,10 +322,10 @@ test "RF-VAL-01 public SnapshotContext exact budgets failures and shared state" 
   )
   assert_eq(context.depth(), 0)
   assert_eq(context.nodes_used(), 2)
-  let fresh = @access.SnapshotContext::new(limits)
+  let fresh = @read.SnapshotContext::new(limits)
   assert_eq(fresh.nodes_used(), 0)
-  let empty = @access.SnapshotContext::new(
-    expect_ok(@access.SnapshotLimits::new(0, 0, 0, 0)),
+  let empty = @read.SnapshotContext::new(
+    expect_ok(@read.SnapshotLimits::new(0, 0, 0, 0)),
   )
   assert_eq(empty.check_children(0, []), Ok(()))
   assert_eq(empty.check_text("", []), Ok(()))
@@ -343,12 +343,12 @@ test "RF-VAL-01 public SnapshotContext exact budgets failures and shared state" 
 
 ///|
 test "RF-VAL-01 public session path helpers isolate paths and distinguish descend" {
-  let registry = expect_ok(@registry.RegistryBuilder::new().freeze())
+  let registry = expect_ok(@read.RegistryBuilder::new().freeze())
   let calls = [0]
   let observations : Array[Bool] = []
-  let adapter = @access.Adapter::new(int_ref(), fn(
+  let adapter = @read.Adapter::new(int_ref(), fn(
     number : Int32,
-    session : @access.SnapshotSession,
+    session : @read.SnapshotSession,
   ) {
     calls[0] = calls[0] + 1
     observations.push(session.depth() == 0)
@@ -386,9 +386,9 @@ test "RF-VAL-01 public session path helpers isolate paths and distinguish descen
     session.int(number)
   })
   assert_true(adapter.type_ref() == int_ref())
-  let limits = expect_ok(@access.SnapshotLimits::new(1, 3, 1, 0))
+  let limits = expect_ok(@read.SnapshotLimits::new(1, 3, 1, 0))
   for number in [7, 9] {
-    let value = expect_ok(@access.snapshot(adapter, number, registry, limits))
+    let value = expect_ok(@read.snapshot(adapter, number, registry, limits))
     assert_eq(value.as_int(), Ok(number))
   }
   assert_eq(calls[0], 2)
@@ -400,65 +400,65 @@ test "RF-VAL-01 public session path helpers isolate paths and distinguish descen
 
 ///|
 test "RF-VAL-01 session scalar factories preserve Unit Bool Int64 and Double" {
-  let registry = expect_ok(@registry.RegistryBuilder::new().freeze())
+  let registry = expect_ok(@read.RegistryBuilder::new().freeze())
   let unit_type = expect_ok(@core.TypeRef::builtin(@core.Unit, []))
   let bool_type = expect_ok(@core.TypeRef::builtin(@core.Bool, []))
   let int64_type = expect_ok(@core.TypeRef::builtin(@core.Int64, []))
   let double_type = expect_ok(@core.TypeRef::builtin(@core.Double, []))
-  let unit_adapter = @access.Adapter::new(unit_type, fn(_ : Unit, session) {
+  let unit_adapter = @read.Adapter::new(unit_type, fn(_ : Unit, session) {
     session.unit()
   })
-  let bool_adapter = @access.Adapter::new(bool_type, fn(value : Bool, session) {
+  let bool_adapter = @read.Adapter::new(bool_type, fn(value : Bool, session) {
     session.bool(value)
   })
-  let int64_adapter = @access.Adapter::new(int64_type, fn(
+  let int64_adapter = @read.Adapter::new(int64_type, fn(
     value : Int64,
     session,
   ) {
     session.int64(value)
   })
-  let double_adapter = @access.Adapter::new(double_type, fn(
+  let double_adapter = @read.Adapter::new(double_type, fn(
     value : Double,
     session,
   ) {
     session.double(value)
   })
-  let limits = expect_ok(@access.SnapshotLimits::new(0, 1, 0, 0))
+  let limits = expect_ok(@read.SnapshotLimits::new(0, 1, 0, 0))
   assert_eq(
-    expect_ok(@access.snapshot(unit_adapter, (), registry, limits)).as_unit(),
+    expect_ok(@read.snapshot(unit_adapter, (), registry, limits)).as_unit(),
     Ok(()),
   )
   for value in [true, false] {
     assert_eq(
-      expect_ok(@access.snapshot(bool_adapter, value, registry, limits)).as_bool(),
+      expect_ok(@read.snapshot(bool_adapter, value, registry, limits)).as_bool(),
       Ok(value),
     )
   }
   for value in [9007199254740993L, -9223372036854775808L] {
     assert_eq(
-      expect_ok(@access.snapshot(int64_adapter, value, registry, limits)).as_int64(),
+      expect_ok(@read.snapshot(int64_adapter, value, registry, limits)).as_int64(),
       Ok(value),
     )
   }
   let negative_zero = expect_ok(
-    expect_ok(@access.snapshot(double_adapter, -0.0, registry, limits)).as_double(),
+    expect_ok(@read.snapshot(double_adapter, -0.0, registry, limits)).as_double(),
   )
   assert_true((1.0 / negative_zero).is_neg_inf())
   assert_true(
     expect_ok(
-      expect_ok(@access.snapshot(double_adapter, 0.0 / 0.0, registry, limits)).as_double(),
+      expect_ok(@read.snapshot(double_adapter, 0.0 / 0.0, registry, limits)).as_double(),
     ).is_nan(),
   )
-  let zero_nodes = expect_ok(@access.SnapshotLimits::new(0, 0, 0, 0))
+  let zero_nodes = expect_ok(@read.SnapshotLimits::new(0, 0, 0, 0))
   assert_true(
     snapshot_error(
-      @access.snapshot(bool_adapter, true, registry, zero_nodes),
+      @read.snapshot(bool_adapter, true, registry, zero_nodes),
       @core.LimitExceeded,
       [],
     ),
   )
   assert_eq(
-    expect_ok(@access.snapshot(bool_adapter, true, registry, limits)).as_bool(),
+    expect_ok(@read.snapshot(bool_adapter, true, registry, limits)).as_bool(),
     Ok(true),
   )
 }
@@ -469,7 +469,7 @@ test "RF-VAL-01 walker callback path copies leave errors and exact visit bounds"
   let value = expect_ok(@core.Value::array(array_type, [@core.Value::int(3)]))
   let events : Array[(Bool, Int32, Array[@core.PathSegment])] = []
   let identities : Array[Bool] = []
-  let visitor = @access.ValueVisitor::new(
+  let visitor = @read.ValueVisitor::new(
     fn(node, type_ref, path, depth) {
       identities.push(node.type_ref() == type_ref)
       events.push((true, depth, path.copy()))
@@ -482,8 +482,8 @@ test "RF-VAL-01 walker callback path copies leave errors and exact visit bounds"
       Ok(())
     },
   )
-  let exact = expect_ok(@access.WalkLimits::new(1, 2))
-  assert_true(@access.walk(value, visitor, exact) == @access.Completed)
+  let exact = expect_ok(@read.WalkLimits::new(1, 2))
+  assert_true(@read.walk(value, visitor, exact) == @read.Completed)
   assert_eq(identities, [true, true])
   assert_eq(events, [
     (true, 0, []),
@@ -492,33 +492,32 @@ test "RF-VAL-01 walker callback path copies leave errors and exact visit bounds"
     (false, 0, []),
   ])
   events.clear()
-  let short = expect_ok(@access.WalkLimits::new(1, 1))
+  let short = expect_ok(@read.WalkLimits::new(1, 1))
   let error = @core.ReflectError::new(@core.LimitExceeded, [
     @core.PathSegment::Index(0),
   ])
   assert_true(
-    @access.walk(value, visitor, short) ==
-    @access.WalkOutcome::WalkerError(error),
+    @read.walk(value, visitor, short) == @read.WalkOutcome::WalkerError(error),
   )
   assert_true(
-    @access.WalkerError(error) !=
-    @access.WalkerError(
+    @read.WalkerError(error) !=
+    @read.WalkerError(
       @core.ReflectError::new(@core.LimitExceeded, [@core.PathSegment::Index(1)]),
     ),
   )
   assert_eq(events, [(true, 0, [])])
   events.clear()
-  let zero = expect_ok(@access.WalkLimits::new(0, 0))
+  let zero = expect_ok(@read.WalkLimits::new(0, 0))
   assert_true(
-    @access.walk(@core.Value::unit(), visitor, zero) ==
-    @access.WalkerError(@core.ReflectError::new(@core.LimitExceeded, [])),
+    @read.walk(@core.Value::unit(), visitor, zero) ==
+    @read.WalkerError(@core.ReflectError::new(@core.LimitExceeded, [])),
   )
   assert_eq(events.length(), 0)
   let calls = [0]
   let consumer_error = @core.ReflectError::new(@core.UnsupportedType, [
     @core.PathSegment::Field(99),
   ])
-  let leave_error = @access.ValueVisitor::new(
+  let leave_error = @read.ValueVisitor::new(
     fn(_, _, _, _) {
       calls[0] = calls[0] + 1
       Ok(())
@@ -528,24 +527,24 @@ test "RF-VAL-01 walker callback path copies leave errors and exact visit bounds"
       Err(consumer_error)
     },
   )
-  let outcome = @access.walk(value, leave_error, exact)
-  assert_true(outcome == @access.VisitorError(consumer_error))
+  let outcome = @read.walk(value, leave_error, exact)
+  assert_true(outcome == @read.VisitorError(consumer_error))
   assert_true(
     outcome !=
-    @access.VisitorError(@core.ReflectError::new(@core.UnsupportedType, [])),
+    @read.VisitorError(@core.ReflectError::new(@core.UnsupportedType, [])),
   )
-  assert_true(outcome != @access.WalkerError(consumer_error))
-  assert_true(outcome != @access.Completed)
+  assert_true(outcome != @read.WalkerError(consumer_error))
+  assert_true(outcome != @read.Completed)
   assert_eq(calls[0], 3)
-  assert_true(@access.walk(value, visitor, exact) == @access.Completed)
+  assert_true(@read.walk(value, visitor, exact) == @read.Completed)
 }
 
 ///|
 test "RF-VAL-01 public session None Some Ok Err and fresh retry after failure" {
   let schema = snapshot_schema()
-  let adapter = @access.Adapter::new(schema.user_ref, fn(
+  let adapter = @read.Adapter::new(schema.user_ref, fn(
     user : SnapshotUser,
-    session : @access.SnapshotSession,
+    session : @read.SnapshotSession,
   ) {
     encode_user(user, session, schema)
   })
@@ -557,17 +556,17 @@ test "RF-VAL-01 public session None Some Ok Err and fresh retry after failure" {
     score: Err("éé"),
     matrix: [],
   }
-  let limits = expect_ok(@access.SnapshotLimits::new(2, 9, 6, 4))
-  let failed_limits = expect_ok(@access.SnapshotLimits::new(2, 9, 6, 3))
+  let limits = expect_ok(@read.SnapshotLimits::new(2, 9, 6, 4))
+  let failed_limits = expect_ok(@read.SnapshotLimits::new(2, 9, 6, 3))
   assert_true(
     snapshot_error(
-      @access.snapshot(adapter, source, schema.registry, failed_limits),
+      @read.snapshot(adapter, source, schema.registry, failed_limits),
       @core.LimitExceeded,
       [@core.PathSegment::Field(5), @core.PathSegment::Index(0)],
     ),
   )
   let value = expect_ok(
-    @access.snapshot(adapter, source, schema.registry, limits),
+    @read.snapshot(adapter, source, schema.registry, limits),
   )
   assert_eq(expect_ok(value.get_field(1)).as_string(), Ok(""))
   assert_eq(expect_ok(expect_ok(value.get_field(3)).items()).length(), 0)
@@ -588,9 +587,7 @@ test "RF-VAL-01 public session None Some Ok Err and fresh retry after failure" {
   assert_eq(value.depth(), 2)
   source.nickname = Some("😀")
   source.score = Ok(900)
-  let next = expect_ok(
-    @access.snapshot(adapter, source, schema.registry, limits),
-  )
+  let next = expect_ok(@read.snapshot(adapter, source, schema.registry, limits))
   assert_true(
     match expect_ok(expect_ok(next.get_field(4)).as_option()) {
       Some(child) => child.as_string() == Ok("😀")
@@ -716,7 +713,7 @@ test "RF-VAL-01 every session factory rejects an unreserved node at its public p
   let option_type = snapshot_option_ref(int_ref())
   let result_type = snapshot_result_ref(int_ref(), int_ref())
   let factories : Array[
-    (@access.SnapshotSession) -> Result[@core.Value, @core.ReflectError],
+    (@read.SnapshotSession) -> Result[@core.Value, @core.ReflectError],
   ] = [
     fn(session) { session.unit() },
     fn(session) { session.bool(true) },
@@ -734,15 +731,15 @@ test "RF-VAL-01 every session factory rejects an unreserved node at its public p
     fn(session) { session.ok(result_type, @core.Value::int(1)) },
     fn(session) { session.err(result_type, @core.Value::int(1)) },
   ]
-  let registry = expect_ok(@registry.RegistryBuilder::new().freeze())
-  let limits = expect_ok(@access.SnapshotLimits::new(1, 1, 1, 0))
+  let registry = expect_ok(@read.RegistryBuilder::new().freeze())
+  let limits = expect_ok(@read.SnapshotLimits::new(1, 1, 1, 0))
   for factory in factories {
-    let adapter = @access.Adapter::new(int_ref(), fn(_ : Unit, session) {
+    let adapter = @read.Adapter::new(int_ref(), fn(_ : Unit, session) {
       factory(session.field(7))
     })
     assert_true(
       snapshot_error(
-        @access.snapshot(adapter, (), registry, limits),
+        @read.snapshot(adapter, (), registry, limits),
         @core.LimitExceeded,
         [@core.PathSegment::Field(7)],
       ),
@@ -777,7 +774,7 @@ test "RF-ERR-01 session factories prefix core validation errors with public path
     (
       @core.ErrorCode,
       Array[@core.PathSegment],
-      (@access.SnapshotSession) -> Result[@core.Value, @core.ReflectError],
+      (@read.SnapshotSession) -> Result[@core.Value, @core.ReflectError],
     ),
   ] = [
     (@core.KindMismatch, [], fn(session) { session.structure(event, []) }),
@@ -823,9 +820,9 @@ test "RF-ERR-01 session factories prefix core validation errors with public path
       fn(session) { session.err(result_type, @core.Value::bool(true)) },
     ),
   ]
-  let registry = expect_ok(@registry.RegistryBuilder::new().freeze())
+  let registry = expect_ok(@read.RegistryBuilder::new().freeze())
   for (code, child_path, factory) in cases {
-    let adapter = @access.Adapter::new(int_ref(), fn(_ : Unit, session) {
+    let adapter = @read.Adapter::new(int_ref(), fn(_ : Unit, session) {
       factory(session.field(7))
     })
     let path = [@core.PathSegment::Field(7)]
@@ -834,12 +831,7 @@ test "RF-ERR-01 session factories prefix core validation errors with public path
     }
     assert_true(
       snapshot_error(
-        @access.snapshot(
-          adapter,
-          (),
-          registry,
-          @access.SnapshotLimits::default(),
-        ),
+        @read.snapshot(adapter, (), registry, @read.SnapshotLimits::default()),
         code,
         path,
       ),
@@ -913,7 +905,7 @@ test "RF-VAL-01 walker observes every public payload with case wrappers and repe
     let enters : Array[Array[@core.PathSegment]] = []
     let leaves : Array[Array[@core.PathSegment]] = []
     let depths : Array[Int32] = []
-    let visitor = @access.ValueVisitor::new(
+    let visitor = @read.ValueVisitor::new(
       fn(_, _, path, depth) {
         enters.push(path)
         depths.push(depth)
@@ -925,12 +917,12 @@ test "RF-VAL-01 walker observes every public payload with case wrappers and repe
       },
     )
     assert_true(
-      @access.walk(
+      @read.walk(
         value,
         visitor,
-        expect_ok(@access.WalkLimits::new(1, expected_paths.length())),
+        expect_ok(@read.WalkLimits::new(1, expected_paths.length())),
       ) ==
-      @access.Completed,
+      @read.Completed,
     )
     assert_eq(enters, expected_paths)
     assert_eq(leaves.length(), expected_paths.length())

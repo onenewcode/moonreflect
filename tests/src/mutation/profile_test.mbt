@@ -19,7 +19,7 @@ priv struct Schema {
   profile : @core.TypeDesc
   delivery : @core.TypeDesc
   strings : @core.TypeRef
-  registry : @registry.Registry
+  registry : @read.Registry
 }
 
 ///|
@@ -43,7 +43,7 @@ fn schema() -> Schema {
     @core.FieldDesc::new(2, "labels", strings).unwrap(),
     @core.FieldDesc::new(3, "delivery", delivery.type_ref()).unwrap(),
   ]).unwrap()
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   builder.add_batch([profile, delivery]).unwrap()
   { profile, delivery, strings, registry: builder.freeze().unwrap(), }
 }
@@ -67,7 +67,7 @@ fn[T] checked(
 fn sample_strings(
   strings : Array[String],
   identity : @core.TypeRef,
-  session : @access.SnapshotSession,
+  session : @read.SnapshotSession,
 ) -> @core.Value raise SamplingFailure {
   checked(session.check_children(strings.length()))
   let values = []
@@ -79,8 +79,8 @@ fn sample_strings(
 }
 
 ///|
-fn Schema::reader(self : Schema) -> @access.Adapter[UserProfile] {
-  @access.Adapter::new(self.profile.type_ref(), fn(user, root) {
+fn Schema::reader(self : Schema) -> @read.Adapter[UserProfile] {
+  @read.Adapter::new(self.profile.type_ref(), fn(user, root) {
     try {
       checked(root.check_children(3))
       let name = checked(
@@ -315,11 +315,11 @@ test "W-01 W-05 transaction preserves private state, splits aliases and isolates
   assert_eq(source.display_name, "Ada")
   assert_eq(source.labels, ["A", "B"])
   assert_eq(rebuilt.secret_token, source.secret_token)
-  let projection = @access.snapshot(
+  let projection = @read.snapshot(
     schema.reader(),
     rebuilt,
     schema.registry,
-    @access.SnapshotLimits::default(),
+    @read.SnapshotLimits::default(),
   ).unwrap()
   assert_eq(projection.get_field(1).unwrap().as_string(), Ok("Bo"))
   assert_eq(
@@ -499,7 +499,7 @@ test "W-02 W-03 authorization, sealed grants, overlap and first error precede ca
     [@core.Field(3)],
     None,
   )
-  let empty = @registry.RegistryBuilder::new().freeze().unwrap()
+  let empty = @read.RegistryBuilder::new().freeze().unwrap()
   expect_failure(
     @write.rebuild(writer, user(), grant, [name], empty, limits),
     @write.UnknownType,

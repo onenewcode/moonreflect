@@ -9,7 +9,7 @@ fn snapshot_isolation_error(
 ///|
 fn snapshot_isolation_array(
   source : Array[Array[Int32]],
-  session : @access.SnapshotSession,
+  session : @read.SnapshotSession,
   row_ref : @core.TypeRef,
   matrix_ref : @core.TypeRef,
   reads : Array[Int32],
@@ -64,7 +64,7 @@ test "RF-VAL-01 recursive Map projection isolates shared nested source and query
     @core.FieldDesc::new(1, "primary", matrix_ref).unwrap(),
     @core.FieldDesc::new(2, "secondary", matrix_ref).unwrap(),
   ]).unwrap()
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   builder.add_batch([root_desc]).unwrap()
   let registry = builder.freeze().unwrap()
 
@@ -76,9 +76,9 @@ test "RF-VAL-01 recursive Map projection isolates shared nested source and query
   source.set("secondary", secondary_rows)
   source.set("private-map-entry", [[-70193]])
   let reads = [0]
-  let adapter = @access.Adapter::new(root_ref, fn(
+  let adapter = @read.Adapter::new(root_ref, fn(
     source : Map[String, Array[Array[Int32]]],
-    session : @access.SnapshotSession,
+    session : @read.SnapshotSession,
   ) {
     let primary_source = match source.get("primary") {
       Some(value) => value
@@ -113,8 +113,8 @@ test "RF-VAL-01 recursive Map projection isolates shared nested source and query
     session.structure(root_desc, [(1, primary), (2, secondary)])
   })
 
-  let failed_limits = @access.SnapshotLimits::new(3, 10, 2, 0).unwrap()
-  match @access.snapshot(adapter, source, registry, failed_limits) {
+  let failed_limits = @read.SnapshotLimits::new(3, 10, 2, 0).unwrap()
+  match @read.snapshot(adapter, source, registry, failed_limits) {
     Err(error) => {
       assert_eq(error.code(), @core.LimitExceeded)
       assert_eq(error.path(), [
@@ -133,8 +133,8 @@ test "RF-VAL-01 recursive Map projection isolates shared nested source and query
   assert_eq(primary_rows[0], [1, 2])
   assert_eq(secondary_rows[0], [1, 2])
 
-  let exact_limits = @access.SnapshotLimits::new(3, 11, 2, 0).unwrap()
-  let snapshot = @access.snapshot(adapter, source, registry, exact_limits).unwrap()
+  let exact_limits = @read.SnapshotLimits::new(3, 11, 2, 0).unwrap()
+  let snapshot = @read.snapshot(adapter, source, registry, exact_limits).unwrap()
   assert_eq(reads[0], 9)
   assert_eq(snapshot.node_count(), 11)
   assert_eq(snapshot.depth(), 3)
@@ -174,7 +174,7 @@ test "RF-VAL-01 recursive Map projection isolates shared nested source and query
   assert_eq(source.get("primary").unwrap(), [[7]])
   assert_eq(source.get("secondary").unwrap(), [[8]])
   assert_eq(source.get("private-map-entry").unwrap(), [[-70193]])
-  let refreshed = @access.snapshot(adapter, source, registry, exact_limits).unwrap()
+  let refreshed = @read.snapshot(adapter, source, registry, exact_limits).unwrap()
   assert_eq(reads[0], 11)
   let new_primary = refreshed.get_field(1).unwrap().get_index(0).unwrap()
   let new_secondary = refreshed.get_field(2).unwrap().get_index(0).unwrap()
@@ -197,7 +197,7 @@ test "RF-VAL-01 escaped inputs and queries isolate Named Result Option arrays an
   let payload = @core.CasePayload::named(members).unwrap()
   let cases = [@core.CaseDesc::new(7, "public", payload).unwrap()]
   let descriptor = @core.TypeDesc::enumeration(choice, 0, cases).unwrap()
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   builder.add_batch([descriptor]).unwrap()
   let registry = builder.freeze().unwrap()
   members.clear()
@@ -208,9 +208,9 @@ test "RF-VAL-01 escaped inputs and queries isolate Named Result Option arrays an
   queried.clear()
   let source = [@core.Value::int(12), @core.Value::int(19)]
   let supplied : Array[(Int32, @core.Value)] = []
-  let adapter = @access.Adapter::new(choice, fn(
+  let adapter = @read.Adapter::new(choice, fn(
     input : Array[@core.Value],
-    session : @access.SnapshotSession,
+    session : @read.SnapshotSession,
   ) {
     if input.is_empty() {
       return session.projection_unavailable()
@@ -225,8 +225,8 @@ test "RF-VAL-01 escaped inputs and queries isolate Named Result Option arrays an
     supplied.push((23, failure))
     session.enum_named(descriptor, 7, supplied)
   })
-  let limits = @access.SnapshotLimits::new(4, 6, 2, 0).unwrap()
-  let hidden = @access.snapshot(adapter, [], registry, limits)
+  let limits = @read.SnapshotLimits::new(4, 6, 2, 0).unwrap()
+  let hidden = @read.snapshot(adapter, [], registry, limits)
   match hidden {
     Ok(_) => abort("a hidden source branch cannot publish a Value")
     Err(error) => {
@@ -235,7 +235,7 @@ test "RF-VAL-01 escaped inputs and queries isolate Named Result Option arrays an
       assert_eq(error.path(), [])
     }
   }
-  let value = @access.snapshot(adapter, source, registry, limits).unwrap()
+  let value = @read.snapshot(adapter, source, registry, limits).unwrap()
   assert_eq(value.node_count(), 6)
   assert_eq(value.depth(), 4)
   supplied.clear()
@@ -261,7 +261,7 @@ test "RF-VAL-01 escaped inputs and queries isolate Named Result Option arrays an
   assert_eq(source[0].as_int(), Ok(55))
   assert_eq(source[1].as_int(), Ok(19))
   let paths : Array[Array[@core.PathSegment]] = []
-  let visitor = @access.ValueVisitor::new(
+  let visitor = @read.ValueVisitor::new(
     fn(_, _, path, _) {
       path.clear()
       Ok(())
@@ -272,8 +272,7 @@ test "RF-VAL-01 escaped inputs and queries isolate Named Result Option arrays an
     },
   )
   assert_true(
-    @access.walk(value, visitor, @access.WalkLimits::default()) ==
-    @access.Completed,
+    @read.walk(value, visitor, @read.WalkLimits::default()) == @read.Completed,
   )
   assert_eq(paths.length(), 6)
   assert_eq(paths[0], [
@@ -292,7 +291,7 @@ test "RF-VAL-01 escaped inputs and queries isolate Named Result Option arrays an
     @core.Index(1),
   ])
   assert_eq(paths[5], [])
-  let refreshed = @access.snapshot(adapter, source, registry, limits).unwrap()
+  let refreshed = @read.snapshot(adapter, source, registry, limits).unwrap()
   match refreshed.get_field(23).unwrap().as_result().unwrap() {
     Ok(_) => abort("a refreshed Err changed variant")
     Err(child) =>
@@ -316,13 +315,13 @@ test "RF-VAL-01 RF-ERR-01 Case reservations and existing subtree charges have in
   let descriptor = @core.TypeDesc::enumeration(pair, 0, [
     @core.CaseDesc::new(7, "rows", payload).unwrap(),
   ]).unwrap()
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   builder.add_batch([descriptor]).unwrap()
   let registry = builder.freeze().unwrap()
   let item = @core.Value::string("🚀").unwrap()
   let shared = @core.Value::array(row, [item, item]).unwrap()
   let depths : Array[Int32] = []
-  let adapter = @access.Adapter::new(pair, fn(value : @core.Value, session) {
+  let adapter = @read.Adapter::new(pair, fn(value : @core.Value, session) {
     let selected = session.case(7)
     depths.push(selected.depth())
     for index in [0, 0, 1] {
@@ -346,8 +345,8 @@ test "RF-VAL-01 RF-ERR-01 Case reservations and existing subtree charges have in
       (2, 7, 2, 3, [@core.Case(7), @core.Index(0), @core.Index(0)]),
     ] {
     depths.clear()
-    let limits = @access.SnapshotLimits::new(depth, nodes, children, bytes).unwrap()
-    match @access.snapshot(adapter, shared, registry, limits) {
+    let limits = @read.SnapshotLimits::new(depth, nodes, children, bytes).unwrap()
+    match @read.snapshot(adapter, shared, registry, limits) {
       Ok(_) => abort("a failed precheck or validation must not publish a pair")
       Err(error) => {
         assert_eq(error.code(), @core.LimitExceeded)
@@ -365,8 +364,8 @@ test "RF-VAL-01 RF-ERR-01 Case reservations and existing subtree charges have in
     }
   }
   depths.clear()
-  let exact = @access.SnapshotLimits::new(2, 7, 2, 4).unwrap()
-  let result = @access.snapshot(adapter, shared, registry, exact).unwrap()
+  let exact = @read.SnapshotLimits::new(2, 7, 2, 4).unwrap()
+  let result = @read.snapshot(adapter, shared, registry, exact).unwrap()
   assert_eq(depths, [0, 1, 1, 1, 0])
   assert_eq(result.depth(), 2)
   assert_eq(result.node_count(), 7)

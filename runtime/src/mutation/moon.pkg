@@ -1,7 +1,6 @@
 import {
   "onenewcode/moonreflect/core",
-  "onenewcode/moonreflect/registry",
-  "onenewcode/moonreflect/access",
+  "onenewcode/moonreflect/read",
   "onenewcode/moonreflect/mutation/internal/budget",
   "onenewcode/moonreflect/mutation/internal/preflight",
 }

@@ -296,7 +296,7 @@ fn walk_node(
 /// ```mbt check
 /// test {
 ///   let seen : Array[(Int32, Int32, Int32)] = []
-///   let visitor = @access.ValueVisitor::new(
+///   let visitor = @read.ValueVisitor::new(
 ///     fn(value, _, path, depth) {
 ///       seen.push((value.as_int().unwrap(), path.length(), depth))
 ///       Ok(())
@@ -304,8 +304,8 @@ fn walk_node(
 ///     fn(_, _, _, _) { Ok(()) },
 ///   )
 ///   assert_true(
-///     @access.walk(@core.Value::int(7), visitor, @access.WalkLimits::default()) ==
-///     @access.Completed,
+///     @read.walk(@core.Value::int(7), visitor, @read.WalkLimits::default()) ==
+///     @read.Completed,
 ///   )
 ///   assert_eq(seen, [(7, 0, 0)])
 /// }

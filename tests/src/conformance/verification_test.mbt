@@ -3,16 +3,16 @@ fn fv_snapshot(
   value : @core.Value,
   registered : @core.TypeDesc,
 ) -> Result[@core.Value, @core.ReflectError] {
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch([registered]))
   let registry = expect_ok(builder.freeze())
-  let adapter = @access.Adapter::new(registered.type_ref(), fn(
+  let adapter = @read.Adapter::new(registered.type_ref(), fn(
     source : @core.Value,
-    _session : @access.SnapshotSession,
+    _session : @read.SnapshotSession,
   ) {
     Ok(source)
   })
-  @access.snapshot(adapter, value, registry, @access.SnapshotLimits::default())
+  @read.snapshot(adapter, value, registry, @read.SnapshotLimits::default())
 }
 
 ///|
@@ -183,31 +183,21 @@ test "FV-BUDGET public limit validation rejects both signed machine extremes" {
       ] {
       assert_true(
         snapshot_error(
-          @access.SnapshotLimits::new(depth, nodes, children, text),
+          @read.SnapshotLimits::new(depth, nodes, children, text),
           @core.LimitExceeded,
           [],
         ),
       )
     }
     assert_true(
-      snapshot_error(
-        @registry.GraphLimits::new(extreme, 0),
-        @core.LimitExceeded,
-        [],
-      ),
+      snapshot_error(@read.GraphLimits::new(extreme, 0), @core.LimitExceeded, []),
     )
     assert_true(
-      snapshot_error(
-        @registry.GraphLimits::new(0, extreme),
-        @core.LimitExceeded,
-        [],
-      ),
+      snapshot_error(@read.GraphLimits::new(0, extreme), @core.LimitExceeded, []),
     )
   }
-  let maximum = expect_ok(
-    @access.SnapshotLimits::new(64, 100000, 10000, 1048576),
-  )
-  let context = @access.SnapshotContext::new(maximum)
+  let maximum = expect_ok(@read.SnapshotLimits::new(64, 100000, 10000, 1048576))
+  let context = @read.SnapshotContext::new(maximum)
   assert_eq(context.nodes_used(), 0)
   assert_eq(context.remaining_nodes(), 100000)
   assert_eq(context.depth(), 0)

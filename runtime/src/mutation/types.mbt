@@ -130,7 +130,7 @@ struct RebuildLimits {
   max_edits : Int32
   max_path : Int32
   max_work : Int32
-  snapshot : @access.SnapshotLimits
+  snapshot : @read.SnapshotLimits
 }
 
 ///|
@@ -142,7 +142,7 @@ pub fn RebuildLimits::new(
   max_edits : Int32,
   max_path : Int32,
   max_work : Int32,
-  snapshot_limits : @access.SnapshotLimits,
+  snapshot_limits : @read.SnapshotLimits,
 ) -> Result[RebuildLimits, WriteError] {
   if !@budget.valid_rebuild_limits(max_edits, max_path, max_work) {
     return Err(failure(LimitExceeded, [], None))
@@ -159,7 +159,7 @@ pub fn RebuildLimits::default() -> RebuildLimits {
     max_edits: 256,
     max_path: 128,
     max_work: 1000000,
-    snapshot: @access.SnapshotLimits::default(),
+    snapshot: @read.SnapshotLimits::default(),
   }
 }
 
@@ -176,7 +176,7 @@ struct WriteGrant[T] {
 /// supplies a stable source on each invocation. Keep policy and callbacks stable
 /// throughout each call, including any shared mutable descendants.
 struct Rebuilder[T, E] {
-  reader : @access.Adapter[T]
+  reader : @read.Adapter[T]
   authorize : (Array[@core.PathSegment], Bool) -> Bool
   copy : (T, RebuildContext) -> Result[T, @core.ReflectError]
   apply : (T, Edit) -> Result[T, EditFailure[E]]
@@ -198,7 +198,7 @@ struct Rebuilder[T, E] {
 /// cannot be interrupted. The grant remains distinct across factory calls even
 /// for the same reader, T and policy. Type identity alone confers no permission.
 pub fn[T, E] Rebuilder::new(
-  reader : @access.Adapter[T],
+  reader : @read.Adapter[T],
   authorize : (Array[@core.PathSegment], Bool) -> Bool,
   copy : (T, RebuildContext) -> Result[T, @core.ReflectError],
   apply : (T, Edit) -> Result[T, EditFailure[E]],

@@ -12,13 +12,13 @@ fn bounds(
     edits,
     path,
     work,
-    @access.SnapshotLimits::new(depth, nodes, children, text).unwrap(),
+    @read.SnapshotLimits::new(depth, nodes, children, text).unwrap(),
   ).unwrap()
 }
 
 ///|
 test "W-06 inclusive request bounds, errors, grant precedence and retained input copies" {
-  let default_snapshot = @access.SnapshotLimits::default()
+  let default_snapshot = @read.SnapshotLimits::default()
   for
     (edits, path, work) in [
       (-1, 0, 0),
@@ -323,7 +323,7 @@ fn link_copy(
 ///|
 fn sample_link(
   value : Link[Int64],
-  session : @access.SnapshotSession,
+  session : @read.SnapshotSession,
   desc : @core.TypeDesc,
   option : @core.TypeRef,
 ) -> @core.Value raise SamplingFailure {
@@ -362,10 +362,10 @@ test "W-06 W-07 closed Link[Int64] finite recursion, Option child and a bounded 
     @core.FieldDesc::new(1, "item", number).unwrap(),
     @core.FieldDesc::new(2, "next", option).unwrap(),
   ]).unwrap()
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   builder.add_batch([desc]).unwrap()
   let registry = builder.freeze().unwrap()
-  let reader = @access.Adapter::new(identity, fn(source, context) {
+  let reader = @read.Adapter::new(identity, fn(source, context) {
     Ok(sample_link(source, context, desc, option)) catch {
       SamplingFailure(error) => Err(error)
     }
@@ -431,10 +431,10 @@ test "W-06 W-07 closed Link[Int64] finite recursion, Option child and a bounded 
 test "W-07 Result Ok and Err paths retain Double special values and distinguish signed zero" {
   let number = @core.TypeRef::builtin(@core.Double, []).unwrap()
   let identity = @core.TypeRef::builtin(@core.Result, [number, number]).unwrap()
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   builder.add_batch_with_roots([], [identity]).unwrap()
   let registry = builder.freeze().unwrap()
-  let reader = @access.Adapter::new(identity, fn(
+  let reader = @read.Adapter::new(identity, fn(
     value : Result[Double, Double],
     session,
   ) {

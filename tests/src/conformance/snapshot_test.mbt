@@ -55,7 +55,7 @@ priv struct SnapshotSchema {
   inner_ref : @core.TypeRef
   matrix_ref : @core.TypeRef
   tree_array_ref : @core.TypeRef
-  registry : @registry.Registry
+  registry : @read.Registry
 }
 
 ///|
@@ -160,7 +160,7 @@ fn snapshot_schema() -> SnapshotSchema {
       ),
     ]),
   )
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch([user_desc, tree_desc]))
   let registry = expect_ok(builder.freeze())
   {
@@ -181,7 +181,7 @@ fn snapshot_schema() -> SnapshotSchema {
 ///|
 fn encode_user(
   user : SnapshotUser,
-  ctx : @access.SnapshotSession,
+  ctx : @read.SnapshotSession,
   schema : SnapshotSchema,
 ) -> Result[@core.Value, @core.ReflectError] {
   let name = match ctx.field(1).string(user.name) {
@@ -289,7 +289,7 @@ fn encode_user(
 ///|
 fn encode_tree(
   tree : SnapshotTree,
-  ctx : @access.SnapshotSession,
+  ctx : @read.SnapshotSession,
   schema : SnapshotSchema,
 ) -> Result[@core.Value, @core.ReflectError] {
   match tree {
@@ -337,7 +337,7 @@ fn encode_tree(
 ///|
 fn encode_hidden(
   value : SnapshotHidden,
-  ctx : @access.SnapshotSession,
+  ctx : @read.SnapshotSession,
   desc : @core.TypeDesc,
 ) -> Result[@core.Value, @core.ReflectError] {
   match value {
@@ -358,7 +358,7 @@ fn encode_hidden(
 ///|
 fn encode_event(
   value : SnapshotEvent,
-  ctx : @access.SnapshotSession,
+  ctx : @read.SnapshotSession,
   desc : @core.TypeDesc,
 ) -> Result[@core.Value, @core.ReflectError] {
   match value {
@@ -391,7 +391,7 @@ fn encode_event(
 ///|
 fn encode_string_array(
   values : Array[String],
-  ctx : @access.SnapshotSession,
+  ctx : @read.SnapshotSession,
   type_ref : @core.TypeRef,
 ) -> Result[@core.Value, @core.ReflectError] {
   match ctx.check_children(values.length()) {
@@ -420,18 +420,18 @@ test "RF-VAL-01 typed snapshot copies struct containers and isolates source" {
     score: Ok(7),
     matrix: [[1, 2], [3]],
   }
-  let adapter = @access.Adapter::new(schema.user_ref, fn(
+  let adapter = @read.Adapter::new(schema.user_ref, fn(
     user : SnapshotUser,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     encode_user(user, ctx, schema)
   })
   let snapshot = expect_ok(
-    @access.snapshot(
+    @read.snapshot(
       adapter,
       user,
       schema.registry,
-      @access.SnapshotLimits::default(),
+      @read.SnapshotLimits::default(),
     ),
   )
   assert_true(snapshot.type_ref() == schema.user_ref)
@@ -479,18 +479,18 @@ test "RF-VAL-01 recursive enum adapter snapshots legal recursion" {
     SnapshotTree::Leaf(1),
     SnapshotTree::Branch([SnapshotTree::Leaf(2)]),
   ])
-  let adapter = @access.Adapter::new(schema.tree_ref, fn(
+  let adapter = @read.Adapter::new(schema.tree_ref, fn(
     tree : SnapshotTree,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     encode_tree(tree, ctx, schema)
   })
   let snapshot = expect_ok(
-    @access.snapshot(
+    @read.snapshot(
       adapter,
       tree,
       schema.registry,
-      @access.SnapshotLimits::default(),
+      @read.SnapshotLimits::default(),
     ),
   )
   let root_case = match snapshot.case_id() {
@@ -558,49 +558,49 @@ test "RF-VAL-01 enum unit tuple named and generic instances snapshot" {
   let box_desc = expect_ok(
     @core.TypeDesc::structure(box_ref, 1, [snapshot_field(1, "value", int_ref)]),
   )
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch([event_desc, box_desc]))
   let registry = expect_ok(builder.freeze())
-  let event_adapter = @access.Adapter::new(event_ref, fn(
+  let event_adapter = @read.Adapter::new(event_ref, fn(
     value : SnapshotEvent,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     encode_event(value, ctx, event_desc)
   })
   let ready = expect_ok(
-    @access.snapshot(
+    @read.snapshot(
       event_adapter,
       SnapshotEvent::Ready,
       registry,
-      @access.SnapshotLimits::default(),
+      @read.SnapshotLimits::default(),
     ),
   )
   assert_eq(expect_ok(ready.case_id()), 1)
   assert_true(snapshot_error(ready.items(), @core.ErrorCode::KindMismatch, []))
   assert_true(snapshot_error(ready.fields(), @core.ErrorCode::KindMismatch, []))
   let count = expect_ok(
-    @access.snapshot(
+    @read.snapshot(
       event_adapter,
       SnapshotEvent::Count(4),
       registry,
-      @access.SnapshotLimits::default(),
+      @read.SnapshotLimits::default(),
     ),
   )
   assert_eq(expect_ok(count.case_id()), 2)
   assert_eq(expect_ok(count.get_index(0)).as_int(), Ok(4))
   let label = expect_ok(
-    @access.snapshot(
+    @read.snapshot(
       event_adapter,
       SnapshotEvent::Label(name="event"),
       registry,
-      @access.SnapshotLimits::default(),
+      @read.SnapshotLimits::default(),
     ),
   )
   assert_eq(expect_ok(label.case_id()), 3)
   assert_eq(expect_ok(label.get_field(5)).as_string(), Ok("event"))
-  let box_adapter = @access.Adapter::new(box_ref, fn(
+  let box_adapter = @read.Adapter::new(box_ref, fn(
     value : SnapshotBox[Int32],
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     let child = match ctx.field(1).int(value.value) {
       Ok(value) => value
@@ -609,11 +609,11 @@ test "RF-VAL-01 enum unit tuple named and generic instances snapshot" {
     ctx.structure(box_desc, [(1, child)])
   })
   let boxed = expect_ok(
-    @access.snapshot(
+    @read.snapshot(
       box_adapter,
       { value: 9, },
       registry,
-      @access.SnapshotLimits::default(),
+      @read.SnapshotLimits::default(),
     ),
   )
   assert_true(boxed.type_ref() == box_ref)
@@ -631,14 +631,14 @@ test "RF-VAL-01 shared source arrays are sampled without aliases" {
       snapshot_field(2, "right", tags_ref),
     ]),
   )
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch([alias_desc]))
   let registry = expect_ok(builder.freeze())
   let shared = ["shared"]
   let source : SnapshotAlias = { left: shared, right: shared, }
-  let adapter = @access.Adapter::new(alias_ref, fn(
+  let adapter = @read.Adapter::new(alias_ref, fn(
     value : SnapshotAlias,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     let left = match encode_string_array(value.left, ctx.field(1), tags_ref) {
       Ok(value) => value
@@ -651,12 +651,7 @@ test "RF-VAL-01 shared source arrays are sampled without aliases" {
     ctx.structure(alias_desc, [(1, left), (2, right)])
   })
   let snapshot = expect_ok(
-    @access.snapshot(
-      adapter,
-      source,
-      registry,
-      @access.SnapshotLimits::default(),
-    ),
+    @read.snapshot(adapter, source, registry, @read.SnapshotLimits::default()),
   )
   assert_eq(snapshot.node_count(), 5)
   shared[0] = "changed"
@@ -687,9 +682,9 @@ test "RF-VAL-01 caller limits reject before copy with structured paths" {
     score: Ok(1),
     matrix: [],
   }
-  let adapter = @access.Adapter::new(schema.user_ref, fn(
+  let adapter = @read.Adapter::new(schema.user_ref, fn(
     user : SnapshotUser,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     encode_user(user, ctx, schema)
   })
@@ -701,12 +696,12 @@ test "RF-VAL-01 caller limits reject before copy with structured paths" {
       snapshot_field(2, "right", int_ref),
     ]),
   )
-  let pair_builder = @registry.RegistryBuilder::new()
+  let pair_builder = @read.RegistryBuilder::new()
   expect_ok(pair_builder.add_batch([pair_desc]))
   let pair_registry = expect_ok(pair_builder.freeze())
-  let pair_adapter = @access.Adapter::new(pair_ref, fn(
+  let pair_adapter = @read.Adapter::new(pair_ref, fn(
     _ : Unit,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     let left = match ctx.field(1).int(1) {
       Ok(value) => value
@@ -718,30 +713,28 @@ test "RF-VAL-01 caller limits reject before copy with structured paths" {
     }
     ctx.structure(pair_desc, [(1, left), (2, right)])
   })
-  let node_limits = expect_ok(
-    @access.SnapshotLimits::new(64, 2, 10000, 1048576),
-  )
+  let node_limits = expect_ok(@read.SnapshotLimits::new(64, 2, 10000, 1048576))
   assert_true(
     snapshot_error(
-      @access.snapshot(pair_adapter, (), pair_registry, node_limits),
+      @read.snapshot(pair_adapter, (), pair_registry, node_limits),
       @core.ErrorCode::LimitExceeded,
       [@core.PathSegment::Field(2)],
     ),
   )
   let collection_limits = expect_ok(
-    @access.SnapshotLimits::new(64, 100000, 1, 1048576),
+    @read.SnapshotLimits::new(64, 100000, 1, 1048576),
   )
   assert_true(
     snapshot_error(
-      @access.snapshot(adapter, user, schema.registry, collection_limits),
+      @read.snapshot(adapter, user, schema.registry, collection_limits),
       @core.ErrorCode::LimitExceeded,
       [@core.PathSegment::Field(3)],
     ),
   )
-  let text_limits = expect_ok(@access.SnapshotLimits::new(64, 100000, 10000, 2))
+  let text_limits = expect_ok(@read.SnapshotLimits::new(64, 100000, 10000, 2))
   assert_true(
     snapshot_error(
-      @access.snapshot(adapter, user, schema.registry, text_limits),
+      @read.snapshot(adapter, user, schema.registry, text_limits),
       @core.ErrorCode::LimitExceeded,
       [@core.PathSegment::Field(1)],
     ),
@@ -750,18 +743,18 @@ test "RF-VAL-01 caller limits reject before copy with structured paths" {
     SnapshotTree::Leaf(1),
     SnapshotTree::Branch([SnapshotTree::Leaf(2)]),
   ])
-  let tree_adapter = @access.Adapter::new(schema.tree_ref, fn(
+  let tree_adapter = @read.Adapter::new(schema.tree_ref, fn(
     tree : SnapshotTree,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     encode_tree(tree, ctx, schema)
   })
   let depth_limits = expect_ok(
-    @access.SnapshotLimits::new(2, 100000, 10000, 1048576),
+    @read.SnapshotLimits::new(2, 100000, 10000, 1048576),
   )
   assert_true(
     snapshot_error(
-      @access.snapshot(tree_adapter, tree, schema.registry, depth_limits),
+      @read.snapshot(tree_adapter, tree, schema.registry, depth_limits),
       @core.ErrorCode::LimitExceeded,
       [
         @core.PathSegment::Case(2),
@@ -772,20 +765,20 @@ test "RF-VAL-01 caller limits reject before copy with structured paths" {
       ],
     ),
   )
-  let fixed_adapter = @access.Adapter::new(schema.inner_ref, fn(
+  let fixed_adapter = @read.Adapter::new(schema.inner_ref, fn(
     _ : Unit,
-    _ctx : @access.SnapshotSession,
+    _ctx : @read.SnapshotSession,
   ) {
     let items = Array::make(10001, @core.Value::int(1))
     @core.Value::array(schema.inner_ref, items)
   })
   assert_true(
     snapshot_error(
-      @access.snapshot(
+      @read.snapshot(
         fixed_adapter,
         (),
         schema.registry,
-        @access.SnapshotLimits::default(),
+        @read.SnapshotLimits::default(),
       ),
       @core.ErrorCode::LimitExceeded,
       [],
@@ -797,24 +790,22 @@ test "RF-VAL-01 caller limits reject before copy with structured paths" {
 test "RF-VAL-01 shared subtrees are counted at every occurrence" {
   let schema = snapshot_schema()
   let leaf = expect_ok(@core.Value::string("x"))
-  let adapter = @access.Adapter::new(schema.tags_ref, fn(
+  let adapter = @read.Adapter::new(schema.tags_ref, fn(
     _ : Unit,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     ctx.array(schema.tags_ref, [leaf, leaf])
   })
-  let limits = expect_ok(@access.SnapshotLimits::new(64, 2, 10000, 1048576))
+  let limits = expect_ok(@read.SnapshotLimits::new(64, 2, 10000, 1048576))
   assert_true(
     snapshot_error(
-      @access.snapshot(adapter, (), schema.registry, limits),
+      @read.snapshot(adapter, (), schema.registry, limits),
       @core.ErrorCode::LimitExceeded,
       [@core.PathSegment::Index(1)],
     ),
   )
-  let exact = expect_ok(@access.SnapshotLimits::new(64, 3, 10000, 1048576))
-  let snapshot = expect_ok(
-    @access.snapshot(adapter, (), schema.registry, exact),
-  )
+  let exact = expect_ok(@read.SnapshotLimits::new(64, 3, 10000, 1048576))
+  let snapshot = expect_ok(@read.snapshot(adapter, (), schema.registry, exact))
   assert_eq(snapshot.node_count(), 3)
 }
 
@@ -822,9 +813,9 @@ test "RF-VAL-01 shared subtrees are counted at every occurrence" {
 test "RF-VAL-01 collection budget rejects before adapter iteration" {
   let schema = snapshot_schema()
   let calls = [0]
-  let adapter = @access.Adapter::new(schema.tags_ref, fn(
+  let adapter = @read.Adapter::new(schema.tags_ref, fn(
     values : Array[String],
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     match ctx.check_children(values.length()) {
       Err(error) => return Err(error)
@@ -841,11 +832,9 @@ test "RF-VAL-01 collection budget rejects before adapter iteration" {
     }
     ctx.array(schema.tags_ref, items)
   })
-  let limits = expect_ok(
-    @access.SnapshotLimits::new(64, 100000, 10000, 1048576),
-  )
+  let limits = expect_ok(@read.SnapshotLimits::new(64, 100000, 10000, 1048576))
   let large = Array::make(10001, "x")
-  match @access.snapshot(adapter, large, schema.registry, limits) {
+  match @read.snapshot(adapter, large, schema.registry, limits) {
     Err(error) => {
       assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
       assert_eq(error.path(), [])
@@ -859,9 +848,9 @@ test "RF-VAL-01 collection budget rejects before adapter iteration" {
 test "RF-VAL-01 node budget rejects before large child construction" {
   let schema = snapshot_schema()
   let constructed = [0]
-  let adapter = @access.Adapter::new(schema.tags_ref, fn(
+  let adapter = @read.Adapter::new(schema.tags_ref, fn(
     values : Array[String],
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     match ctx.check_children(values.length()) {
       Err(error) => return Err(error)
@@ -882,9 +871,9 @@ test "RF-VAL-01 node budget rejects before large child construction" {
     }
     ctx.array(schema.tags_ref, items)
   })
-  let limits = expect_ok(@access.SnapshotLimits::new(64, 1, 10000, 1048576))
+  let limits = expect_ok(@read.SnapshotLimits::new(64, 1, 10000, 1048576))
   match
-    @access.snapshot(adapter, Array::make(1000, "x"), schema.registry, limits) {
+    @read.snapshot(adapter, Array::make(1000, "x"), schema.registry, limits) {
     Err(error) => {
       assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
       assert_eq(error.path(), [@core.PathSegment::Index(0)])
@@ -909,21 +898,21 @@ test "RF-VIS-01 hidden projection and unsupported type keep bounded paths" {
       snapshot_field(7, "inner", hidden_ref),
     ]),
   )
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch([hidden_desc, wrapper_desc]))
   let registry = expect_ok(builder.freeze())
-  let hidden_adapter = @access.Adapter::new(hidden_ref, fn(
+  let hidden_adapter = @read.Adapter::new(hidden_ref, fn(
     value : SnapshotHidden,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     encode_hidden(value, ctx, hidden_desc)
   })
   match
-    @access.snapshot(
+    @read.snapshot(
       hidden_adapter,
       SnapshotHidden::Hidden("secret-sentinel"),
       registry,
-      @access.SnapshotLimits::default(),
+      @read.SnapshotLimits::default(),
     ) {
     Err(error) => {
       assert_eq(error.code(), @core.ErrorCode::ProjectionUnavailable)
@@ -934,9 +923,9 @@ test "RF-VIS-01 hidden projection and unsupported type keep bounded paths" {
     }
     Ok(_) => abort("hidden branch must not produce a snapshot")
   }
-  let wrapper_adapter = @access.Adapter::new(wrapper_ref, fn(
+  let wrapper_adapter = @read.Adapter::new(wrapper_ref, fn(
     wrapper : SnapshotWrapper,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     let inner = match encode_hidden(wrapper.inner, ctx.field(7), hidden_desc) {
       Ok(value) => value
@@ -945,11 +934,11 @@ test "RF-VIS-01 hidden projection and unsupported type keep bounded paths" {
     ctx.structure(wrapper_desc, [(7, inner)])
   })
   match
-    @access.snapshot(
+    @read.snapshot(
       wrapper_adapter,
       { inner: SnapshotHidden::Hidden("secret-sentinel"), },
       registry,
-      @access.SnapshotLimits::default(),
+      @read.SnapshotLimits::default(),
     ) {
     Err(error) => {
       assert_eq(error.code(), @core.ErrorCode::ProjectionUnavailable)
@@ -960,19 +949,19 @@ test "RF-VIS-01 hidden projection and unsupported type keep bounded paths" {
     }
     Ok(_) => abort("nested hidden branch must not produce a snapshot")
   }
-  let unsupported = @access.Adapter::new(hidden_ref, fn(
+  let unsupported = @read.Adapter::new(hidden_ref, fn(
     _ : SnapshotHidden,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     ctx.unsupported_type()
   })
   assert_true(
     snapshot_error(
-      @access.snapshot(
+      @read.snapshot(
         unsupported,
         SnapshotHidden::Public(1),
         registry,
-        @access.SnapshotLimits::default(),
+        @read.SnapshotLimits::default(),
       ),
       @core.ErrorCode::UnsupportedType,
       [],
@@ -985,37 +974,37 @@ test "RF-VAL-01 RF-SAFE-01 snapshot checks frozen descriptors and reuses after m
   let schema = snapshot_schema()
   let missing_ref = snapshot_named("Missing", [])
   let missing_desc = expect_ok(@core.TypeDesc::structure(missing_ref, 0, []))
-  let missing = @access.Adapter::new(missing_ref, fn(
+  let missing = @read.Adapter::new(missing_ref, fn(
     _ : Unit,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     ctx.structure(missing_desc, [])
   })
   assert_true(
     snapshot_error(
-      @access.snapshot(
+      @read.snapshot(
         missing,
         (),
         schema.registry,
-        @access.SnapshotLimits::default(),
+        @read.SnapshotLimits::default(),
       ),
       @core.ErrorCode::UnknownType,
       [],
     ),
   )
-  let wrong_root = @access.Adapter::new(schema.user_ref, fn(
+  let wrong_root = @read.Adapter::new(schema.user_ref, fn(
     _ : Unit,
-    _ctx : @access.SnapshotSession,
+    _ctx : @read.SnapshotSession,
   ) {
     Ok(@core.Value::int(1))
   })
   assert_true(
     snapshot_error(
-      @access.snapshot(
+      @read.snapshot(
         wrong_root,
         (),
         schema.registry,
-        @access.SnapshotLimits::default(),
+        @read.SnapshotLimits::default(),
       ),
       @core.ErrorCode::TypeMismatch,
       [],
@@ -1030,7 +1019,7 @@ test "RF-VAL-01 RF-SAFE-01 snapshot checks frozen descriptors and reuses after m
       snapshot_field(2, "right", int_ref),
     ]),
   )
-  let pair_builder = @registry.RegistryBuilder::new()
+  let pair_builder = @read.RegistryBuilder::new()
   expect_ok(pair_builder.add_batch([pair_desc]))
   let pair_registry = expect_ok(pair_builder.freeze())
   let alternate_desc = expect_ok(
@@ -1041,9 +1030,9 @@ test "RF-VAL-01 RF-SAFE-01 snapshot checks frozen descriptors and reuses after m
   )
   assert_true(alternate_desc.type_ref() == pair_desc.type_ref())
   assert_true(alternate_desc != pair_desc)
-  let alternate = @access.Adapter::new(pair_ref, fn(
+  let alternate = @read.Adapter::new(pair_ref, fn(
     use_alternate : Bool,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     let left_result = if use_alternate {
       ctx.field(1).int(1)
@@ -1065,22 +1054,22 @@ test "RF-VAL-01 RF-SAFE-01 snapshot checks frozen descriptors and reuses after m
   })
   assert_true(
     snapshot_error(
-      @access.snapshot(
+      @read.snapshot(
         alternate,
         true,
         pair_registry,
-        @access.SnapshotLimits::default(),
+        @read.SnapshotLimits::default(),
       ),
       @core.ErrorCode::TypeMismatch,
       [@core.PathSegment::Field(1)],
     ),
   )
   let retried = expect_ok(
-    @access.snapshot(
+    @read.snapshot(
       alternate,
       false,
       pair_registry,
-      @access.SnapshotLimits::default(),
+      @read.SnapshotLimits::default(),
     ),
   )
   assert_true(retried.type_ref() == pair_ref)
@@ -1094,18 +1083,18 @@ test "RF-SAFE-01 cyclic source terminates through the session budget" {
   let children : Array[SnapshotTree] = []
   let cyclic = SnapshotTree::Branch(children)
   children.push(cyclic)
-  let adapter = @access.Adapter::new(schema.tree_ref, fn(
+  let adapter = @read.Adapter::new(schema.tree_ref, fn(
     tree : SnapshotTree,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     encode_tree(tree, ctx, schema)
   })
   match
-    @access.snapshot(
+    @read.snapshot(
       adapter,
       cyclic,
       schema.registry,
-      @access.SnapshotLimits::default(),
+      @read.SnapshotLimits::default(),
     ) {
     Err(error) => assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
     Ok(_) => abort("cyclic source must not produce a snapshot")
@@ -1138,7 +1127,7 @@ test "RF-VAL-01 walker reports enter leave order types and paths" {
   let enters : Array[Array[@core.PathSegment]] = []
   let leaves : Array[Array[@core.PathSegment]] = []
   let types : Array[@core.TypeRef] = []
-  let visitor = @access.ValueVisitor::new(
+  let visitor = @read.ValueVisitor::new(
     fn(_value, type_ref, path, _depth) {
       enters.push(path)
       types.push(type_ref)
@@ -1149,8 +1138,8 @@ test "RF-VAL-01 walker reports enter leave order types and paths" {
       Ok(())
     },
   )
-  let outcome = @access.walk(value, visitor, @access.WalkLimits::default())
-  assert_true(outcome == @access.WalkOutcome::Completed)
+  let outcome = @read.walk(value, visitor, @read.WalkLimits::default())
+  assert_true(outcome == @read.WalkOutcome::Completed)
   assert_eq(enters.length(), 3)
   assert_eq(leaves.length(), 3)
   assert_true(enters[0].is_empty())
@@ -1169,7 +1158,7 @@ test "RF-VAL-01 walker reports enter leave order types and paths" {
 test "RF-VAL-01 walker stops on visitor errors and keeps its own budget" {
   let (value, _, _) = snapshot_walk_fixture()
   let visited : Array[Array[@core.PathSegment]] = []
-  let stopping = @access.ValueVisitor::new(
+  let stopping = @read.ValueVisitor::new(
     fn(_value, _type_ref, path, _depth) {
       visited.push(path)
       if path.length() == 1 {
@@ -1180,28 +1169,28 @@ test "RF-VAL-01 walker stops on visitor errors and keeps its own budget" {
     },
     fn(_value, _type_ref, _path, _depth) { Ok(()) },
   )
-  match @access.walk(value, stopping, @access.WalkLimits::default()) {
-    @access.WalkOutcome::VisitorError(error) =>
+  match @read.walk(value, stopping, @read.WalkLimits::default()) {
+    @read.WalkOutcome::VisitorError(error) =>
       assert_eq(error.code(), @core.ErrorCode::UnsupportedType)
     _ => abort("walker must report visitor errors")
   }
   assert_eq(visited.length(), 2)
   assert_eq(visited[1], [@core.PathSegment::Field(1)])
-  let counting = @access.ValueVisitor::new(
+  let counting = @read.ValueVisitor::new(
     fn(_value, _type_ref, _path, _depth) { Ok(()) },
     fn(_value, _type_ref, _path, _depth) { Ok(()) },
   )
-  let visit_limits = expect_ok(@access.WalkLimits::new(64, 1))
-  match @access.walk(value, counting, visit_limits) {
-    @access.WalkOutcome::WalkerError(error) => {
+  let visit_limits = expect_ok(@read.WalkLimits::new(64, 1))
+  match @read.walk(value, counting, visit_limits) {
+    @read.WalkOutcome::WalkerError(error) => {
       assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
       assert_eq(error.path(), [@core.PathSegment::Field(1)])
     }
     _ => abort("walker must report its own visit budget")
   }
-  let depth_limits = expect_ok(@access.WalkLimits::new(0, 100000))
-  match @access.walk(value, counting, depth_limits) {
-    @access.WalkOutcome::WalkerError(error) => {
+  let depth_limits = expect_ok(@read.WalkLimits::new(0, 100000))
+  match @read.walk(value, counting, depth_limits) {
+    @read.WalkOutcome::WalkerError(error) => {
       assert_eq(error.code(), @core.ErrorCode::LimitExceeded)
       assert_eq(error.path(), [@core.PathSegment::Field(1)])
     }
@@ -1213,24 +1202,24 @@ test "RF-VAL-01 walker stops on visitor errors and keeps its own budget" {
 test "RF-VAL-01 zero nodes reject the root before calling the adapter" {
   let schema = snapshot_schema()
   let calls = [0]
-  let adapter = @access.Adapter::new(snapshot_int_ref(), fn(
+  let adapter = @read.Adapter::new(snapshot_int_ref(), fn(
     number : Int32,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     calls[0] = calls[0] + 1
     ctx.int(number)
   })
-  let zero = expect_ok(@access.SnapshotLimits::new(64, 0, 10000, 1048576))
+  let zero = expect_ok(@read.SnapshotLimits::new(64, 0, 10000, 1048576))
   assert_true(
     snapshot_error(
-      @access.snapshot(adapter, 7, schema.registry, zero),
+      @read.snapshot(adapter, 7, schema.registry, zero),
       @core.ErrorCode::LimitExceeded,
       [],
     ),
   )
   assert_eq(calls[0], 0)
-  let one = expect_ok(@access.SnapshotLimits::new(64, 1, 10000, 1048576))
-  let scalar = expect_ok(@access.snapshot(adapter, 7, schema.registry, one))
+  let one = expect_ok(@read.SnapshotLimits::new(64, 1, 10000, 1048576))
+  let scalar = expect_ok(@read.snapshot(adapter, 7, schema.registry, one))
   assert_eq(scalar.node_count(), 1)
   assert_eq(scalar.as_int(), Ok(7))
   assert_eq(calls[0], 1)
@@ -1240,9 +1229,9 @@ test "RF-VAL-01 zero nodes reject the root before calling the adapter" {
 test "RF-VAL-01 nested session nodes have exact shared accounting" {
   let schema = snapshot_schema()
   let constructed = [0]
-  let adapter = @access.Adapter::new(schema.matrix_ref, fn(
+  let adapter = @read.Adapter::new(schema.matrix_ref, fn(
     rows : Array[Array[Int32]],
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     match ctx.check_children(rows.length()) {
       Err(error) => return Err(error)
@@ -1279,17 +1268,17 @@ test "RF-VAL-01 nested session nodes have exact shared accounting" {
     }
     ctx.array(schema.matrix_ref, items)
   })
-  let exact = expect_ok(@access.SnapshotLimits::new(64, 6, 10000, 1048576))
+  let exact = expect_ok(@read.SnapshotLimits::new(64, 6, 10000, 1048576))
   let value = expect_ok(
-    @access.snapshot(adapter, [[1, 2], [3]], schema.registry, exact),
+    @read.snapshot(adapter, [[1, 2], [3]], schema.registry, exact),
   )
   assert_eq(value.node_count(), 6)
   assert_eq(constructed[0], 3)
   constructed[0] = 0
-  let exceeded = expect_ok(@access.SnapshotLimits::new(64, 5, 10000, 1048576))
+  let exceeded = expect_ok(@read.SnapshotLimits::new(64, 5, 10000, 1048576))
   assert_true(
     snapshot_error(
-      @access.snapshot(adapter, [[1, 2], [3]], schema.registry, exceeded),
+      @read.snapshot(adapter, [[1, 2], [3]], schema.registry, exceeded),
       @core.ErrorCode::LimitExceeded,
       [@core.PathSegment::Index(1), @core.PathSegment::Index(0)],
     ),
@@ -1306,15 +1295,15 @@ test "RF-VAL-01 constructed and prebuilt shared subtrees pay each occurrence" {
       @core.Value::int(2),
     ]),
   )
-  let from_prebuilt = @access.Adapter::new(schema.matrix_ref, fn(
+  let from_prebuilt = @read.Adapter::new(schema.matrix_ref, fn(
     _ : Unit,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     ctx.array(schema.matrix_ref, [prebuilt, prebuilt])
   })
-  let from_session = @access.Adapter::new(schema.matrix_ref, fn(
+  let from_session = @read.Adapter::new(schema.matrix_ref, fn(
     _ : Unit,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     let row_ctx = match ctx.descend(@core.PathSegment::Index(0)) {
       Err(error) => return Err(error)
@@ -1335,13 +1324,13 @@ test "RF-VAL-01 constructed and prebuilt shared subtrees pay each occurrence" {
     ctx.array(schema.matrix_ref, [row, row])
   })
   for adapter in [from_prebuilt, from_session] {
-    let exact = expect_ok(@access.SnapshotLimits::new(64, 7, 10000, 1048576))
-    let value = expect_ok(@access.snapshot(adapter, (), schema.registry, exact))
+    let exact = expect_ok(@read.SnapshotLimits::new(64, 7, 10000, 1048576))
+    let value = expect_ok(@read.snapshot(adapter, (), schema.registry, exact))
     assert_eq(value.node_count(), 7)
-    let exceeded = expect_ok(@access.SnapshotLimits::new(64, 6, 10000, 1048576))
+    let exceeded = expect_ok(@read.SnapshotLimits::new(64, 6, 10000, 1048576))
     assert_true(
       snapshot_error(
-        @access.snapshot(adapter, (), schema.registry, exceeded),
+        @read.snapshot(adapter, (), schema.registry, exceeded),
         @core.ErrorCode::LimitExceeded,
         [@core.PathSegment::Index(1)],
       ),
@@ -1352,9 +1341,9 @@ test "RF-VAL-01 constructed and prebuilt shared subtrees pay each occurrence" {
 ///|
 test "RF-VAL-01 enum case paths never charge an extra Value node" {
   let schema = snapshot_schema()
-  let adapter = @access.Adapter::new(schema.tree_ref, fn(
+  let adapter = @read.Adapter::new(schema.tree_ref, fn(
     number : Int32,
-    ctx : @access.SnapshotSession,
+    ctx : @read.SnapshotSession,
   ) {
     let child_ctx = match ctx.case(1).descend(@core.PathSegment::Index(0)) {
       Err(error) => return Err(error)
@@ -1366,14 +1355,14 @@ test "RF-VAL-01 enum case paths never charge an extra Value node" {
     }
     ctx.enum_tuple(schema.tree_desc, 1, [child])
   })
-  let exact = expect_ok(@access.SnapshotLimits::new(64, 2, 10000, 1048576))
-  let value = expect_ok(@access.snapshot(adapter, 7, schema.registry, exact))
+  let exact = expect_ok(@read.SnapshotLimits::new(64, 2, 10000, 1048576))
+  let value = expect_ok(@read.snapshot(adapter, 7, schema.registry, exact))
   assert_eq(value.node_count(), 2)
   assert_eq(value.depth(), 1)
-  let exceeded = expect_ok(@access.SnapshotLimits::new(64, 1, 10000, 1048576))
+  let exceeded = expect_ok(@read.SnapshotLimits::new(64, 1, 10000, 1048576))
   assert_true(
     snapshot_error(
-      @access.snapshot(adapter, 7, schema.registry, exceeded),
+      @read.snapshot(adapter, 7, schema.registry, exceeded),
       @core.ErrorCode::LimitExceeded,
       [@core.PathSegment::Case(1), @core.PathSegment::Index(0)],
     ),

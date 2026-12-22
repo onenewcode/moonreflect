@@ -1,0 +1,52 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "onenewcode/moonreflect_gen/internal/codegen"
+
+import {
+  "onenewcode/moonreflect_gen/internal/schema",
+  "onenewcode/moonreflect_gen/internal/schema/identity",
+}
+
+// Values
+pub const GENERATOR_NAME : String = "moonreflect-gen-mbt"
+
+pub const GENERATOR_VERSION : String = "native-1"
+
+pub fn generate_types_checked(@schema.ResolvedSchema) -> Result[String, @schema.SchemaError]
+
+pub fn generated_adapters(@schema.ResolvedSchema) -> String
+
+pub fn generated_descriptors(@schema.ResolvedSchema) -> String
+
+pub fn generated_encode_functions(@schema.ResolvedSchema) -> String
+
+pub fn generated_manifest(String) -> String
+
+pub fn generated_moon_pkg() -> String
+
+pub fn generated_reflect_refs(@schema.ResolvedSchema) -> String
+
+pub fn generated_reflect_source(@schema.ResolvedSchema) -> String
+
+pub fn generated_register(@schema.ResolvedSchema) -> String
+
+pub fn generated_types(@schema.ResolvedSchema) -> String
+
+pub fn reserved_type_name(String) -> Bool
+
+pub fn source_builtin(String, Array[String]) -> String
+
+pub fn source_type_of_ref(@identity.TypeRef) -> String
+
+pub fn source_type_ref(@identity.TypeRef) -> String
+
+pub fn validate_public_symbols(@schema.ResolvedSchema) -> Result[Unit, @schema.SchemaError]
+
+pub fn validate_source_names(@schema.ResolvedSchema) -> Result[Unit, @schema.SchemaError]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

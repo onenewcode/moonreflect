@@ -1,7 +1,6 @@
 import {
   "moonbitlang/core/debug",
   "onenewcode/moonreflect/core",
-  "onenewcode/moonreflect/registry",
-  "onenewcode/moonreflect/access",
+  "onenewcode/moonreflect/read",
   "onenewcode/moonreflect/mutation" @write,
 } for "test"

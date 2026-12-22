@@ -1,9 +1,8 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "onenewcode/moonreflect/access"
+package "onenewcode/moonreflect/read"
 
 import {
   "onenewcode/moonreflect/core",
-  "onenewcode/moonreflect/registry",
 }
 
 // Values
@@ -15,7 +14,7 @@ pub const MAX_NODE_LIMIT : Int32 = 100000
 
 pub const MAX_TEXT_LIMIT : Int32 = 1048576
 
-pub fn[T] snapshot(Adapter[T], T, @registry.Registry, SnapshotLimits) -> Result[@core.Value, @core.ReflectError]
+pub fn[T] snapshot(Adapter[T], T, Registry, SnapshotLimits) -> Result[@core.Value, @core.ReflectError]
 
 pub fn walk(@core.Value, ValueVisitor, WalkLimits) -> WalkOutcome
 
@@ -27,6 +26,20 @@ pub struct Adapter[T] {
 }
 pub fn[T] Adapter::new(@core.TypeRef, (T, SnapshotSession) -> Result[@core.Value, @core.ReflectError]) -> Self[T]
 pub fn[T] Adapter::type_ref(Self[T]) -> @core.TypeRef
+
+type GraphLimits
+pub fn GraphLimits::new(Int32, Int32) -> Result[Self, @core.ReflectError]
+
+type Registry
+pub fn Registry::descriptors(Self) -> Array[@core.TypeDesc]
+pub fn Registry::lookup(Self, @core.TypeRef) -> Result[@core.TypeDesc, @core.ReflectError]
+
+type RegistryBuilder
+pub fn RegistryBuilder::add_batch(Self, Array[@core.TypeDesc]) -> Result[Unit, @core.ReflectError]
+pub fn RegistryBuilder::add_batch_with_roots(Self, Array[@core.TypeDesc], Array[@core.TypeRef]) -> Result[Unit, @core.ReflectError]
+pub fn RegistryBuilder::freeze(Self) -> Result[Registry, @core.ReflectError]
+pub fn RegistryBuilder::new() -> Self
+pub fn RegistryBuilder::with_limits(GraphLimits) -> Self
 
 pub struct SnapshotContext {
   // private fields

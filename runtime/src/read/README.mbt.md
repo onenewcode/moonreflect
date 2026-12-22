@@ -1,7 +1,7 @@
-# onenewcode/moonreflect/access
+# onenewcode/moonreflect/read
 
-Typed read-only adapters, budgeted recursive `Value` sampling, and generic
-value traversal.
+Atomic metadata registration, typed read-only adapters, budgeted recursive
+`Value` sampling, and generic value traversal.
 
 ## Key Concepts
 
@@ -9,6 +9,9 @@ value traversal.
   alongside its schema `TypeRef` and explicit encoding closure. Respects
   MoonBit package visibility and never performs unchecked casts or layout
   inspection.
+- **Registry Lifecycle (`RegistryBuilder`, `Registry`, `GraphLimits`)**: Stages
+  complete metadata batches atomically, supports repair after failed staging,
+  and freezes the resolved graph for deterministic queries.
 - **Budgeted Sampling (`snapshot`, `SnapshotSession`, `SnapshotLimits`)**:
   Enforces inclusive limits on depth (`64`, root `0`), total logical nodes
   (`100000`), children per node (`10000`), and UTF-8 string bytes (`1048576`).
@@ -23,20 +26,20 @@ value traversal.
 
 ```mbt check
 ///|
-test "access typed snapshot and generic walk" {
+test "read registry, typed snapshot, and generic walk" {
   let int_type = @core.TypeRef::builtin(@core.Int, []).unwrap()
-  let adapter = @access.Adapter::new(int_type, fn(n : Int32, session) {
+  let adapter = @read.Adapter::new(int_type, fn(n : Int32, session) {
     session.int(n)
   })
-  let registry = @registry.RegistryBuilder::new().freeze().unwrap()
-  let value = @access.snapshot(
+  let registry = @read.RegistryBuilder::new().freeze().unwrap()
+  let value = @read.snapshot(
     adapter,
     42,
     registry,
-    @access.SnapshotLimits::default(),
+    @read.SnapshotLimits::default(),
   ).unwrap()
   let mut visited = 0
-  let visitor = @access.ValueVisitor::new(
+  let visitor = @read.ValueVisitor::new(
     fn(_v, _t, _path, _depth) {
       visited += 1
       Ok(())
@@ -44,8 +47,7 @@ test "access typed snapshot and generic walk" {
     fn(_v, _t, _path, _depth) { Ok(()) },
   )
   assert_true(
-    @access.walk(value, visitor, @access.WalkLimits::default()) ==
-    @access.Completed,
+    @read.walk(value, visitor, @read.WalkLimits::default()) == @read.Completed,
   )
   assert_eq(visited, 1)
 }

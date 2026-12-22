@@ -3,12 +3,12 @@ fn[T, E] copy_object(
   owner : Rebuilder[T, E],
   source : T,
   projection : @core.Value?,
-  registry : @registry.Registry,
-  limits : @access.SnapshotLimits,
+  registry : @read.Registry,
+  limits : @read.SnapshotLimits,
   work : Ref[Int32],
 ) -> Result[(T, Int32), WriteError] {
   let budget : CopyBudget = {
-    object: @access.SnapshotContext::new(limits),
+    object: @read.SnapshotContext::new(limits),
     work,
     active: true,
     rejected: None,
@@ -73,7 +73,7 @@ pub fn[T, E] rebuild(
   source : T,
   grant : WriteGrant[T],
   edits : Array[Edit],
-  registry : @registry.Registry,
+  registry : @read.Registry,
   limits : RebuildLimits,
 ) -> Result[T, MutationFailure[E]] {
   let batch = match check_request(adapter, grant, edits, limits) {
@@ -81,7 +81,7 @@ pub fn[T, E] rebuild(
     Ok(batch) => batch
   }
   let original = match
-    @access.snapshot(adapter.reader, source, registry, limits.snapshot) {
+    @read.snapshot(adapter.reader, source, registry, limits.snapshot) {
     Err(error) =>
       return Err(
         Adapt(owner_error(error, adapter.reader.type_ref(), registry, None)),
@@ -128,7 +128,7 @@ pub fn[T, E] rebuild(
     Ok(result) => result
   }
   let projected = match
-    @access.snapshot(adapter.reader, result, registry, limits.snapshot) {
+    @read.snapshot(adapter.reader, result, registry, limits.snapshot) {
     Err(error) => {
       let rejected = owner_error(
         error,

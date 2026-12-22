@@ -31,7 +31,7 @@ fn error(code : @core.ErrorCode) -> @core.ReflectError {
 ///
 /// ```mbt check
 /// test {
-///   let builder = @registry.RegistryBuilder::new()
+///   let builder = @read.RegistryBuilder::new()
 ///   builder.add_batch([]).unwrap()
 ///   let registry = builder.freeze().unwrap()
 ///   assert_eq(registry.descriptors().length(), 6)
@@ -168,7 +168,7 @@ pub fn RegistryBuilder::add_batch(
 /// test {
 ///   let int_type = @core.TypeRef::builtin(@core.Int, []).unwrap()
 ///   let rows = @core.TypeRef::builtin(@core.Array, [int_type]).unwrap()
-///   let builder = @registry.RegistryBuilder::new()
+///   let builder = @read.RegistryBuilder::new()
 ///   builder.add_batch_with_roots([], [rows]).unwrap()
 ///   let registry = builder.freeze().unwrap()
 ///   assert_true(registry.lookup(rows).unwrap().type_ref() == rows)

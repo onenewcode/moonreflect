@@ -3,7 +3,7 @@
 /// application type. Edges retain multiplicity; descriptors are visited once.
 /// The report is (nodes, edges, fields, cases, tuple payload items).
 fn inspect_metadata(
-  registry : @registry.Registry,
+  registry : @read.Registry,
 ) -> Result[(Int32, Int32, Int32, Int32, Int32), @core.ReflectError] {
   let pending = registry.descriptors().map(fn(desc) { desc.type_ref() })
   let visited : Map[@core.TypeRef, Bool] = Map([])
@@ -91,7 +91,7 @@ test "RF-META-01 generic inspector handles new types and finite recursive graphs
     reg_field(1, "next", option_node),
     reg_field(2, "value", int_ref()),
   ])
-  let first = @registry.RegistryBuilder::new()
+  let first = @read.RegistryBuilder::new()
   expect_ok(first.add_batch([node_desc]))
   assert_eq(
     expect_ok(inspect_metadata(expect_ok(first.freeze()))),
@@ -128,9 +128,9 @@ test "RF-META-01 generic inspector handles new types and finite recursive graphs
     ]),
   )
   let peer_desc = reg_struct(peer, [reg_field(1, "event", event)])
-  let forward = @registry.RegistryBuilder::new()
+  let forward = @read.RegistryBuilder::new()
   expect_ok(forward.add_batch([node_desc, event_desc, peer_desc]))
-  let reverse = @registry.RegistryBuilder::new()
+  let reverse = @read.RegistryBuilder::new()
   expect_ok(reverse.add_batch([peer_desc, event_desc, node_desc]))
   let expected = (11, 10, 5, 4, 2)
   assert_eq(expect_ok(inspect_metadata(expect_ok(forward.freeze()))), expected)
@@ -144,7 +144,7 @@ fn inspect_snapshot(
   snapshot : @core.Value,
 ) -> Array[(@core.TypeRef, Array[@core.PathSegment], Int32, Int64?)] raise {
   let rows = []
-  let visitor = @access.ValueVisitor::new(
+  let visitor = @read.ValueVisitor::new(
     fn(value, identity, path, depth) {
       rows.push((identity, path, depth, value.as_int64().to_option()))
       Ok(())
@@ -152,8 +152,8 @@ fn inspect_snapshot(
     fn(_, _, _, _) { Ok(()) },
   )
   assert_true(
-    @access.walk(snapshot, visitor, @access.WalkLimits::default()) ==
-    @access.Completed,
+    @read.walk(snapshot, visitor, @read.WalkLimits::default()) ==
+    @read.Completed,
   )
   rows
 }
@@ -176,7 +176,7 @@ test "RF-BE-01 normalized descriptor, snapshot and failure observations agree ac
     ]),
   )
   let root = snapshot_array_ref(event)
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   expect_ok(builder.add_batch_with_roots([descriptor], [root]))
   let registry = expect_ok(builder.freeze())
   let ordered = registry.descriptors()
@@ -205,17 +205,12 @@ test "RF-BE-01 normalized descriptor, snapshot and failure observations agree ac
     ]),
   )
   let empty = expect_ok(@core.Value::enum_unit(descriptor, 1))
-  let adapter = @access.Adapter::new(root, fn(values, session) {
+  let adapter = @read.Adapter::new(root, fn(values, session) {
     session.array(root, values)
   })
   let source = [batch, empty]
   let snapshot = expect_ok(
-    @access.snapshot(
-      adapter,
-      source,
-      registry,
-      @access.SnapshotLimits::default(),
-    ),
+    @read.snapshot(adapter, source, registry, @read.SnapshotLimits::default()),
   )
   source.clear()
   let expected : Array[(@core.TypeRef, Array[@core.PathSegment], Int32, Int64?)] = [
@@ -227,7 +222,7 @@ test "RF-BE-01 normalized descriptor, snapshot and failure observations agree ac
     (event, [Index(1)], 1, None),
   ]
   assert_true(inspect_snapshot(snapshot) == expected)
-  let visitor = @access.ValueVisitor::new(fn(_, _, _, _) { Ok(()) }, fn(
+  let visitor = @read.ValueVisitor::new(fn(_, _, _, _) { Ok(()) }, fn(
     _,
     _,
     _,
@@ -235,10 +230,10 @@ test "RF-BE-01 normalized descriptor, snapshot and failure observations agree ac
   ) {
     Ok(())
   })
-  let rejected = @access.walk(
+  let rejected = @read.walk(
     snapshot,
     visitor,
-    expect_ok(@access.WalkLimits::new(2, 6)),
+    expect_ok(@read.WalkLimits::new(2, 6)),
   )
   guard rejected is WalkerError(error) else { fail("missing depth rejection") }
   assert_eq(error.code(), @core.LimitExceeded)

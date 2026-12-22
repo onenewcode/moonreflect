@@ -8,13 +8,13 @@ test "RF-VAL-01 cached composite children obey remaining session depth" {
   ).unwrap()
   let field = @core.FieldDesc::new(7, "slot", option_type).unwrap()
   let descriptor = @core.TypeDesc::structure(packet_type, 0, [field]).unwrap()
-  let builder = @registry.RegistryBuilder::new()
+  let builder = @read.RegistryBuilder::new()
   builder.add_batch([descriptor]).unwrap()
   let registry = builder.freeze().unwrap()
   let completed_children : Array[Int32] = []
-  let adapter = @access.Adapter::new(packet_type, fn(
+  let adapter = @read.Adapter::new(packet_type, fn(
     _source : Int32,
-    session : @access.SnapshotSession,
+    session : @read.SnapshotSession,
   ) {
     let slot = match session.descend(@core.PathSegment::Field(7)) {
       Ok(child) => child
@@ -28,8 +28,8 @@ test "RF-VAL-01 cached composite children obey remaining session depth" {
     session.structure(descriptor, [(7, wrapped)])
   })
 
-  let short_limits = @access.SnapshotLimits::new(1, 3, 1, 0).unwrap()
-  match @access.snapshot(adapter, 0, registry, short_limits) {
+  let short_limits = @read.SnapshotLimits::new(1, 3, 1, 0).unwrap()
+  match @read.snapshot(adapter, 0, registry, short_limits) {
     Ok(_) => abort("the cached child exceeds the remaining depth")
     Err(error) => {
       assert_eq(error.code(), @core.LimitExceeded)
@@ -41,8 +41,8 @@ test "RF-VAL-01 cached composite children obey remaining session depth" {
   }
   assert_eq(completed_children, [])
 
-  let exact_limits = @access.SnapshotLimits::new(2, 3, 1, 0).unwrap()
-  let snapshot = @access.snapshot(adapter, 0, registry, exact_limits).unwrap()
+  let exact_limits = @read.SnapshotLimits::new(2, 3, 1, 0).unwrap()
+  let snapshot = @read.snapshot(adapter, 0, registry, exact_limits).unwrap()
   assert_eq(completed_children, [1])
   assert_eq(snapshot.depth(), 2)
   assert_eq(snapshot.node_count(), 3)
@@ -83,18 +83,15 @@ test "RF-VAL-01 each factory preflights the full cached subtree before publicati
   fn check(
     slot_type : @core.TypeRef,
     suffix : Array[@core.PathSegment],
-    attach : (@access.SnapshotSession) -> Result[
-      @core.Value,
-      @core.ReflectError,
-    ],
+    attach : (@read.SnapshotSession) -> Result[@core.Value, @core.ReflectError],
   ) -> Unit raise {
     let slot = @core.FieldDesc::new(7, "slot", slot_type).unwrap()
     let descriptor = @core.TypeDesc::structure(root, 0, [slot]).unwrap()
-    let builder = @registry.RegistryBuilder::new()
+    let builder = @read.RegistryBuilder::new()
     builder.add_batch([descriptor, record, event]).unwrap()
     let registry = builder.freeze().unwrap()
     let completed : Array[Int32] = []
-    let adapter = @access.Adapter::new(root, fn(_source : Unit, session) {
+    let adapter = @read.Adapter::new(root, fn(_source : Unit, session) {
       let child = match session.descend(@core.Field(7)) {
         Ok(child) => child
         Err(error) => return Err(error)
@@ -106,8 +103,8 @@ test "RF-VAL-01 each factory preflights the full cached subtree before publicati
       completed.push(value.depth())
       session.structure(descriptor, [(7, value)])
     })
-    let short = @access.SnapshotLimits::new(2, 4, 1, 0).unwrap()
-    match @access.snapshot(adapter, (), registry, short) {
+    let short = @read.SnapshotLimits::new(2, 4, 1, 0).unwrap()
+    match @read.snapshot(adapter, (), registry, short) {
       Ok(_) => abort("a prebuilt grandchild exceeded the session depth")
       Err(error) => {
         assert_eq(error.code(), @core.LimitExceeded)
@@ -115,8 +112,8 @@ test "RF-VAL-01 each factory preflights the full cached subtree before publicati
       }
     }
     assert_eq(completed, [])
-    let exact = @access.SnapshotLimits::new(3, 4, 1, 0).unwrap()
-    let snapshot = @access.snapshot(adapter, (), registry, exact).unwrap()
+    let exact = @read.SnapshotLimits::new(3, 4, 1, 0).unwrap()
+    let snapshot = @read.snapshot(adapter, (), registry, exact).unwrap()
     assert_eq(completed, [2])
     assert_eq(snapshot.depth(), 3)
     assert_eq(snapshot.node_count(), 4)

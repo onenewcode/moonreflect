@@ -49,7 +49,7 @@ test "RF-REG-01 builtin root arguments require full Named instantiation" {
   let tag = expect_ok(@core.TypeRef::builtin(@core.String, []))
   let other = reg_ref("Box", [tag])
   let root = expect_ok(@core.TypeRef::builtin(@core.Array, [exact]))
-  let wrong = @registry.RegistryBuilder::new()
+  let wrong = @read.RegistryBuilder::new()
   expect_ok(
     wrong.add_batch_with_roots([reg_struct(reg_ref("Box", []), [])], [root]),
   )

@@ -18,15 +18,15 @@
 /// ```mbt check
 /// test {
 ///   let int_type = @core.TypeRef::builtin(@core.Int, []).unwrap()
-///   let adapter = @access.Adapter::new(int_type, fn(number : Int32, session) {
+///   let adapter = @read.Adapter::new(int_type, fn(number : Int32, session) {
 ///     session.int(number)
 ///   })
-///   let registry = @registry.RegistryBuilder::new().freeze().unwrap()
-///   let value = @access.snapshot(
+///   let registry = @read.RegistryBuilder::new().freeze().unwrap()
+///   let value = @read.snapshot(
 ///     adapter,
 ///     42,
 ///     registry,
-///     @access.SnapshotLimits::default(),
+///     @read.SnapshotLimits::default(),
 ///   ).unwrap()
 ///   assert_eq(value.as_int(), Ok(42))
 /// }
@@ -44,10 +44,10 @@
 ///   let root_type = @core.TypeRef::named(key, []).unwrap()
 ///   let field = @core.FieldDesc::new(1, "matrix", matrix_type).unwrap()
 ///   let descriptor = @core.TypeDesc::structure(root_type, 0, [field]).unwrap()
-///   let builder = @registry.RegistryBuilder::new()
+///   let builder = @read.RegistryBuilder::new()
 ///   builder.add_batch([descriptor]).unwrap()
 ///   let registry = builder.freeze().unwrap()
-///   let adapter = @access.Adapter::new(root_type, fn(
+///   let adapter = @read.Adapter::new(root_type, fn(
 ///     source : Array[Array[Int32]],
 ///     session,
 ///   ) {
@@ -92,11 +92,11 @@
 ///     session.structure(descriptor, [(1, matrix)])
 ///   })
 ///   let source = [[7, 8]]
-///   let value = @access.snapshot(
+///   let value = @read.snapshot(
 ///     adapter,
 ///     source,
 ///     registry,
-///     @access.SnapshotLimits::default(),
+///     @read.SnapshotLimits::default(),
 ///   ).unwrap()
 ///   source[0][0] = 99
 ///   let row = value.get_field(1).unwrap().get_index(0).unwrap()
@@ -109,7 +109,7 @@
 pub fn[T] snapshot(
   adapter : Adapter[T],
   source : T,
-  registry : @registry.Registry,
+  registry : Registry,
   limits : SnapshotLimits,
 ) -> Result[@core.Value, @core.ReflectError] {
   let context = snapshot_session(limits, [])

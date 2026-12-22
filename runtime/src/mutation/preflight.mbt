@@ -69,7 +69,7 @@ fn authorize_cases(
   edit : Edit,
   authorize : (Array[@core.PathSegment], Bool) -> Bool,
 ) -> Result[Unit, @core.ReflectError] {
-  let visitor = @access.ValueVisitor::new(
+  let visitor = @read.ValueVisitor::new(
     fn(value, _, relative, _) {
       if value.case_id() is Ok(id) {
         let path = edit.path()
@@ -83,9 +83,9 @@ fn authorize_cases(
     },
     fn(_, _, _, _) { Ok(()) },
   )
-  match @access.walk(edit.value, visitor, @access.WalkLimits::default()) {
-    @access.Completed => Ok(())
-    @access.VisitorError(error) | @access.WalkerError(error) => Err(error)
+  match @read.walk(edit.value, visitor, @read.WalkLimits::default()) {
+    @read.Completed => Ok(())
+    @read.VisitorError(error) | @read.WalkerError(error) => Err(error)
   }
 }
 
@@ -94,7 +94,7 @@ fn preflight(
   source : @core.Value,
   batch : Array[Edit],
   authorize : (Array[@core.PathSegment], Bool) -> Bool,
-  registry : @registry.Registry,
+  registry : @read.Registry,
   limits : RebuildLimits,
 ) -> Result[Unit, WriteError] {
   if limits.max_work == 0 {
@@ -125,10 +125,10 @@ fn preflight(
     }
     remaining -= edit.value.node_count()
     final_nodes += edit.value.node_count() - current.node_count()
-    let reader = @access.Adapter::new(current.type_ref(), fn(value, _) {
+    let reader = @read.Adapter::new(current.type_ref(), fn(value, _) {
       Ok(value)
     })
-    match @access.snapshot(reader, edit.value, registry, limits.snapshot) {
+    match @read.snapshot(reader, edit.value, registry, limits.snapshot) {
       Err(error) => {
         let path = edit.path()
         path.append(error.path())

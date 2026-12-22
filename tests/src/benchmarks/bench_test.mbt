@@ -50,8 +50,8 @@ fn bench_array_ref(item : @core.TypeRef) -> @core.TypeRef {
 }
 
 ///|
-fn bench_registry(descriptors : Array[@core.TypeDesc]) -> @registry.Registry {
-  let builder = @registry.RegistryBuilder::new()
+fn bench_registry(descriptors : Array[@core.TypeDesc]) -> @read.Registry {
+  let builder = @read.RegistryBuilder::new()
   bench_ok(builder.add_batch(descriptors))
   bench_ok(builder.freeze())
 }
@@ -77,7 +77,7 @@ priv struct BenchRecord {
 
 ///|
 fn bench_record_schema() -> (
-  @registry.Registry,
+  @read.Registry,
   @core.TypeRef,
   @core.TypeDesc,
   @core.TypeRef,
@@ -99,10 +99,10 @@ fn bench_record_adapter(
   ref_value : @core.TypeRef,
   desc : @core.TypeDesc,
   values_ref : @core.TypeRef,
-) -> @access.Adapter[BenchRecord] {
-  @access.Adapter::new(ref_value, fn(
+) -> @read.Adapter[BenchRecord] {
+  @read.Adapter::new(ref_value, fn(
     value : BenchRecord,
-    session : @access.SnapshotSession,
+    session : @read.SnapshotSession,
   ) {
     let items : Array[@core.Value] = []
     for i, item in value.values {
@@ -136,7 +136,7 @@ priv enum BenchTree {
 
 ///|
 fn bench_tree_schema() -> (
-  @registry.Registry,
+  @read.Registry,
   @core.TypeRef,
   @core.TypeDesc,
   @core.TypeRef,
@@ -165,10 +165,10 @@ fn bench_tree_adapter(
   ref_value : @core.TypeRef,
   desc : @core.TypeDesc,
   children_ref : @core.TypeRef,
-) -> @access.Adapter[BenchTree] {
+) -> @read.Adapter[BenchTree] {
   fn encode(
     value : BenchTree,
-    session : @access.SnapshotSession,
+    session : @read.SnapshotSession,
   ) -> Result[@core.Value, @core.ReflectError] {
     match value {
       BenchTree::Leaf(number) => {
@@ -210,7 +210,7 @@ fn bench_tree_adapter(
     }
   }
 
-  @access.Adapter::new(ref_value, encode)
+  @read.Adapter::new(ref_value, encode)
 }
 
 ///|
@@ -243,11 +243,11 @@ test "bench snapshot record with 64-element array" (b : @bench.T) {
   b.bench(fn() {
     b.keep(
       bench_ok(
-        @access.snapshot(
+        @read.snapshot(
           adapter,
           record,
           registry,
-          @access.SnapshotLimits::default(),
+          @read.SnapshotLimits::default(),
         ),
       ),
     )
@@ -259,11 +259,11 @@ test "bench snapshot field query" (b : @bench.T) {
   let (registry, ref_value, desc, values_ref) = bench_record_schema()
   let adapter = bench_record_adapter(ref_value, desc, values_ref)
   let snapshot = bench_ok(
-    @access.snapshot(
+    @read.snapshot(
       adapter,
       BenchRecord::{ values: Array::make(64, 7), name: "bench", },
       registry,
-      @access.SnapshotLimits::default(),
+      @read.SnapshotLimits::default(),
     ),
   )
   b.bench(fn() { b.keep(bench_ok(snapshot.get_field(1))) })
@@ -274,19 +274,19 @@ test "bench walker over record snapshot" (b : @bench.T) {
   let (registry, ref_value, desc, values_ref) = bench_record_schema()
   let adapter = bench_record_adapter(ref_value, desc, values_ref)
   let snapshot = bench_ok(
-    @access.snapshot(
+    @read.snapshot(
       adapter,
       BenchRecord::{ values: Array::make(64, 7), name: "bench", },
       registry,
-      @access.SnapshotLimits::default(),
+      @read.SnapshotLimits::default(),
     ),
   )
-  let visitor = @access.ValueVisitor::new(
+  let visitor = @read.ValueVisitor::new(
     fn(_value, _type_ref, _path, _depth) { Ok(()) },
     fn(_value, _type_ref, _path, _depth) { Ok(()) },
   )
   b.bench(fn() {
-    b.keep(@access.walk(snapshot, visitor, @access.WalkLimits::default()))
+    b.keep(@read.walk(snapshot, visitor, @read.WalkLimits::default()))
   })
 }
 
@@ -297,12 +297,7 @@ test "bench deep snapshot budget rejection" (b : @bench.T) {
   let tree = bench_deep_tree(40)
   b.bench(fn() {
     b.keep(
-      @access.snapshot(
-        adapter,
-        tree,
-        registry,
-        @access.SnapshotLimits::default(),
-      ),
+      @read.snapshot(adapter, tree, registry, @read.SnapshotLimits::default()),
     )
   })
 }

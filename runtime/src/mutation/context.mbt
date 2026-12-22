@@ -1,6 +1,6 @@
 ///|
 priv struct CopyBudget {
-  object : @access.SnapshotContext
+  object : @read.SnapshotContext
   work : Ref[Int32]
   mut active : Bool
   mut rejected : @core.ReflectError?

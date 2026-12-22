@@ -68,7 +68,7 @@ async fn isolated_runtime(
   @fs.mkdir(target, recursive=true, allow_existing=true)
   @fs.write_text(
     target + "/moon.mod",
-    "name = \"onenewcode/moonreflect\"\nversion = \"0.1.1\"\n",
+    "name = \"onenewcode/moonreflect\"\nversion = \"0.2.0\"\n",
   )
   let source = runtime_source(root)
   for pkg_name in packages {

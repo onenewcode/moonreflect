@@ -1,0 +1,13 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "onenewcode/moonreflect_gen/internal/codegen/internal/render"
+
+// Values
+pub fn advance_render_cursor(Int32, Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

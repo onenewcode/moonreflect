@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "onenewcode/moonreflect/registry/internal/transition"
+package "onenewcode/moonreflect/read/internal/transition"
 
 // Values
 pub fn[Descriptor : Eq] classify_submission(Descriptor?, Descriptor) -> Submission

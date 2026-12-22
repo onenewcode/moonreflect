@@ -34,8 +34,7 @@ Import the packages you need in `moon.pkg`:
 ```moonbit
 import {
   "onenewcode/moonreflect/core",
-  "onenewcode/moonreflect/registry",
-  "onenewcode/moonreflect/access",
+  "onenewcode/moonreflect/read",
 }
 ```
 
@@ -54,12 +53,12 @@ let desc = @core.TypeDesc::structure(point_type, 0, [
 ]).unwrap()
 
 // 2. Register atomically and freeze
-let builder = @registry.RegistryBuilder::new()
+let builder = @read.RegistryBuilder::new()
 builder.add_batch([desc]).unwrap()
 let registry = builder.freeze().unwrap()
 
 // 3. Project a typed value into an isolated read-only Value snapshot
-let adapter = @access.Adapter::new(point_type, fn(p : (Int32, Int32), s) {
+let adapter = @read.Adapter::new(point_type, fn(p : (Int32, Int32), s) {
   let x = match s.descend(@core.Field(1)) {
     Ok(c) => match c.int(p.0) { Ok(v) => v; Err(e) => return Err(e) }
     Err(e) => return Err(e)
@@ -71,11 +70,11 @@ let adapter = @access.Adapter::new(point_type, fn(p : (Int32, Int32), s) {
   s.structure(desc, [(1, x), (2, y)])
 })
 
-let snap = @access.snapshot(
+let snap = @read.snapshot(
   adapter,
   (3, 4),
   registry,
-  @access.SnapshotLimits::default(),
+  @read.SnapshotLimits::default(),
 ).unwrap()
 assert_eq(snap.get_field(1).unwrap().as_int(), Ok(3))
 assert_eq(snap.get_field(2).unwrap().as_int(), Ok(4))
@@ -83,13 +82,12 @@ assert_eq(snap.get_field(2).unwrap().as_int(), Ok(4))
 
 ## Packages
 
-The runtime module (`onenewcode/moonreflect`) exports five public packages. Full API reference docs are generated directly from source `///` comments and `README.mbt.md` on [mooncakes.io](https://mooncakes.io/docs/onenewcode/moonreflect):
+The runtime module (`onenewcode/moonreflect`) exports four public packages. Full API reference docs are generated directly from source `///` comments and `README.mbt.md` on [mooncakes.io](https://mooncakes.io/docs/onenewcode/moonreflect):
 
 | Package | Role | Guide |
 | --- | --- | --- |
 | `onenewcode/moonreflect/core` | Nominal `TypeKey`/`TypeRef`, immutable `TypeDesc`, `ReflectError`, and isolated `Value` | [core/README.mbt.md](runtime/src/core/README.mbt.md) |
-| `onenewcode/moonreflect/registry` | Atomic batch staging, repair-on-error, explicit builtin roots, and frozen `Registry` | [registry/README.mbt.md](runtime/src/registry/README.mbt.md) |
-| `onenewcode/moonreflect/access` | Typed `Adapter[T]`, budgeted `snapshot`, and generic `walk` traversal | [access/README.mbt.md](runtime/src/access/README.mbt.md) |
+| `onenewcode/moonreflect/read` | Registry lifecycle, typed `Adapter[T]`, budgeted `snapshot`, and generic `walk` traversal | [read/README.mbt.md](runtime/src/read/README.mbt.md) |
 | `onenewcode/moonreflect/mutation` | *(Optional)* Owner-authorized `WriteGrant[T]` batch rebuilding with full deep-copy isolation | [mutation/README.mbt.md](runtime/src/mutation/README.mbt.md) |
 | `onenewcode/moonreflect/callable` | *(Optional)* Synchronous typed function & bound-method `CallRegistry` with execution receipts | [callable/README.mbt.md](runtime/src/callable/README.mbt.md) |
 

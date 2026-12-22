@@ -20,8 +20,8 @@ fn named(name : String, args : Array[@core.TypeRef]) -> @core.TypeRef {
 fn metadata(
   descs : Array[@core.TypeDesc],
   roots : Array[@core.TypeRef],
-) -> @registry.Registry {
-  let builder = @registry.RegistryBuilder::new()
+) -> @read.Registry {
+  let builder = @read.RegistryBuilder::new()
   builder.add_batch_with_roots(descs, roots).unwrap()
   builder.freeze().unwrap()
 }
@@ -40,22 +40,20 @@ fn signature(
 }
 
 ///|
-fn int_adapter() -> @access.Adapter[Int32] {
-  @access.Adapter::new(scalar(Int), fn(number, session) { session.int(number) })
+fn int_adapter() -> @read.Adapter[Int32] {
+  @read.Adapter::new(scalar(Int), fn(number, session) { session.int(number) })
 }
 
 ///|
-fn text_adapter() -> @access.Adapter[String] {
-  @access.Adapter::new(scalar(String), fn(text, session) {
-    session.string(text)
-  })
+fn text_adapter() -> @read.Adapter[String] {
+  @read.Adapter::new(scalar(String), fn(text, session) { session.string(text) })
 }
 
 ///|
 fn make_invoker(
   entry : @calls.CallableEntry,
   desc : @calls.CallableDesc,
-  registry : @registry.Registry,
+  registry : @read.Registry,
 ) -> (@calls.Invoker, @calls.InvokeGrant) {
   let builder = @calls.CallRegistryBuilder::new()
   builder.add_batch([entry]).unwrap()
@@ -83,7 +81,7 @@ fn budget(
   bytes~ : Int32 = 1048576,
   arguments~ : Int32 = 256,
 ) -> @calls.CallLimits {
-  let snapshot = @access.SnapshotLimits::new(depth, nodes, children, bytes).unwrap()
+  let snapshot = @read.SnapshotLimits::new(depth, nodes, children, bytes).unwrap()
   @calls.CallLimits::new(arguments, snapshot).unwrap()
 }
 

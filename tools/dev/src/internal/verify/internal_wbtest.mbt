@@ -32,7 +32,7 @@ async test "internal packages accept descendants and reject three external consu
   @fs.mkdir(outside + "/src", recursive=true)
   @fs.write_text(
     outside + "/moon.mod",
-    "name = \"moonreflect/outsider\"\nsource = \"src\"\nimport {\n  \"moonreflect/dev@0.1.1\",\n}\n",
+    "name = \"moonreflect/outsider\"\nsource = \"src\"\nimport {\n  \"moonreflect/dev@0.2.0\",\n}\n",
   )
   @fs.write_text(outside + "/src/check.mbt", "fn allowed() -> Int { 1 }\n")
   @fs.write_text(
@@ -79,7 +79,7 @@ async test "runtime internal packages accept family and reject siblings and outs
   @fs.mkdir(outside + "/src", recursive=true, allow_existing=true)
   @fs.write_text(
     outside + "/moon.mod",
-    "name = \"moonreflect/boundary-outsider\"\nsource = \"src\"\nimport {\n  \"onenewcode/moonreflect@0.1.1\",\n}\n",
+    "name = \"moonreflect/boundary-outsider\"\nsource = \"src\"\nimport {\n  \"onenewcode/moonreflect@0.2.0\",\n}\n",
   )
   @fs.write_text(
     workspace + "/moon.work",
@@ -88,11 +88,9 @@ async test "runtime internal packages accept family and reject siblings and outs
   let records : Array[@json.Json] = []
   for
     (family, name, sibling, expression, expected) in [
-      ("core", "summary", "registry", "@summary.result_slot(true)", "1"),
-      (
-        "registry", "transition", "access", "@transition.reserve_node(0, 1)", "1",
-      ),
-      ("access", "budget", "core", "@budget.charge(0, 1, 1)", "1"),
+      ("core", "summary", "read", "@summary.result_slot(true)", "1"),
+      ("read", "transition", "mutation", "@transition.reserve_node(0, 1)", "1"),
+      ("read", "budget", "core", "@budget.charge(0, 1, 1)", "1"),
     ] {
     let package_name = "onenewcode/moonreflect/" + family + "/internal/" + name
     let manifest = "import {\n  \"" + package_name + "\",\n}\n"

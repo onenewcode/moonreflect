@@ -6,16 +6,16 @@ struct Callable[A, R, E] {
   desc : CallableDesc
   codec : ArgsCodec[A, E]
   execute : (A) -> Result[R, E]
-  result : @access.Adapter[R]
-  business : @access.Adapter[E]
+  result : @read.Adapter[R]
+  business : @read.Adapter[E]
 }
 
 ///|
 fn[A, R, E] check_signature(
   desc : CallableDesc,
   codec : ArgsCodec[A, E],
-  result : @access.Adapter[R],
-  business : @access.Adapter[E],
+  result : @read.Adapter[R],
+  business : @read.Adapter[E],
 ) -> Result[Unit, CallError] {
   if desc.ordered.length() != codec.types.length() {
     return Err(registration_error(InvalidCallable, None))
@@ -42,8 +42,8 @@ pub fn[A, R, E] Callable::new(
   desc : CallableDesc,
   codec : ArgsCodec[A, E],
   execute : (A) -> Result[R, E],
-  result : @access.Adapter[R],
-  business : @access.Adapter[E],
+  result : @read.Adapter[R],
+  business : @read.Adapter[E],
 ) -> Result[Callable[A, R, E], CallError] {
   if desc.receiver is Some(_) {
     return Err(registration_error(InvalidCallable, None))
@@ -62,8 +62,8 @@ struct Method[S, A, R, E] {
   desc : CallableDesc
   codec : ArgsCodec[A, E]
   execute : (S, A) -> Result[R, E]
-  result : @access.Adapter[R]
-  business : @access.Adapter[E]
+  result : @read.Adapter[R]
+  business : @read.Adapter[E]
 }
 
 ///|
@@ -88,8 +88,8 @@ pub fn[S, A, R, E] Method::new(
   receiver : S,
   receiver_type : @core.TypeRef?,
   execute : (S, A) -> Result[R, E],
-  result : @access.Adapter[R],
-  business : @access.Adapter[E],
+  result : @read.Adapter[R],
+  business : @read.Adapter[E],
 ) -> Result[(Method[S, A, R, E], ReceiverGrant[S]), CallError] {
   if desc.receiver != receiver_type {
     return Err(pre_entry_error(TypeMismatch, Receiver, None))

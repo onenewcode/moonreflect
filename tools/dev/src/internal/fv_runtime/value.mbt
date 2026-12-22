@@ -1,14 +1,9 @@
 ///|
-/// Pinned typed-tree SHA-256 digests for `core`, `registry`, and `access`.
+/// Pinned typed-tree SHA-256 digests for `core` and `read`.
 pub fn value_typed_digests() -> Array[(String, String)] {
   [
-    ("core", "d0b458784dd8769bfbed2cf785055eb7f14abd8317c1af48ecc80d3a8f142f9d"),
-    (
-      "registry", "72b1021678a7070fb57ec2e6165f07a5025b38b843085a3c9a3be523c3476917",
-    ),
-    (
-      "access", "7430d8a650bf15689dce87cb309a4c3bf8f45804588bea23fefb6ceb443c78c2",
-    ),
+    ("core", "758c585887c8eb50342dfd811391154deaa126f9c5f96d15e4aaf5554d709914"),
+    ("read", "a2ebda378ac24f5ebacbafa54be74884525c0b1b9eb1da707466e482bab404ff"),
   ]
 }
 
@@ -17,10 +12,10 @@ pub fn value_typed_digests() -> Array[(String, String)] {
 pub fn value_sources() -> Array[(String, String)] {
   [
     (
-      "core/value.mbt", "dc7baef9d6d86b1e614dcf9574ba3d677d00d5dfd7a715833bd21efc914b23be",
+      "core/value.mbt", "7a32d4859a29575070b5185c6c942e5e862e1b56b969bf7bcf4afe595845ad91",
     ),
     (
-      "core/value_projection.mbt", "0deaaa8fe8f9f57355a490d16f8e718385ee8dcf35e31360f9f9a8cc71d80b3e",
+      "core/value_projection.mbt", "8d4df55dc7122e5a9643eae9b4b4800e168bf8b0c5dff9d94a6ac4bee49786ee",
     ),
     (
       "core/value_preflight.mbt", "1d6ae77398b8236e6d2037bd669d1c1783b09e63b10c99f6bf8707255a188e92",
@@ -29,13 +24,13 @@ pub fn value_sources() -> Array[(String, String)] {
       "core/value_composite.mbt", "01857fba4a3d65594b25ab251024eb164337b50a83752e85f923c4266d7cd9ca",
     ),
     (
-      "access/session_value.mbt", "7e32a58bc59ce1879a0d62ffa975a27ea3a5ad95d353a1f9472cdba633c2dd5c",
+      "read/session_value.mbt", "7e32a58bc59ce1879a0d62ffa975a27ea3a5ad95d353a1f9472cdba633c2dd5c",
     ),
     (
-      "access/validation.mbt", "bc9985917df40fff7f63cdd01629f85d59d505741ffa578d23bca89b3a54e4a4",
+      "read/validation.mbt", "af1cacb96f90a81a873065e2a036fba9b7d412162676674c7166bb336c533a5b",
     ),
     (
-      "access/snapshot.mbt", "ca70d08d56801982eb37f0ccbc7c81b836da16224d270cfba764c21f59abdba1",
+      "read/snapshot.mbt", "4f2c5f6feebf2ddad323f5a35a81d552c1df5230a1640c0247ee90f17cbc15e8",
     ),
   ]
 }
@@ -58,7 +53,7 @@ pub async fn verify_value(runtime : String, output_dir : String) -> String {
   let src_dir = runtime + "/src"
   let coq_src = runtime + "/verification/Value.v"
   let sources : Array[String] = [coq_src]
-  for pkg in ["core", "registry", "access"] {
+  for pkg in ["core", "read"] {
     for p in @fv_bridge.production_files(src_dir + "/" + pkg) {
       sources.push(p)
     }

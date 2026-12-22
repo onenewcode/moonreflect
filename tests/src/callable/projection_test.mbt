@@ -2,8 +2,8 @@
 fn matrix_adapter(
   row : @core.TypeRef,
   matrix : @core.TypeRef,
-) -> @access.Adapter[Array[Array[Int32]]] {
-  @access.Adapter::new(matrix, fn(source, session) {
+) -> @read.Adapter[Array[Array[Int32]]] {
+  @read.Adapter::new(matrix, fn(source, session) {
     if session.check_children(source.length()) is Err(error) {
       return Err(error)
     }
@@ -115,7 +115,7 @@ fn identity_entry(
   let codec : @calls.ArgsCodec[@core.Value, String] = @calls.ArgsCodec::new()
     .append(schema, fn(input) { Ok(input) }, fn(_, input) { input })
     .unwrap()
-  let projector = @access.Adapter::new(schema, fn(value : @core.Value, _) {
+  let projector = @read.Adapter::new(schema, fn(value : @core.Value, _) {
     Ok(value)
   })
   @calls.Callable::new(

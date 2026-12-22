@@ -3,13 +3,13 @@
 pub fn registry_dependencies() -> Array[(String, String)] {
   [
     (
-      "core/moon.pkg", "6a502827105a07c33e3c5ac54c4e4f8bad1692ab9f8584bcb3685bf894224778",
+      "core/moon.pkg", "02a21aad6bd3120946dbd0a7cf67ddfb29e83095318ef20b5803b9064b9930af",
     ),
     (
       "core/identity_equal.mbt", "c337be75c1e35ccd0f41fe7948da8a1af498bfd93dc9979397507e4e6f16ee34",
     ),
     (
-      "core/identity_normalize.mbt", "a70e5aa458e051cd2c31db7b2447f4474b33bab14b6d9688e24183ff135e5851",
+      "core/identity_normalize.mbt", "3b6c71c20f527dde02deb72d37c726528a72a023bee2b148139fa7bfa6124fa8",
     ),
     (
       "core/metadata.mbt", "b0de9b9da5d68980d29c78dcb8561bdba3fd4cb5bafacdc5921af82f5c494366",
@@ -21,50 +21,50 @@ pub fn registry_dependencies() -> Array[(String, String)] {
       "core/error.mbt", "8239474c13b2521fc6a81c9fe487ab5ea610bbbbfe103c9cbbc48fe5edf17b80",
     ),
     (
-      "registry/moon.pkg", "e8045c78eebbc8e747e1203aabc9727efd23e4e41a0f50b7a2413c9090153e74",
+      "read/moon.pkg", "4cee0b2043b86a718ea6671223cba9d21c4b6d7bf6d551b643cfc36945c37833",
     ),
     (
-      "registry/ordering.mbt", "4381665d8a512463406b6cf17c6039be0f9b3864bc64c35ed558fdf149ae26bf",
+      "read/ordering.mbt", "ccaef237477055323e55bf348ac618170def7ea7d9e5332b230e6f69cbb58a8c",
     ),
     (
-      "registry/limits.mbt", "883fd664575bb49019dbd9562edb2d859735aca105ba304e68d9a7ee3af512e5",
+      "read/graph_limits.mbt", "e2f57b3c8128b2bee2b8bb6a4cc07f17a89fb526434a46052b13cbbd66b50156",
     ),
     (
-      "registry/internal/transition/moon.pkg", "4c101234ff3b8c290853b7332e06fba85c21443c3c8f8d6877fbcc1a23ee640a",
+      "read/internal/transition/moon.pkg", "4c101234ff3b8c290853b7332e06fba85c21443c3c8f8d6877fbcc1a23ee640a",
     ),
     (
-      "registry/internal/transition/transaction.mbt", "58f49580f9ab9011b2ef5a57b83a30f6a5692a66dd8373bd4206f9fc7f40093e",
+      "read/internal/transition/transaction.mbt", "58f49580f9ab9011b2ef5a57b83a30f6a5692a66dd8373bd4206f9fc7f40093e",
     ),
     (
-      "registry/internal/transition/transition.mbt", "6cf8e3a9b87ab3b78528ab7c2a98450b6445e12a07b0cc3bac6b55bea24fc2eb",
+      "read/internal/transition/transition.mbt", "6cf8e3a9b87ab3b78528ab7c2a98450b6445e12a07b0cc3bac6b55bea24fc2eb",
     ),
     (
-      "registry/internal/transition/closure.mbt", "f47ba343dcc5c028c80b5c8c07de1169791bf42656668381ec9ce5f779390ba9",
+      "read/internal/transition/closure.mbt", "f47ba343dcc5c028c80b5c8c07de1169791bf42656668381ec9ce5f779390ba9",
     ),
     (
-      "registry/internal/transition/closure.mbtp", "f7358c4c1f8d8d7b9264925616aa10e4872531294b26a546022015a2bc98ad6c",
+      "read/internal/transition/closure.mbtp", "f7358c4c1f8d8d7b9264925616aa10e4872531294b26a546022015a2bc98ad6c",
     ),
     (
-      "registry/internal/transition/graph_progress.mbt", "db575727bac6078e1e9987652931964f3311aca5058a19f5e456a3533cc6517a",
+      "read/internal/transition/graph_progress.mbt", "db575727bac6078e1e9987652931964f3311aca5058a19f5e456a3533cc6517a",
     ),
     (
-      "registry/internal/transition/graph_progress.mbtp", "63a8ff9e0fc6497d80d6fd793041dac966f525c5b1258d8e6266583a72c355ee",
+      "read/internal/transition/graph_progress.mbtp", "63a8ff9e0fc6497d80d6fd793041dac966f525c5b1258d8e6266583a72c355ee",
     ),
     (
-      "registry/internal/transition/reference_cursor.mbt", "de76effc5a10f7b428c095b81b8ef397e09deb8e67226198e02d77846d18cea0",
+      "read/internal/transition/reference_cursor.mbt", "de76effc5a10f7b428c095b81b8ef397e09deb8e67226198e02d77846d18cea0",
     ),
     (
-      "registry/internal/transition/reference_cursor.mbtp", "afcaf420173d2ca1664f7a7b6a5b756b6f126dc60ad1d9bbd68a7d5028db6a58",
+      "read/internal/transition/reference_cursor.mbtp", "afcaf420173d2ca1664f7a7b6a5b756b6f126dc60ad1d9bbd68a7d5028db6a58",
     ),
   ]
 }
 
 ///|
-/// Pinned registry source digests (`runtime/src/registry/*.mbt`).
+/// Pinned registry source digests (`runtime/src/read/*.mbt`).
 pub fn registry_sources() -> Array[(String, String)] {
   [
     (
-      "builder", "451b40a5633854ae991561df8885c3ef44d78847d003c61306edbf27443f1f1b",
+      "builder", "5755099e4df4ce4b8bb404f13881b7f4c33e810f26d029ece704078665ff7218",
     ),
     (
       "freeze", "ba5c9b5e395d9c01a690e50403e2ca7af99bc9ed9a5d9b2b9ef7ab8a3c82426c",
@@ -129,7 +129,7 @@ pub async fn verify_registry(runtime : String, output_dir : String) -> String {
     }
   }
   for entry in registry_sources() {
-    let path = src_dir + "/registry/" + entry.0 + ".mbt"
+    let path = src_dir + "/read/" + entry.0 + ".mbt"
     if @fv_bridge.file_digest(path) != entry.1 {
       fail("unreviewed registry source: " + path)
     }
@@ -164,14 +164,14 @@ pub async fn verify_registry_bridge(
   for p in @fv_bridge.production_files(src_dir + "/core") {
     sources.push(p)
   }
-  for p in @fv_bridge.production_files(src_dir + "/registry") {
+  for p in @fv_bridge.production_files(src_dir + "/read") {
     sources.push(p)
   }
   let run = @fv_bridge.ProofRun::new(output_dir, runtime, sources)
   for entry in registry_dependencies() {
     run.pin(src_dir + "/" + entry.0, expected=Some(entry.1))
   }
-  let expected_typed = "72b1021678a7070fb57ec2e6165f07a5025b38b843085a3c9a3be523c3476917"
+  let expected_typed = "a2ebda378ac24f5ebacbafa54be74884525c0b1b9eb1da707466e482bab404ff"
   for iface in @fv_bridge.backend_interfaces() {
     run.pin(
       run.home +
@@ -182,7 +182,7 @@ pub async fn verify_registry_bridge(
         "b22ea12e2c647f3071d130c49535b900e6b99ed1147b3a7fd857e641dd495760",
       ),
     )
-    let tree = run.typed_tree("registry", iface.0)
+    let tree = run.typed_tree("read", iface.0)
     let norm = @fv_bridge.normalize_ws(tree)
     if @host.sha256(norm) != expected_typed {
       fail("unreviewed typed registry expression on " + iface.0)
@@ -230,14 +230,14 @@ pub async fn check_registry_mutations(
     let (name, unit, before, after) = item
     let folder = output_dir + "/" + name
     @fv_bridge.copy_runtime_tree(runtime, folder)
-    let target = folder + "/src/registry/" + unit + ".mbt"
+    let target = folder + "/src/read/" + unit + ".mbt"
     let mutated = @fv_bridge.apply_mutation(
       @fv_bridge.read_text(target),
       before,
       after,
     )
     @fv_bridge.write_text(target, mutated)
-    let (code, output) = @fv_bridge.check_mutated_package(folder, "registry")
+    let (code, output) = @fv_bridge.check_mutated_package(folder, "read")
     if code != 0 {
       fail(name + " did not compile: " + output)
     }
